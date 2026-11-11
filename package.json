@@ -1,5 +1,5 @@
 {
   "devDependencies": {
-    "@meitogi/devcontainer-cli": "^0.12.0"
+    "@meitogi/devcontainer-cli": "^0.14.0"
   }
 }
