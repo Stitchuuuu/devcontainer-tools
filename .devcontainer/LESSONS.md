@@ -623,3 +623,11 @@
   tag (`grep -rn '<old tag>' .devcontainer/`) and change every hit — compose
   default, Dockerfile ARG and both comment blocks — then verify after the
   rebuild with `cat /etc/devcontainer-base-version`.
+
+- **cours-kevledev : every new `#prof` order of the bot also gets its slash
+  command.** *Why* : 2026-11-16, 2.0-e — Kev picked « mention only » for
+  « ouvre », then added mid-plan « et toujours une /command aussi ».
+  *How to apply* : a new verb in `bot/lib/handlers.mjs` `prof()` comes with
+  its entry in `bot/lib/commands.mjs` (`setDefaultMemberPermissions(0)`),
+  `PROF_COMMANDES`, an autocomplete when it takes a value, and the help's
+  « Aussi en commandes » list ; don't offer « mention only » as an option.
