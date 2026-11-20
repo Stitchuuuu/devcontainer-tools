@@ -170,6 +170,129 @@ maturité. Le choix se fait sur les fonctions : co-op en ligne pour Recompia,
 
 ---
 
+## 5. Jeu, mods et confort : Recompia, Pokopia Native Deck, Pokopia Native Mac
+
+Quatre colonnes : Recompia 0.15.2 sur Linux/Deck, Recompia 0.15.2 sur Mac,
+Pokopia Native 1.6.7 sur Linux/Deck, et l'app Mac de Pokopia Native.
+
+Pokopia Native sur Mac est toujours l'app de **1.6.2**. Elle tourne sur
+nxnative, **sans le runtime Windows/Linux** : aucune des nouveautés de 1.6.3 à
+1.6.7 ne la concerne.
+
+### Les fonctions du jeu
+
+| Fonction du jeu | Recompia Deck | Recompia Mac | Pokopia Native Deck | Pokopia Native Mac |
+|---|---|---|---|---|
+| **Les 2 films** (dont celui de fin) | **Non joués** : les runtimes Linux et Mac sont livrés « built without libvpx: movies are left out » (lu dans `libpkp_rt`). Le jeu les saute ; à confirmer en jeu. | Non joués (connu depuis 0.12.0) | **Joués** : décodeur VP9 depuis 1.6.1. Avant, crash au premier film et fin du jeu impossible. | Joués (lecteur de nxnative) |
+| Fin du jeu | Aucun bug signalé | Aucun bug signalé | OK depuis 1.6.1 | OK |
+| DLC Bubbly Basin | Oui (`.nsp` déchiffré) ; quêtes DLC partagées en co-op | Oui | Oui (RomFS du DLC) | Oui |
+| Sparkling Skylands | Rien de signalé | Rien de signalé | Sauvegarde corrigée en 1.6.7 | Correctif non reçu ; non documenté |
+| Palette Town / Dream Island | Rien de signalé | Rien de signalé | Crash avec certaines sauvegardes, corrigé en 1.6.6 | Non documenté |
+| Link Play local | Oui | Oui | Oui | Oui, avec découverte Bonjour |
+| Online de Nintendo (Online connection, Cloud Islands, NSO, GameChat) | Non. Remplacé par un relais Link Play, le co-op v2 et des **Cloud Islands communautaires** (alpha, à part) | Idem, Cloud Islands non testées | Non. Remplacé par le co-op, les online rooms et le relais | Non. Interact, Story co-op, Internet play |
+| Événements en ligne (Jirachi…) | Simulés (interrupteur Online events) | Idem | Non documenté | Non documenté |
+| Souris des Joy-Con 2 | Revenue en 0.11.0, mais **pointeur figé** (#652 ouvert) | Idem | Pas de souris : visée à la souris via le stick droit | Idem |
+| Écran tactile | Oui (Deck) | — | Oui, en mode portable (Deck) | La souris sert de tactile en mode portable |
+| amiibo | Non mentionné | Non mentionné | Lecteur simulé sans figurine : on annule l'écran | Probablement idem (nxnative) |
+| Nom du personnage | Clavier dessiné dans le jeu, plus le clavier Steam | Clavier dans le jeu | Boîte zenity ou kdialog, Steam+X en Game Mode. Sinon « Player », et il ne se change plus ensuite. | Boîte native |
+| Appareil photo, album | Oui (#664 et #712 encore ouverts) | Oui | Oui | Oui |
+| Version 1.0.5 du jeu | Non | Non | Oui | Oui |
+
+### Mods
+
+Les deux projets utilisent le même hub, **Modtopia**, qui propose 20 à 22
+mods :
+
+- **Visuel** : Photo Mode, Camera Distance, Build Camera, Hide HUD, Color
+  Presets, Colorblind Assist.
+- **Confort** : Auto-Run, Instant Text, Skip Movies, Save Backups.
+- **Gameplay** : Run Speed, Date and Time, Weather Control, Day Length,
+  Gathering Boost, Bigger Stacks (piles de 255).
+- **Autres** : Community Achievements, Play Stats, Discord Status, Your Own
+  Music.
+- **Vus par Recompia** dans le catalogue en ligne : Play as Pokémon et Simple
+  Cheats (seul mod marqué triche, +1000 Life Coins sur F5).
+
+| | Recompia Deck | Recompia Mac | Pokopia Native Deck | Pokopia Native Mac |
+|---|---|---|---|---|
+| Modtopia (`.pkmod`) | Oui ; réglages globaux ou par profil | Oui | Oui ; mises à jour auto avant Play | **Non** |
+| Mods romfs / LayeredFS | Oui (#677 : image noire une fois sur deux avec un mod `.fdata`) | Oui | Oui | Non |
+| Community Achievements | Livré et activé par défaut ; HTTPS réparé en 0.15.2 | Oui | Livré ; **se coupe si un mod de triche est actif** (1.6.7) | Non |
+| Triche | Simple Cheats limité à Windows (liste de secours) ; sa touche F5 entre en conflit avec la sauvegarde rapide | — | Tag `cheat` affiché partout | Panneau Cheats propre à nxnative, non documenté pour Pokopia |
+| Éditeur de sauvegarde | **PokoHex** intégré au launcher | PokoHex | Non | Non |
+| Réglages gameplay intégrés | Interact everywhere, item editor (expérimental), plafond de résidents 25 → 64, Creatures in town ≤ 50, recherche et tri en craft, portée de visée, saut avec élan | Idem | Interact everywhere, Story co-op, « Visitors use my moves » | Interact everywhere, Story co-op |
+| Field of View | Par le hub | Par le hub | Livré (×0,5 à ×1,6) | Non |
+| En plus dans le launcher | Zonith (recomp de Zelda: TotK, Windows et Linux seulement) | Pas de Zonith | — | — |
+
+### QoL et améliorations
+
+| | Recompia Deck | Recompia Mac | Pokopia Native Deck | Pokopia Native Mac |
+|---|---|---|---|---|
+| **Sauvegarde rapide** | **F5 et Save dans le menu pause**, l'île complète depuis 0.15.2 | Oui | **Non** | **Non** |
+| Réglages en jeu | Onglets dans les Settings du jeu (Time, Events…), F1 avec L3+R3 | Oui | F1 : Graphics, Display, Controls, Link Play, Report, Mods | F1 / ⌘, réduit ; le reste dans le launcher |
+| Résolution | Libre jusqu'à 4K, render scale, ratios jusqu'à 32:9 | **Résolution console**, mise à l'échelle | 720p à 8K, ou taille libre | Docked ou handheld + MetalFX |
+| FPS | Cap 30, 60, plus de 60, vblank lock | Vsync forcée | 30 / 40 / 45 / 50 / 60 / 120 / fréquence de l'écran | 30 / 60 |
+| AA / upscaling | FSR 1, NIS, SMAA | Douteux | FXAA, SMAA, « sharp » | MetalFX, pas d'AA |
+| HDR | Sous gamescope (menus F1 invisibles en HDR10, #736) | — | Expérimental, jamais testé sur un Deck | Non |
+| Ombres jusqu'à 8x, preset qualité | Oui | Probablement | — | — |
+| Luminosité | Oui | Oui | Oui (1.6.7) | Non |
+| Thèmes d'icônes de boutons | 8 thèmes Kenney | Fichier d'icônes absent du paquet Mac | Auto, Xbox, PS, Steam ; suit l'inversion Steam (1.6.7) | Non |
+| Gyro, remap | Oui | Oui (#728 : manette 8BitDo Bluetooth non détectée) | Oui | Remap seulement |
+| Heure du jeu | Onglet Time : voyage dans le temps, 12/24 h | Oui | Par mods (Date and Time, Day Length) | Non |
+| Co-op | **Co-op v2** : histoire jouée ensemble, quêtes pilotées par l'hôte, nouvelle sauvegarde | Oui | Story co-op et Interact everywhere (expérimentaux) | Idem, avec le bug « chatty » côté hôte Mac |
+| Écran partagé | Non | Non | **Oui** (Desktop Mode) | Non |
+| Sauvegardes | Import Eden et Ryujinx, backups toutes les 5, 10 ou 15 min, profils | Oui | Import et export, backups, profils, dossier synchronisable | « Bring my save », backups |
+| Steam | Add to Steam, launcher pilotable à la manette | — | Add to Steam, app en Game Mode | — |
+
+### Ce qui reste cassé (bugs ouverts)
+
+- **Recompia, toutes plateformes** :
+  - films non joués ;
+  - souris des Joy-Con 2 figée (#652) ;
+  - souris décalée au-delà de 1080p (#806) ;
+  - sauvegarde par Y impossible (#783) ;
+  - Magnet Rise qui avance de 2 blocs (#690) ;
+  - objets métalliques sombres (#707) ;
+  - texte de quête en retard chez un coéquipier en co-op.
+- **Recompia sur Linux** :
+  - craquements sur ARM64 (#839) ;
+  - reset GPU sur Legion Go S (#405) ;
+  - image répétée sur écran de bureau hors Deck (#817).
+- **Recompia sur Mac** : lumières stroboscopiques après le choix de la langue
+  (#770), manette Bluetooth non détectée (#728).
+- **Pokopia Native, toutes plateformes** :
+  - au-dessus de 60 fps, certains rebords et certaines scènes bloquent ;
+  - Story co-op : bug « Time to get chatty! » ;
+  - sol et menus blancs pendant environ 1 min au premier lancement ;
+  - carrés violets dans le ciel sur AMD.
+- **Pokopia Native sur Deck** :
+  - pas de découverte automatique en réseau local ;
+  - écran à 90 Hz sur l'OLED qui saccade : passer à 60 Hz ;
+  - HDR et Fill the screen jamais testés sur un Deck.
+- **Pokopia Native sur Mac** :
+  - 8 Go de RAM trop justes (gel puis écran rose) ;
+  - Refresh the graphics à refaire après chaque rebuild ;
+  - trackpad bloqué tant qu'une touche est tenue ;
+  - aucun des correctifs 1.6.3 à 1.6.7.
+
+### Verdict par usage
+
+- **Voir les films et la fin du jeu comme sur console** : Pokopia Native
+  (Deck ou Mac). Recompia les saute.
+- **Jouer l'histoire à plusieurs en ligne** : Recompia (co-op v2 piloté par
+  l'hôte), sur Deck plutôt que sur Mac.
+- **Jouer à deux sur le même Deck branché à un écran** : Pokopia Native, en
+  Desktop Mode.
+- **Sauvegarde rapide, éditeur de sauvegarde, réglages de gameplay
+  intégrés** : Recompia.
+- **Jouer en 1.0.5** : Pokopia Native seulement.
+- **Sur Mac** :
+  - Pokopia Native : plus stable, films joués, mais **sans mods** et figé en
+    1.6.2.
+  - Recompia : mods, co-op et PokoHex, mais très expérimental et sans films.
+
+---
+
 ## Incohérences relevées dans les docs
 
 - **Pokopia Native 1.6.7** :
