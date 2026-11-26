@@ -1552,7 +1552,7 @@
       "link": null,
       "locked": false,
       "index": "aW",
-      "text": "signal « occupé » :\nle code se met en pause",
+      "text": "commande : arrêt / dose\n(le médical décide)",
       "fontSize": 16,
       "fontFamily": 5,
       "textAlign": "center",
@@ -1560,7 +1560,7 @@
       "baseline": 14,
       "lineHeight": 1.25,
       "containerId": "ar-med-codesrv",
-      "originalText": "signal « occupé » :\nle code se met en pause",
+      "originalText": "commande : arrêt / dose\n(le médical décide)",
       "autoResize": true
     },
     {
@@ -1801,7 +1801,7 @@
       "link": null,
       "locked": false,
       "index": "b2",
-      "text": "En plus de P1, un dev peut :\n  avoir un shell, mais DANS la VM\n  empiler des tâches que des agents\n  exécutent jour et nuit\n\nPriorité du GPU :\n  1. le praticien, toujours\n  2. les devs en direct\n  3. la file de tâches (remplit le reste)\n\nCe que ça ajoute comme risque :\n  un shell = plus de surface que P1\n  dérive : un dossier partagé ajouté\n  un jour dans les réglages de la VM\n\nFaille qui resterait :\n  évasion de l'hyperviseur, ou celle de P1\n\nLégende\nflèche pleine = flux autorisé\nflèche rouge pointillée = flux interdit,\navec ce qui le bloque\njaune = données\nvert = programme\nbleu = personne\nrose = point de contrôle",
+      "text": "En plus de P1, un dev peut :\n  avoir un shell, mais DANS la VM\n  empiler des tâches que des agents\n  exécutent jour et nuit\n\nPartage du GPU, réglé côté médical :\n  bouton d'arrêt immédiat de la zone code\n  curseur de dose (0 à 100 %)\n  le praticien passe toujours devant\n\nCe que ça ajoute comme risque :\n  un shell = plus de surface que P1\n  dérive : un dossier partagé ajouté\n  un jour dans les réglages de la VM\n\nFaille qui resterait :\n  évasion de l'hyperviseur, ou celle de P1\n\nLégende\nflèche pleine = flux autorisé\nflèche rouge pointillée = flux interdit,\navec ce qui le bloque\njaune = données\nvert = programme\nbleu = personne\nrose = point de contrôle",
       "fontSize": 16,
       "fontFamily": 5,
       "textAlign": "left",
@@ -1809,7 +1809,7 @@
       "baseline": 14,
       "lineHeight": 1.25,
       "containerId": null,
-      "originalText": "En plus de P1, un dev peut :\n  avoir un shell, mais DANS la VM\n  empiler des tâches que des agents\n  exécutent jour et nuit\n\nPriorité du GPU :\n  1. le praticien, toujours\n  2. les devs en direct\n  3. la file de tâches (remplit le reste)\n\nCe que ça ajoute comme risque :\n  un shell = plus de surface que P1\n  dérive : un dossier partagé ajouté\n  un jour dans les réglages de la VM\n\nFaille qui resterait :\n  évasion de l'hyperviseur, ou celle de P1\n\nLégende\nflèche pleine = flux autorisé\nflèche rouge pointillée = flux interdit,\navec ce qui le bloque\njaune = données\nvert = programme\nbleu = personne\nrose = point de contrôle",
+      "originalText": "En plus de P1, un dev peut :\n  avoir un shell, mais DANS la VM\n  empiler des tâches que des agents\n  exécutent jour et nuit\n\nPartage du GPU, réglé côté médical :\n  bouton d'arrêt immédiat de la zone code\n  curseur de dose (0 à 100 %)\n  le praticien passe toujours devant\n\nCe que ça ajoute comme risque :\n  un shell = plus de surface que P1\n  dérive : un dossier partagé ajouté\n  un jour dans les réglages de la VM\n\nFaille qui resterait :\n  évasion de l'hyperviseur, ou celle de P1\n\nLégende\nflèche pleine = flux autorisé\nflèche rouge pointillée = flux interdit,\navec ce qui le bloque\njaune = données\nvert = programme\nbleu = personne\nrose = point de contrôle",
       "autoResize": true
     }
   ],

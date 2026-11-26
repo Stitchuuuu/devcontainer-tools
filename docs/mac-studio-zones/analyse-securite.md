@@ -217,18 +217,46 @@ Le GPU est partagé selon trois priorités :
 2. les devs en direct ;
 3. la file de tâches, qui occupe tout le reste.
 
-Comme les deux serveurs d'inférence sont séparés, il faut un arbitre. Le
-montage proposé : le service médical publie un simple indicateur « occupé »,
-et le serveur code suspend ses nouvelles requêtes tant qu'il est levé. La
-mémoire est répartie par budgets fixes (une part réservée au médical, jamais
-prêtée), pour qu'un modèle de code ne puisse pas évincer le modèle médical.
+Comme les deux serveurs d'inférence sont séparés, il faut un arbitre, et il
+est **tenu par le côté médical** : la commande ne circule que du médical vers
+le code, jamais l'inverse. Elle offre deux réglages.
+
+**Arrêter la zone code à tout moment**, sur trois crans :
+
+| Cran | Effet | Délai | Ce qui est rendu au médical |
+| --- | --- | --- | --- |
+| Pause | le serveur code est gelé sur place | immédiat | tout le GPU ; la mémoire reste occupée |
+| Déchargement | les modèles de code sont retirés de la mémoire | quelques secondes | GPU et mémoire |
+| Coupure | serveur code arrêté, VM suspendue, tunnel fermé | quelques secondes | tout, et plus aucun accès distant |
+
+La pause se déclenche aussi toute seule dès qu'une requête médicale arrive.
+Les deux autres crans sont un bouton dans l'interface du praticien.
+
+**Doser la part du code**, par un curseur de 0 à 100 % et des plages horaires
+(par exemple 20 % pendant les consultations, 100 % la nuit). macOS n'offre
+pas de quota de GPU par programme : la dose est obtenue indirectement, par le
+nombre de requêtes que le serveur code traite en parallèle, par des temps de
+repos imposés entre deux requêtes, et par la taille des modèles qu'il a le
+droit de charger. Le pourcentage affiché sera donc approximatif tant qu'il
+n'a pas été étalonné sur la machine.
+
+La mémoire est répartie par budgets fixes (une part réservée au médical,
+jamais prêtée), pour qu'un modèle de code ne puisse pas évincer le modèle
+médical.
+
+Conséquence pour les devs : une tâche peut être interrompue à tout instant.
+La file doit donc reprendre seule une tâche coupée, et les agents doivent
+traiter « serveur indisponible » comme une attente, pas comme une erreur.
 
 **Ce que cela ajoute comme risques.**
 
-- L'indicateur « occupé » est le **seul flux qui va du médical vers le code**.
-  Il ne transporte qu'un bit, mais il révèle quand le praticien travaille. À
-  inscrire dans l'AIPD ; à remplacer par des plages horaires fixes si ce
-  renseignement est jugé gênant.
+- La commande d'arrêt et de dose est le **seul flux qui va du médical vers le
+  code**. Elle ne transporte aucune donnée, mais les devs voient quand leur
+  débit baisse, donc quand le praticien travaille. À inscrire dans l'AIPD ; à
+  remplacer par des plages horaires fixes si ce renseignement est jugé gênant.
+- Le programme qui applique la commande agit sur le serveur code avec des
+  droits d'administration : il doit être minimal, sans entrée venant de la
+  zone code.
 - Des agents autonomes tournent sans surveillance. Un agent détourné par un
   contenu piégé (dépôt, page web) agit avec les droits de la VM : il peut
   abîmer ou divulguer du **code**, pas atteindre une donnée patient. La VM a
@@ -240,9 +268,14 @@ prêtée), pour qu'un modèle de code ne puisse pas évincer le modèle médical
 - Un entraînement médical long bloque la file. C'est le comportement voulu,
   mais il faut le dire aux devs.
 
-**Test à ajouter** (*à exécuter*) : lancer une requête médicale pendant que la
-file tourne à plein, et mesurer que le délai de réponse du praticien reste
-celui d'une machine au repos.
+**Tests à ajouter** (*à exécuter*) :
+
+- lancer une requête médicale pendant que la file tourne à plein, et mesurer
+  que le délai de réponse du praticien reste celui d'une machine au repos ;
+- appuyer sur chaque cran d'arrêt en pleine charge, et mesurer le délai réel
+  avant que le GPU et la mémoire soient rendus ;
+- régler le curseur à 25, 50 et 75 %, et relever le débit obtenu de chaque
+  côté.
 
 **Limite honnête sur le « 100 % ».** Le taux d'occupation réel dépendra du
 serveur d'inférence (traitement de plusieurs requêtes en parallèle) et du
