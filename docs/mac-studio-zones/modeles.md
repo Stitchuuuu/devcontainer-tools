@@ -75,6 +75,16 @@ défaut.
 | Licence | libre | à relire, avec restrictions | libre |
 | Pour qui | tâches difficiles, peu nombreuses | beaucoup de tâches moyennes | laisser presque toute la machine au médical |
 
+**GLM-5.3-Flash sous charge.** Deux sources secondaires se contredisent sur
+son débit pour une seule requête sur M5 Ultra : environ 31 jetons/s pour
+l'une, 76 pour l'autre (réglages non précisés). La seconde donne aussi 71
+jetons/s cumulés à 2 requêtes et 92 à 4 : le débit total ne monte que
+d'environ 20 % en passant de 1 à 4 requêtes, quand Qwen3.8-27B le multiplie
+par trois sur la même plage. Chaque agent supplémentaire ralentit donc presque
+d'autant les autres. C1 convient à un ou deux agents à la fois ; pour
+beaucoup de tâches en parallèle, C2 ou C3 débitent plus. Aucune de ces valeurs
+n'a été relue à la source ni mesurée sur la machine.
+
 Point d'attention sur C1 : la version pour Mac de GLM-5.3-Flash ne fonctionne
 pas avec la bibliothèque MLX standard, et son modèle de dialogue embarqué est
 plus ancien que le correctif de l'éditeur sur les appels d'outils. À vérifier
