@@ -223,14 +223,21 @@ le code, jamais l'inverse. Elle offre deux réglages.
 
 **Arrêter la zone code à tout moment**, sur trois crans :
 
-| Cran | Effet | Délai | Ce qui est rendu au médical |
+| Cran | Effet | Délai visé | Ce qui est rendu au médical |
 | --- | --- | --- | --- |
-| Pause | le serveur code est gelé sur place | immédiat | tout le GPU ; la mémoire reste occupée |
+| Pause | le serveur code est gelé sur place | le plus court possible | tout le GPU ; la mémoire reste occupée |
 | Déchargement | les modèles de code sont retirés de la mémoire | quelques secondes | GPU et mémoire |
 | Coupure | serveur code arrêté, VM suspendue, tunnel fermé | quelques secondes | tout, et plus aucun accès distant |
 
 La pause se déclenche aussi toute seule dès qu'une requête médicale arrive.
 Les deux autres crans sont un bouton dans l'interface du praticien.
+
+**Ces délais sont des objectifs, pas des mesures.** Aucun serveur d'inférence
+n'offre de pause intégrée, et aucune mesure publiée ne dit en combien de temps
+un processus gelé rend le GPU à un autre. La pause est donc à construire (une
+porte devant le serveur code, plus le gel du processus) et à chronométrer sur
+la machine avant de promettre quoi que ce soit au praticien. Voir
+[modeles.md](modeles.md), partie « Serveur d'inférence ».
 
 **Doser la part du code**, par un curseur de 0 à 100 % et des plages horaires
 (par exemple 20 % pendant les consultations, 100 % la nuit). macOS n'offre

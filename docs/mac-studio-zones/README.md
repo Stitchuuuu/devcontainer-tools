@@ -20,6 +20,8 @@ l'annexe AIPD seront écrits pour la proposition retenue.
 4. Ce que deviennent les données médicales : cycle de vie.
 5. Comment chaque frontière se démontre : preuves.
 6. Le détail, les failles et les tests : [analyse-securite.md](analyse-securite.md).
+7. Quels modèles et quel serveur, avec des combinaisons à essayer :
+   [modeles.md](modeles.md).
 
 Chaque schéma existe en trois formes : `.excalidraw` (modifiable, à déposer
 sur excalidraw.com ou à ouvrir dans l'extension VS Code), `.svg` et `@2x.png`.
