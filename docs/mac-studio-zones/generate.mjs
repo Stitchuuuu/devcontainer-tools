@@ -226,6 +226,46 @@ const LEGEND = [
   save('voies-inference-code', d);
 }
 
+// Parcours d'une tâche d'agent : de la file jusqu'à la fusion par un humain.
+{
+  const d = new D('Tâche d\'agent : du dépôt de la tâche à la fusion par un humain');
+  const B = 1000;
+  const F = 1920;
+  d.node('dev', B, R1, 'Dev : dépose une tâche', { bg: BLUE });
+  d.node('queue', B, R2, 'File de tâches', { bg: YELLOW });
+  d.node('agent', B, R3, 'Agent : clone, code,\nlance les tests, commit', { bg: GREEN });
+  d.node('proofs', B, R4, 'Preuves : sortie des tests,\ncaptures, journal de l\'agent', { bg: YELLOW });
+  d.node('codesrv', M, R3, 'Serveur d\'inférence code', { bg: GREEN });
+  d.node('main', F, R2, 'Branche principale\n(protégée)', { bg: YELLOW });
+  d.node('review', F, R3, 'Dev : relit le code\net les preuves', { bg: BLUE });
+  d.node('forge', F, R4, 'Forge git : branche agent/*\n+ demande de fusion', { bg: PINK });
+  d.arrow('dev', 'queue', { label: 'par SSH' });
+  d.arrow('queue', 'agent', { label: 'quand le GPU est libre' });
+  d.arrow('agent', 'proofs', { label: 'produit' });
+  d.arrow('agent', 'codesrv', { label: 'requêtes' });
+  d.arrow('proofs', 'forge', { label: 'push auto, compte robot\nbranche agent/* seulement' });
+  d.arrow('forge', 'review', { label: 'notification' });
+  d.arrow('review', 'main', { label: 'fusion manuelle' });
+  blocked(d, 'agent', 'main', 'refusé par la forge :\nbranche protégée');
+  d.zone('VM Linux de dev', ['queue', 'agent', 'proofs']);
+  d.zone('HÔTE, en cage', ['codesrv']);
+  d.float(80, R4 - 60, [
+    'Ce que l\'agent a dans la VM :',
+    '  un compte robot par dépôt, droits minimaux',
+    '  écriture sur les branches agent/* seulement',
+    '  aucun identifiant personnel d\'un dev',
+    '',
+    'Ce qu\'il n\'a jamais :',
+    '  le droit de fusionner ou de publier',
+    '  un accès à la zone médicale',
+    '',
+    'Le pire cas : un agent détourné pousse du',
+    'mauvais code sur SA branche. La relecture',
+    'humaine est la barrière.',
+  ].join('\n'));
+  save('tache-d-agent', d);
+}
+
 // Cycle de vie des données médicales et livraison du code à sens unique.
 {
   const d = new D('Cycle de vie des données : le code entre, rien ne ressort');

@@ -248,6 +248,38 @@ Conséquence pour les devs : une tâche peut être interrompue à tout instant.
 La file doit donc reprendre seule une tâche coupée, et les agents doivent
 traiter « serveur indisponible » comme une attente, pas comme une erreur.
 
+### Ce que font les agents : commit, push, preuves
+
+Schéma : [tache-d-agent.excalidraw](tache-d-agent.excalidraw). Un agent
+clone le dépôt, code, lance les tests, fait ses commits, pousse seul sa
+branche et joint ses preuves (sortie des tests, captures, journal de ce qu'il
+a fait) à une demande de fusion. Un dev relit le code et les preuves, puis
+fusionne à la main.
+
+Pousser tout seul suppose que la VM détienne des identifiants git. C'est le
+nouvel objet de valeur de la zone code, et il se protège ainsi :
+
+| Mesure | Ce qu'elle empêche |
+| --- | --- |
+| Un compte robot par dépôt, jamais l'identifiant personnel d'un dev | qu'un vol d'identifiant ouvre tous les dépôts d'une personne |
+| Droit d'écriture limité aux branches `agent/*` | qu'un agent modifie la branche principale |
+| Branche principale protégée côté forge, fusion réservée à un humain | qu'un agent détourné publie du code sans relecture |
+| Aucun droit de publication (paquets, mises en production) dans la VM | qu'un agent détourné atteigne les utilisateurs finaux |
+| Identifiants à durée courte, révocables un par un | qu'une fuite reste exploitable longtemps |
+| Sorties Internet de la VM limitées à une liste (forge, dépôts de paquets) | qu'un agent envoie du code ou un identifiant ailleurs |
+
+La barrière finale est la **relecture humaine avant fusion**. Elle n'a de
+valeur que si la protection de branche est réglée sur la forge, pas dans la
+VM : un agent détourné contrôle tout ce qui est dans la VM.
+
+Les preuves sont produites par l'agent lui-même : elles aident la relecture,
+elles ne la remplacent pas. Un agent peut joindre une sortie de test
+flatteuse. La preuve qui compte est celle que la forge rejoue de son côté
+(intégration continue) sur la branche poussée.
+
+Aucun de ces points ne touche les données patients : le pire cas ici est du
+mauvais code poussé sur une branche d'agent, ou un identifiant de robot volé.
+
 **Ce que cela ajoute comme risques.**
 
 - La commande d'arrêt et de dose est le **seul flux qui va du médical vers le

@@ -42,6 +42,12 @@ Source : [p1-api-seule.excalidraw](p1-api-seule.excalidraw)
 
 Source : [p2-vm-de-dev.excalidraw](p2-vm-de-dev.excalidraw)
 
+### Parcours d'une tâche d'agent (P2)
+
+![Tâche d'agent](tache-d-agent@2x.png)
+
+Source : [tache-d-agent.excalidraw](tache-d-agent.excalidraw)
+
 ## P3 — passerelle physique
 
 ![P3](p3-passerelle-physique@2x.png)
