@@ -128,7 +128,7 @@ const LEGEND = [
 {
   const d = new D('P2 : P1 + VM Linux de dev (espace de travail distant)');
   medical(d);
-  d.node('vm', C, R2, 'VM Linux de dev\ndevcontainers, agents, dépôts\naucun dossier partagé', { bg: GREEN });
+  d.node('vm', C, R2, 'VM Linux de dev\nfile de tâches + agents 24 h/24\naucun dossier partagé', { bg: GREEN });
   d.node('codesrv', C, 880, 'Serveur d\'inférence code\ncompte de service, bac à sable', { bg: GREEN });
   d.node('pub', C, 1180, 'Modèles publics\n(lecture seule)', { bg: YELLOW });
   d.node('devs', X, R1, '3 devs\nSSH / VS Code Remote', { bg: BLUE });
@@ -138,6 +138,7 @@ const LEGEND = [
   d.arrow('vm', 'codesrv', { label: 'HTTP, un seul port' });
   d.arrow('codesrv', 'pub', { label: 'lecture seule' });
   blocked(d, 'vm', 'med', 'refusé (pf) :\nni LAN, ni hôte');
+  d.arrow('med', 'codesrv', { label: 'signal « occupé » :\nle code se met en pause', sideFrom: 'right', sideTo: 'left', shift: [0, 30] });
   blocked(d, 'codesrv', 'vol', 'refusé : compte,\nbac à sable, chiffrement');
   d.zone('ZONE MÉDICALE', ['med', 'vol']);
   d.zone('VM Linux (frontière : hyperviseur)', ['vm']);
@@ -145,7 +146,14 @@ const LEGEND = [
   d.float(X - 280, 880, [
     'En plus de P1, un dev peut :',
     '  avoir un shell, mais DANS la VM',
-    '  y laisser tourner des agents',
+    '  empiler des tâches que des agents',
+    '  exécutent jour et nuit',
+    '',
+    'Priorité du GPU :',
+    '  1. le praticien, toujours',
+    '  2. les devs en direct',
+    '  3. la file de tâches (remplit le reste)',
+    '',
     'Ce que ça ajoute comme risque :',
     '  un shell = plus de surface que P1',
     '  dérive : un dossier partagé ajouté',

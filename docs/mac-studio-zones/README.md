@@ -84,10 +84,19 @@ de P3.
 
 ## Recommandation
 
-**P1 sur la voie A**, avec le socle P0 appliqué d'abord. C'est la plus petite
-surface : aucun dev n'a de shell sur la machine, il n'y a donc rien à visiter.
-P2 ne se justifie que si un espace de travail distant sur le Mac est vraiment
-voulu. P3 est la réponse si le DPO exige une séparation matérielle.
+Cela dépend de ce que les devs veulent faire de la machine.
+
+- **Faire tourner la machine en continu avec une file de tâches d'agents :
+  P2 sur la voie A.** Les agents ont besoin d'un endroit où tourner jour et
+  nuit avec un shell et des dépôts ; la VM le leur donne et les contient.
+- **Seulement appeler des modèles depuis ses propres outils : P1 sur la
+  voie A.** C'est la plus petite surface : aucun dev n'a de shell sur la
+  machine.
+- **Si le DPO exige une séparation matérielle : P3**, la file de tâches
+  vivant alors sur la passerelle.
+
+Dans tous les cas le socle P0 s'applique d'abord, et le praticien garde la
+priorité sur le GPU.
 
 ## Points à trancher
 

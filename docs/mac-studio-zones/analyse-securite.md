@@ -204,6 +204,50 @@ compte distant ni port exposé.
 **Risque résiduel.** Règles réseau non rechargées après un redémarrage, ou
 évasion de VM ; puis celui de la voie A.
 
+### La file de tâches (usage continu de la machine)
+
+Objectif : que le GPU travaille en permanence. Les devs empilent des tâches
+dans la VM ; des agents les exécutent jour et nuit, y compris quand les postes
+des devs sont éteints. La file et les agents vivent **dans la VM** : c'est
+elle qui leur fournit un shell et des dépôts, et c'est elle qui les contient.
+
+Le GPU est partagé selon trois priorités :
+
+1. le praticien, toujours servi d'abord ;
+2. les devs en direct ;
+3. la file de tâches, qui occupe tout le reste.
+
+Comme les deux serveurs d'inférence sont séparés, il faut un arbitre. Le
+montage proposé : le service médical publie un simple indicateur « occupé »,
+et le serveur code suspend ses nouvelles requêtes tant qu'il est levé. La
+mémoire est répartie par budgets fixes (une part réservée au médical, jamais
+prêtée), pour qu'un modèle de code ne puisse pas évincer le modèle médical.
+
+**Ce que cela ajoute comme risques.**
+
+- L'indicateur « occupé » est le **seul flux qui va du médical vers le code**.
+  Il ne transporte qu'un bit, mais il révèle quand le praticien travaille. À
+  inscrire dans l'AIPD ; à remplacer par des plages horaires fixes si ce
+  renseignement est jugé gênant.
+- Des agents autonomes tournent sans surveillance. Un agent détourné par un
+  contenu piégé (dépôt, page web) agit avec les droits de la VM : il peut
+  abîmer ou divulguer du **code**, pas atteindre une donnée patient. La VM a
+  besoin d'Internet (dépôts, paquets) : c'est par là que du code pourrait
+  fuir.
+- Une machine chargée en continu rend une activité anormale moins visible :
+  la revue des journaux du proxy doit porter sur qui et quoi, pas sur le
+  volume.
+- Un entraînement médical long bloque la file. C'est le comportement voulu,
+  mais il faut le dire aux devs.
+
+**Test à ajouter** (*à exécuter*) : lancer une requête médicale pendant que la
+file tourne à plein, et mesurer que le délai de réponse du praticien reste
+celui d'une machine au repos.
+
+**Limite honnête sur le « 100 % ».** Le taux d'occupation réel dépendra du
+serveur d'inférence (traitement de plusieurs requêtes en parallèle) et du
+nombre de tâches en attente. Non mesuré.
+
 ## 6. P3 — passerelle physique
 
 Schéma : [p3-passerelle-physique.excalidraw](p3-passerelle-physique.excalidraw).

@@ -23,9 +23,9 @@
       "roundness": {
         "type": 3
       },
-      "seed": 100067,
+      "seed": 100071,
       "version": 1,
-      "versionNonce": 100068,
+      "versionNonce": 100072,
       "isDeleted": false,
       "boundElements": [],
       "updated": 1717689600000,
@@ -38,7 +38,7 @@
       "type": "rectangle",
       "x": 900,
       "y": 440,
-      "width": 480,
+      "width": 500,
       "height": 240,
       "angle": 0,
       "strokeColor": "#868e96",
@@ -53,9 +53,9 @@
       "roundness": {
         "type": 3
       },
-      "seed": 100071,
+      "seed": 100075,
       "version": 1,
-      "versionNonce": 100072,
+      "versionNonce": 100076,
       "isDeleted": false,
       "boundElements": [],
       "updated": 1717689600000,
@@ -83,9 +83,9 @@
       "roundness": {
         "type": 3
       },
-      "seed": 100075,
+      "seed": 100079,
       "version": 1,
-      "versionNonce": 100076,
+      "versionNonce": 100080,
       "isDeleted": false,
       "boundElements": [],
       "updated": 1717689600000,
@@ -248,6 +248,10 @@
         {
           "type": "arrow",
           "id": "ar-vm-med"
+        },
+        {
+          "type": "arrow",
+          "id": "ar-med-codesrv"
         }
       ],
       "updated": 1717689600000,
@@ -573,7 +577,7 @@
       "type": "rectangle",
       "x": 940,
       "y": 520,
-      "width": 420,
+      "width": 440,
       "height": 120,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -618,9 +622,9 @@
     {
       "id": "vm-t",
       "type": "text",
-      "x": 976,
+      "x": 974,
       "y": 542.5,
-      "width": 348,
+      "width": 372,
       "height": 75,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -642,7 +646,7 @@
       "link": null,
       "locked": false,
       "index": "aC",
-      "text": "VM Linux de dev\ndevcontainers, agents, dépôts\naucun dossier partagé",
+      "text": "VM Linux de dev\nfile de tâches + agents 24 h/24\naucun dossier partagé",
       "fontSize": 20,
       "fontFamily": 5,
       "textAlign": "center",
@@ -650,7 +654,7 @@
       "baseline": 18,
       "lineHeight": 1.25,
       "containerId": "vm",
-      "originalText": "VM Linux de dev\ndevcontainers, agents, dépôts\naucun dossier partagé",
+      "originalText": "VM Linux de dev\nfile de tâches + agents 24 h/24\naucun dossier partagé",
       "autoResize": true
     },
     {
@@ -689,6 +693,10 @@
         {
           "type": "arrow",
           "id": "ar-codesrv-pub"
+        },
+        {
+          "type": "arrow",
+          "id": "ar-med-codesrv"
         },
         {
           "type": "arrow",
@@ -1075,7 +1083,7 @@
       "type": "arrow",
       "x": 1780,
       "y": 570,
-      "width": 420,
+      "width": 400,
       "height": 10,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -1110,7 +1118,7 @@
           0
         ],
         [
-          -420,
+          -400,
           10
         ]
       ],
@@ -1132,7 +1140,7 @@
     {
       "id": "ar-vps-vm-l",
       "type": "text",
-      "x": 1488,
+      "x": 1498,
       "y": 545,
       "width": 164,
       "height": 60,
@@ -1170,9 +1178,9 @@
     {
       "id": "ar-vm-codesrv",
       "type": "arrow",
-      "x": 1150,
+      "x": 1160,
       "y": 640,
-      "width": 0,
+      "width": 10,
       "height": 240,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -1207,7 +1215,7 @@
           0
         ],
         [
-          0,
+          -10,
           240
         ]
       ],
@@ -1229,7 +1237,7 @@
     {
       "id": "ar-vm-codesrv-l",
       "type": "text",
-      "x": 1063.5,
+      "x": 1068.5,
       "y": 750,
       "width": 173,
       "height": 20,
@@ -1459,6 +1467,103 @@
       "autoResize": true
     },
     {
+      "id": "ar-med-codesrv",
+      "type": "arrow",
+      "x": 460,
+      "y": 600,
+      "width": 480,
+      "height": 360,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 100063,
+      "version": 1,
+      "versionNonce": 100064,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "type": "text",
+          "id": "ar-med-codesrv-l"
+        }
+      ],
+      "updated": 1717689600000,
+      "link": null,
+      "locked": false,
+      "index": "aV",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          480,
+          360
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startBinding": {
+        "elementId": "med",
+        "focus": 0,
+        "gap": 8
+      },
+      "endBinding": {
+        "elementId": "codesrv",
+        "focus": 0,
+        "gap": 8
+      },
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "elbowed": false
+    },
+    {
+      "id": "ar-med-codesrv-l",
+      "type": "text",
+      "x": 589.5,
+      "y": 760,
+      "width": 221,
+      "height": 40,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 100065,
+      "version": 1,
+      "versionNonce": 100066,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1717689600000,
+      "link": null,
+      "locked": false,
+      "index": "aW",
+      "text": "signal « occupé » :\nle code se met en pause",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "baseline": 14,
+      "lineHeight": 1.25,
+      "containerId": "ar-med-codesrv",
+      "originalText": "signal « occupé » :\nle code se met en pause",
+      "autoResize": true
+    },
+    {
       "id": "ar-codesrv-vol",
       "type": "arrow",
       "x": 940,
@@ -1478,9 +1583,9 @@
       "roundness": {
         "type": 2
       },
-      "seed": 100063,
+      "seed": 100067,
       "version": 1,
-      "versionNonce": 100064,
+      "versionNonce": 100068,
       "isDeleted": false,
       "boundElements": [
         {
@@ -1491,7 +1596,7 @@
       "updated": 1717689600000,
       "link": null,
       "locked": false,
-      "index": "aV",
+      "index": "aX",
       "points": [
         [
           0,
@@ -1535,15 +1640,15 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 100065,
+      "seed": 100069,
       "version": 1,
-      "versionNonce": 100066,
+      "versionNonce": 100070,
       "isDeleted": false,
       "boundElements": [],
       "updated": 1717689600000,
       "link": null,
       "locked": false,
-      "index": "aW",
+      "index": "aY",
       "text": "refusé : compte,\nbac à sable, chiffrement",
       "fontSize": 16,
       "fontFamily": 5,
@@ -1573,15 +1678,15 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 100069,
+      "seed": 100073,
       "version": 1,
-      "versionNonce": 100070,
+      "versionNonce": 100074,
       "isDeleted": false,
       "boundElements": [],
       "updated": 1717689600000,
       "link": null,
       "locked": false,
-      "index": "aX",
+      "index": "aZ",
       "text": "ZONE MÉDICALE",
       "fontSize": 20,
       "fontFamily": 5,
@@ -1611,15 +1716,15 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 100073,
+      "seed": 100077,
       "version": 1,
-      "versionNonce": 100074,
+      "versionNonce": 100078,
       "isDeleted": false,
       "boundElements": [],
       "updated": 1717689600000,
       "link": null,
       "locked": false,
-      "index": "aY",
+      "index": "b0",
       "text": "VM Linux (frontière : hyperviseur)",
       "fontSize": 20,
       "fontFamily": 5,
@@ -1649,15 +1754,15 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 100077,
+      "seed": 100081,
       "version": 1,
-      "versionNonce": 100078,
+      "versionNonce": 100082,
       "isDeleted": false,
       "boundElements": [],
       "updated": 1717689600000,
       "link": null,
       "locked": false,
-      "index": "aZ",
+      "index": "b1",
       "text": "HÔTE, en cage",
       "fontSize": 20,
       "fontFamily": 5,
@@ -1670,12 +1775,12 @@
       "autoResize": true
     },
     {
-      "id": "f36",
+      "id": "f38",
       "type": "text",
       "x": 1680,
       "y": 880,
       "width": 404,
-      "height": 380,
+      "height": 520,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -1687,16 +1792,16 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 100079,
+      "seed": 100083,
       "version": 1,
-      "versionNonce": 100080,
+      "versionNonce": 100084,
       "isDeleted": false,
       "boundElements": [],
       "updated": 1717689600000,
       "link": null,
       "locked": false,
-      "index": "b0",
-      "text": "En plus de P1, un dev peut :\n  avoir un shell, mais DANS la VM\n  y laisser tourner des agents\nCe que ça ajoute comme risque :\n  un shell = plus de surface que P1\n  dérive : un dossier partagé ajouté\n  un jour dans les réglages de la VM\n\nFaille qui resterait :\n  évasion de l'hyperviseur, ou celle de P1\n\nLégende\nflèche pleine = flux autorisé\nflèche rouge pointillée = flux interdit,\navec ce qui le bloque\njaune = données\nvert = programme\nbleu = personne\nrose = point de contrôle",
+      "index": "b2",
+      "text": "En plus de P1, un dev peut :\n  avoir un shell, mais DANS la VM\n  empiler des tâches que des agents\n  exécutent jour et nuit\n\nPriorité du GPU :\n  1. le praticien, toujours\n  2. les devs en direct\n  3. la file de tâches (remplit le reste)\n\nCe que ça ajoute comme risque :\n  un shell = plus de surface que P1\n  dérive : un dossier partagé ajouté\n  un jour dans les réglages de la VM\n\nFaille qui resterait :\n  évasion de l'hyperviseur, ou celle de P1\n\nLégende\nflèche pleine = flux autorisé\nflèche rouge pointillée = flux interdit,\navec ce qui le bloque\njaune = données\nvert = programme\nbleu = personne\nrose = point de contrôle",
       "fontSize": 16,
       "fontFamily": 5,
       "textAlign": "left",
@@ -1704,7 +1809,7 @@
       "baseline": 14,
       "lineHeight": 1.25,
       "containerId": null,
-      "originalText": "En plus de P1, un dev peut :\n  avoir un shell, mais DANS la VM\n  y laisser tourner des agents\nCe que ça ajoute comme risque :\n  un shell = plus de surface que P1\n  dérive : un dossier partagé ajouté\n  un jour dans les réglages de la VM\n\nFaille qui resterait :\n  évasion de l'hyperviseur, ou celle de P1\n\nLégende\nflèche pleine = flux autorisé\nflèche rouge pointillée = flux interdit,\navec ce qui le bloque\njaune = données\nvert = programme\nbleu = personne\nrose = point de contrôle",
+      "originalText": "En plus de P1, un dev peut :\n  avoir un shell, mais DANS la VM\n  empiler des tâches que des agents\n  exécutent jour et nuit\n\nPriorité du GPU :\n  1. le praticien, toujours\n  2. les devs en direct\n  3. la file de tâches (remplit le reste)\n\nCe que ça ajoute comme risque :\n  un shell = plus de surface que P1\n  dérive : un dossier partagé ajouté\n  un jour dans les réglages de la VM\n\nFaille qui resterait :\n  évasion de l'hyperviseur, ou celle de P1\n\nLégende\nflèche pleine = flux autorisé\nflèche rouge pointillée = flux interdit,\navec ce qui le bloque\njaune = données\nvert = programme\nbleu = personne\nrose = point de contrôle",
       "autoResize": true
     }
   ],
