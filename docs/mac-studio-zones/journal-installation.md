@@ -62,6 +62,8 @@ l'espace (pas de partitions à taille fixe) :
    serveur lancé par launchd (`~/Library/LaunchAgents/local.ollama.serve.plist`,
    avec `OLLAMA_MODELS=/Volumes/Models/ollama`), l'application ne s'ouvrant
    plus. Commandes en section 5.1 de [deepseek-v4.1-flash.md](deepseek-v4.1-flash.md).
+   Puis `wtf studio install-check` depuis le MacBook, redémarrer le Mac
+   Studio, et attendre la notification « Ollama prêt ».
 4. Essai de la connexion avec un petit modèle : `ollama pull qwen3:8b` sur
    le Mac Studio, `wtf studio tunnel` sur le MacBook, `claude-ll-models` puis
    `LL_MODEL=qwen3:8b claude-ll` dans le container.

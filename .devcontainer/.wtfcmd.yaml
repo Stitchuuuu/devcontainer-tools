@@ -107,3 +107,91 @@
     echo "   Silent once connected : the [+] lines below confirm it. Leave open, Ctrl-C to close."
     echo "   In the container : claude-ll-models, then claude-ll."
     exec "$@"
+
+# ---- studio — manage the Mac Studio's Ollama service over SSH --------------
+# Run on the MacBook. They pipe docs/mac-studio-zones/scripts/studio.sh to the
+# Mac Studio over SSH, so the repo copy is always the one that runs. Account
+# and address resolved like `wtf studio tunnel`.
+
+- group: studio
+  name: status
+  desc: |
+    Check the Mac Studio : Models volume, Ollama service, models location,
+    who holds port 11434, FileVault. Exit 1 on a problem.
+  cwd: ./
+  flags:
+    - name: [user, u]
+      desc: macOS account on the Mac Studio (default STUDIO_USER from .env)
+      default: ""
+    - name: [ip, i]
+      desc: Mac Studio address (default STUDIO_IP from .env)
+      default: ""
+  cmd: |
+    user={{ esc .user }}; ip={{ esc .ip }}
+    [ -n "$user" ] || user=$(sed -n 's/^STUDIO_USER=//p' .env 2>/dev/null | tail -1)
+    [ -n "$ip" ] || ip=$(sed -n 's/^STUDIO_IP=//p' .env 2>/dev/null | tail -1)
+    [ -n "$user" ] && [ -n "$ip" ] || { echo "wtf studio: set STUDIO_USER and STUDIO_IP in .devcontainer/.env, or pass --user/--ip" >&2; exit 1; }
+    ssh "$user@$ip" 'bash -s -- status' < ../docs/mac-studio-zones/scripts/studio.sh
+
+- group: studio
+  name: restart
+  desc: |
+    Restart the Mac Studio's Ollama server (launchd starts a fresh one),
+    then check.
+  cwd: ./
+  flags:
+    - name: [user, u]
+      desc: macOS account on the Mac Studio (default STUDIO_USER from .env)
+      default: ""
+    - name: [ip, i]
+      desc: Mac Studio address (default STUDIO_IP from .env)
+      default: ""
+  cmd: |
+    user={{ esc .user }}; ip={{ esc .ip }}
+    [ -n "$user" ] || user=$(sed -n 's/^STUDIO_USER=//p' .env 2>/dev/null | tail -1)
+    [ -n "$ip" ] || ip=$(sed -n 's/^STUDIO_IP=//p' .env 2>/dev/null | tail -1)
+    [ -n "$user" ] && [ -n "$ip" ] || { echo "wtf studio: set STUDIO_USER and STUDIO_IP in .devcontainer/.env, or pass --user/--ip" >&2; exit 1; }
+    ssh "$user@$ip" 'bash -s -- restart' < ../docs/mac-studio-zones/scripts/studio.sh
+
+- group: studio
+  name: logs
+  desc: Last lines of the Mac Studio's Ollama server log.
+  cwd: ./
+  args:
+    - name: lines
+      desc: number of lines
+      default: 40
+      test: $uint
+  flags:
+    - name: [user, u]
+      desc: macOS account on the Mac Studio (default STUDIO_USER from .env)
+      default: ""
+    - name: [ip, i]
+      desc: Mac Studio address (default STUDIO_IP from .env)
+      default: ""
+  cmd: |
+    user={{ esc .user }}; ip={{ esc .ip }}
+    [ -n "$user" ] || user=$(sed -n 's/^STUDIO_USER=//p' .env 2>/dev/null | tail -1)
+    [ -n "$ip" ] || ip=$(sed -n 's/^STUDIO_IP=//p' .env 2>/dev/null | tail -1)
+    [ -n "$user" ] && [ -n "$ip" ] || { echo "wtf studio: set STUDIO_USER and STUDIO_IP in .devcontainer/.env, or pass --user/--ip" >&2; exit 1; }
+    ssh "$user@$ip" "bash -s -- logs {{ esc .lines }}" < ../docs/mac-studio-zones/scripts/studio.sh
+
+- group: studio
+  name: install-check
+  desc: |
+    Copy studio.sh to the Mac Studio (~/.local/share/studio/) and check at
+    every login : a notification when all is well, an alert window if not.
+  cwd: ./
+  flags:
+    - name: [user, u]
+      desc: macOS account on the Mac Studio (default STUDIO_USER from .env)
+      default: ""
+    - name: [ip, i]
+      desc: Mac Studio address (default STUDIO_IP from .env)
+      default: ""
+  cmd: |
+    user={{ esc .user }}; ip={{ esc .ip }}
+    [ -n "$user" ] || user=$(sed -n 's/^STUDIO_USER=//p' .env 2>/dev/null | tail -1)
+    [ -n "$ip" ] || ip=$(sed -n 's/^STUDIO_IP=//p' .env 2>/dev/null | tail -1)
+    [ -n "$user" ] && [ -n "$ip" ] || { echo "wtf studio: set STUDIO_USER and STUDIO_IP in .devcontainer/.env, or pass --user/--ip" >&2; exit 1; }
+    ssh "$user@$ip" 'mkdir -p "$HOME/.local/share/studio" && cat > "$HOME/.local/share/studio/studio.sh" && bash "$HOME/.local/share/studio/studio.sh" install' < ../docs/mac-studio-zones/scripts/studio.sh

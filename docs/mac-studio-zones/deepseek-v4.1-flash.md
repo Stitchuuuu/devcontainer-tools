@@ -362,6 +362,31 @@ version reste figée, ce qui est voulu sur cette machine. Pour mettre à jour,
 installer la nouvelle application, puis
 `launchctl kickstart -k gui/$(id -u)/local.ollama.serve`.
 
+**Gérer le service et être prévenu.** Le script
+[scripts/studio.sh](scripts/studio.sh) vérifie tout : le volume `Models`
+monté, le service chargé, Ollama qui répond, ses modèles sur le volume, le
+port 11434 tenu par le service et pas par un serveur que l'application aurait
+lancé elle-même, FileVault actif. Depuis le MacBook, dans `.devcontainer/` :
+
+| Commande | Effet |
+| --- | --- |
+| `wtf studio status` | toutes les vérifications, `[ok]` ou `[!!]` ligne par ligne |
+| `wtf studio restart` | redémarre le serveur d'Ollama, puis vérifie |
+| `wtf studio logs` | dernières lignes du journal d'Ollama (`wtf studio logs 200` pour plus) |
+| `wtf studio install-check` | installe le script sur le Mac Studio et le lance à chaque ouverture de session : notification « Ollama prêt » si tout va bien, fenêtre d'alerte sinon (détail dans `~/Library/Logs/studio-check.log`) |
+
+Le redémarrage arrête le serveur, et launchd en relance un aussitôt
+(`KeepAlive`). Il marche donc aussi par SSH, d'où launchd n'est pas
+accessible.
+
+**L'application et le service ensemble.** L'application peut rester
+installée, et même ouverte comme simple fenêtre de discussion, tant que le
+port 11434 est tenu par le service. Si elle démarre son propre serveur, celui-ci
+ignore les réglages du service (et range les modèles dans le dossier de
+l'utilisateur). `wtf studio status` le détecte : la ligne du port passe en
+`[!!]`. Comment l'application se comporte quand le service tourne déjà n'est
+pas documenté : à vérifier une fois en l'ouvrant, puis `wtf studio status`.
+
 Ce service tourne sous le compte de l'utilisateur, qui doit avoir ouvert sa
 session ; avec FileVault, c'est le cas dès que le Mac est déverrouillé au
 démarrage. L'installation définitive le transformera en service système,
