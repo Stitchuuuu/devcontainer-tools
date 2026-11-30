@@ -247,7 +247,7 @@ diskutil info / | grep "APFS Container"
 La réponse donne le conteneur, par exemple `disk3`. Puis, avec ce nom :
 
 ```
-sudo diskutil apfs addVolume disk3 APFS Models
+sudo diskutil apfs addVolume disk3 APFS Models -quota 1200g
 sudo diskutil enableOwnership /Volumes/Models
 sudo mdutil -i off /Volumes/Models
 sudo tmutil addexclusion -p /Volumes/Models
@@ -255,6 +255,9 @@ sudo mkdir -p /Volumes/Models/ollama /Volumes/Models/sources
 sudo chown -R "$(whoami)" /Volumes/Models/ollama /Volumes/Models/sources
 ```
 
+- `-quota 1200g` : les modèles ne peuvent pas dépasser 1,2 To, pour ne
+  jamais remplir le disque au détriment du système et des futurs volumes
+  (patients, machine virtuelle).
 - `enableOwnership` : les droits des fichiers comptent sur ce volume
   (macOS les ignore par défaut sur un volume ajouté).
 - `mdutil -i off` : Spotlight n'indexe pas des centaines de Go de poids.

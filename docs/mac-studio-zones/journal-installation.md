@@ -30,8 +30,23 @@ Le contexte et les choix sont dans
 | 3 | Mac Studio | Session à distance (SSH) | Réglages système > Général > Partage > Session à distance | connexion SSH acceptée depuis le MacBook | ok | scriptable : `sudo systemsetup -setremotelogin on` (à vérifier sur cette version de macOS) |
 | 4 | MacBook | Tunnel vers Ollama | `wtf studio tunnel` (depuis `.devcontainer/`) | connecté, mais rien sur le port 11434 du Mac Studio : Ollama pas encore installé | ok | côté MacBook, pas dans le script du Mac Studio |
 
+## Disque : organisation retenue (proposition du 2026-11-30)
+
+Un seul conteneur APFS sur le SSD de 2 To, des volumes qui partagent
+l'espace (pas de partitions à taille fixe) :
+
+| Volume | Contenu | Chiffrement | Limite | Quand |
+| --- | --- | --- | --- | --- |
+| Macintosh HD | système, comptes, outils | FileVault | aucune | FileVault à activer en premier |
+| Models | poids des modèles, rien d'autre | celui du SSD, sans mot de passe : les serveurs doivent le lire au démarrage | quota 1,2 To | avant Ollama |
+| Patients | données de la zone médicale (stack S1 seulement) | APFS chiffré, phrase de passe à part | réserve de 200 Go | quand S1 ou S2 sera tranché |
+| VM | disque de la machine virtuelle des devs (proposition P2 seulement) | à décider | quota à fixer | quand P1, P2 ou P3 sera tranché |
+
 ## Étapes à venir, dans l'ordre prévu
 
+0. FileVault : Réglages système > Confidentialité et sécurité > FileVault.
+   Clé de récupération remise à l'informaticien
+   ([roles-et-acces.md](roles-et-acces.md)).
 1. Python 3.13 par uv : `curl -LsSf https://astral.sh/uv/install.sh | sh`,
    nouveau Terminal, `uv python install 3.13`, puis `uvx hf --help`. 3.13
    plutôt que 3.14 : c'est la plus récente qu'acceptent encore certains
