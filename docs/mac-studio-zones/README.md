@@ -21,7 +21,9 @@ l'annexe AIPD seront écrits pour la proposition retenue.
 5. Comment chaque frontière se démontre : preuves.
 6. Le détail, les failles et les tests : [analyse-securite.md](analyse-securite.md).
 7. Quels modèles et quel serveur, avec des combinaisons à essayer :
-   [modeles.md](modeles.md).
+   [modeles.md](modeles.md). Le détail de DeepSeek V4.1 Flash (mémoire,
+   installation, essai depuis Claude Code) :
+   [deepseek-v4.1-flash.md](deepseek-v4.1-flash.md).
 8. Qui possède quoi, qui détient quelle clé, qui accède à quoi, en S1
    (données sur le Mac) et S2 (analyse seule) : [roles-et-acces.md](roles-et-acces.md).
 

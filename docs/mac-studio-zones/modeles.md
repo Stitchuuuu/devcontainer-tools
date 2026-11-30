@@ -52,7 +52,7 @@ sur la machine.
 | **GLM-5.3-Flash** (Z.ai) | 204 Go | MIT | 37,4 % | meilleur modèle qui tient avec une licence libre ; demande 256 Go ou plus |
 | **Qwen3.8-Flash-Next** | 112 Go | communautaire Qwen, accès sur demande | non mesuré | rapide ; l'éditeur le dit « préversion expérimentale » |
 | **MiniMax M3.1 Flash** | 248 Go | communautaire MiniMax | 25,3 % | usage commercial soumis à déclaration ; moins bon que GLM à l'indépendant |
-| **DeepSeek V4.1 Flash-1017** | 432 Go ; environ 309 Go si ses tables Engram (203 Go) restent sur le disque, mode jamais mesuré | MIT | 31,8 % (42,3 % annoncés par l'éditeur) | à 4 bits il prend presque toute la machine ; la variante à tables sur disque est à mesurer, sa prise en charge par MLX n'est pas vérifiée ; moins bon que GLM à l'indépendant |
+| **DeepSeek V4.1 Flash-1017** | 432 Go, dont environ 123 Go de tables Engram ; environ 300 Go en mémoire si elles restent sur le SSD (pic de 297 Go mesuré sur M3 Ultra) | MIT | 31,8 % (42,3 % annoncés par l'éditeur) | lit les images ; mémoire de travail presque nulle même à un million de jetons ; moins bon que GLM à l'indépendant ; détail dans [deepseek-v4.1-flash.md](deepseek-v4.1-flash.md) |
 | **Qwen3.8-27B** | environ 17 Go (estimation) | Apache 2.0 | non mesuré | petit, licence la plus simple, bon pour les sous-tâches |
 | **Ripple-65B Preview** | environ 40 Go (estimation) | Apache 2.0 | non mesuré | sorti le 4 novembre, scores annoncés par l'éditeur seulement |
 
