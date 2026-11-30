@@ -82,9 +82,15 @@
       echo "  or pass them :  wtf studio tunnel --user <account> --ip <address>" >&2
       exit 1
     fi
-    set -- ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L "$port:127.0.0.1:11434" "$user@$ip"
+    # ssh -N prints nothing once connected : LocalCommand runs on this Mac
+    # right after a successful login, so it reports success and checks that
+    # Ollama answers through the tunnel. Backgrounded : ssh waits for
+    # LocalCommand before serving the forward, so a foreground curl through
+    # the tunnel would stall. No % in it (ssh token syntax).
+    probe="(sleep 1; echo '[+] Connected, tunnel open on port $port.'; if curl -s -m 5 -o /dev/null http://127.0.0.1:$port/api/version; then echo '[+] Ollama answers on the Mac Studio.'; else echo '[-] Tunnel open, but Ollama does not answer on the Mac Studio: start the Ollama app there.'; fi) &"
+    set -- ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o PermitLocalCommand=yes -o "LocalCommand=$probe" -L "$port:127.0.0.1:11434" "$user@$ip"
     if {{ .dry_run }}; then
-      echo "$*"
+      for a in "$@"; do printf "'%s' " "$(printf '%s' "$a" | sed "s/'/'\\\\''/g")"; done; echo
       exit 0
     fi
     if [ -f /.dockerenv ] || [ -n "${REMOTE_CONTAINERS:-}" ]; then
@@ -97,6 +103,7 @@
       echo "  A tunnel may already be open, or a debug Chrome holds it." >&2
       exit 1
     fi
-    echo "-> $*"
-    echo "   Tunnel open while this runs. In the container : claude-ll-models, then claude-ll. Ctrl-C to close."
+    echo "-> ssh to $user@$ip, port $port -> Mac Studio 11434 (password or key next)"
+    echo "   Silent once connected : the [+] lines below confirm it. Leave open, Ctrl-C to close."
+    echo "   In the container : claude-ll-models, then claude-ll."
     exec "$@"
