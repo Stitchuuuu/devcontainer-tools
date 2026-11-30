@@ -27,13 +27,14 @@ Le contexte et les choix sont dans
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Mac Studio | Première configuration de macOS | assistant de démarrage, compte Apple connecté | Messages, FaceTime et appels de l'iPhone activés par défaut | manuel | à désactiver (étape à venir) ; le script vérifiera seulement Handoff et iCloud |
 | 2 | Mac Studio | Outil de téléchargement Hugging Face | `curl -LsSf https://hf.co/cli/install.sh \| bash` | `Python 3.10+ is required but was not found` : le Python de macOS est en 3.9.6 ; `hf` non installé | échec | ne pas dépendre du Python de macOS : passer par uv (étape suivante). L'installateur ajoute aussi une compétence `hf-cli` pour les agents (`Exclude skill: false`) : passer `--exclude-skill` si on le réutilise |
+| 3 | Mac Studio | Session à distance (SSH) | Réglages système > Général > Partage > Session à distance | connexion SSH acceptée depuis le MacBook | ok | scriptable : `sudo systemsetup -setremotelogin on` (à vérifier sur cette version de macOS) |
+| 4 | MacBook | Tunnel vers Ollama | `wtf studio tunnel` (depuis `.devcontainer/`) | connecté, mais rien sur le port 11434 du Mac Studio : Ollama pas encore installé | ok | côté MacBook, pas dans le script du Mac Studio |
 
 ## Étapes à venir, dans l'ordre prévu
 
 1. Couper Messages, FaceTime, Handoff et la synchronisation iCloud.
 2. Installer uv (`curl -LsSf https://astral.sh/uv/install.sh | sh`), puis
    vérifier `uvx hf --help`.
-3. Activer « Session à distance » (SSH) pour le tunnel depuis le MacBook.
 4. Installer Ollama (application, `Ollama.dmg`).
 5. Essai de la chaîne avec un petit modèle : tunnel depuis le MacBook,
    `claude-ll-models` puis `claude-ll` dans le container.
