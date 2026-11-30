@@ -77,8 +77,23 @@ dizaines de gigaoctets pour le même contexte.
 | Unsloth (de 1 à 8 bits) | 233 à 508 Go | **version modifiée** de llama.cpp | non précisé | à part, lisibles depuis le SSD | une version de llama.cpp donne des réponses fausses sans erreur sur certains fichiers : à éviter pour un premier essai |
 | DwarfStar (audreyt) | environ 152 Go en mémoire + 189 Go sur le SSD | moteur à part | oui | 8 bits, lues sur le SSD | projet d'une seule personne |
 
-Ollama et LM Studio ne proposent ce modèle qu'en version hébergée chez eux
-(**rapporté**).
+**Pourquoi oMLX plutôt qu'Ollama.** Ollama ne propose ce modèle qu'en
+version hébergée chez lui : ses deux étiquettes, `:cloud` et `:1017-cloud`,
+ne se téléchargent pas (**lu**). On pourrait lui donner un fichier GGUF à la
+main, mais rien n'indique que son moteur gère cette architecture ni les
+tables sur le SSD. LM Studio est dans le même cas (**rapporté**). oMLX est
+retenu parce que c'est la seule voie qui a, à la fois :
+
+- une mesure publiée de ce modèle sur Mac, à 297 Go ;
+- une version 4 bits qui garde la lecture d'images et les têtes DSpark ;
+- l'interface Anthropic qu'attend Claude Code ;
+- plusieurs requêtes traitées ensemble, et un cache des conversations sur le
+  SSD : les 33 000 jetons d'instructions de Claude Code ne sont pas relus à
+  chaque session ;
+- le refus de s'ouvrir au réseau sans clé.
+
+Ses faiblesses : c'est un projet plus jeune et plus petit qu'Ollama ou
+llama.cpp, et le réglage des tables sur le SSD n'est pas documenté.
 
 **Ce qu'on gagne à descendre sous 4 bits.** Peu : les experts, qui font
 l'essentiel du tronc, sont déjà en 4 bits d'origine. Passer à 2 ou 3 bits
@@ -96,6 +111,17 @@ environ 80 sous la limite que macOS accorde par défaut au GPU (384 Go).
 | DeepSeek + DeepSeek-OCR-2 (3 Md) + modèles de RAG | environ 320 Go | oui | idem, avec la lecture des scans et la recherche dans un corpus |
 | DeepSeek + Mistral Medium 3.5 (médical en français) | environ 380 Go | non, limite à relever vers 460 Go | les deux usages, avec peu de marge pour le cache des tables |
 | **Pour comparer** : GLM-5.3-Flash + Mistral Medium 3.5 | environ 325 Go | oui | la combinaison de départ de [modeles.md](modeles.md) |
+
+**Lire un scan : lui, ou DeepSeek-OCR-2 ?** DeepSeek V4.1 Flash lit
+lui-même une page scannée, convertie en image (il ne prend pas les PDF
+directement). Sa configuration plafonne chaque image à 1 024 jetons (**lu**),
+ce qui peut perdre les petits caractères d'une page A4 dense. Sa fiche ne
+publie aucun score de lecture de documents, seulement des scores sur des
+graphiques et des énigmes visuelles. DeepSeek-OCR-2 (3 Md) est fait pour
+transcrire des pages entières, mise en page comprise, et traite un lot de
+documents bien plus vite. Le partage proposé : OCR-2 transcrit les lots,
+V4.1 Flash lit les quelques pages où il faut comprendre un tableau ou un
+graphique. Aucun des deux n'a été mesuré sur des documents en français.
 
 Plus la mémoire libre est faible, plus les tables Engram sont relues sur le
 SSD. Aucune mesure ne dit à partir de quand cela ralentit la génération.
@@ -278,6 +304,8 @@ Dans l'ordre, chaque étape conditionne la suivante :
   <https://omlx.ai/benchmarks/performance/eg35cfk7>
 - oMLX (installation, lancement, clé, interface Anthropic) —
   <https://github.com/jundot/omlx>
+- Étiquettes Ollama, hébergées uniquement —
+  <https://ollama.com/library/deepseek-v4.1-flash/tags>
 - Variables d'environnement de Claude Code —
   <https://code.claude.com/docs/en/env-vars>
 - Terminal-Bench 4.0 indépendant (31,8 %) —
