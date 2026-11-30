@@ -21,7 +21,8 @@ secondaire, non relue). Les sources sont en fin de document.
 - **Il reste moins bon que GLM-5.3-Flash pour le code** sur la seule mesure
   indépendante : 31,8 % contre 37,4 %.
 - **Installation conseillée : oMLX** avec la version MLX 4 bits de
-  mlx-community. Ollama et LM Studio ne le font pas tourner en local.
+  mlx-community. Ollama ne le propose en local que par des versions de la
+  communauté, qui chargent tout en mémoire (414 Go en 4 bits).
 - **Essai depuis Claude Code** : un dossier de configuration séparé et un
   alias, sans toucher à l'abonnement (section 6).
 
@@ -77,12 +78,29 @@ dizaines de gigaoctets pour le même contexte.
 | Unsloth (de 1 à 8 bits) | 233 à 508 Go | **version modifiée** de llama.cpp | non précisé | à part, lisibles depuis le SSD | une version de llama.cpp donne des réponses fausses sans erreur sur certains fichiers : à éviter pour un premier essai |
 | DwarfStar (audreyt) | environ 152 Go en mémoire + 189 Go sur le SSD | moteur à part | oui | 8 bits, lues sur le SSD | projet d'une seule personne |
 
-**Pourquoi oMLX plutôt qu'Ollama.** Ollama ne propose ce modèle qu'en
-version hébergée chez lui : ses deux étiquettes, `:cloud` et `:1017-cloud`,
-ne se téléchargent pas (**lu**). On pourrait lui donner un fichier GGUF à la
-main, mais rien n'indique que son moteur gère cette architecture ni les
-tables sur le SSD. LM Studio est dans le même cas (**rapporté**). oMLX est
-retenu parce que c'est la seule voie qui a, à la fois :
+**Ollama.** Sa bibliothèque officielle ne propose ce modèle qu'en version
+hébergée chez lui (`:cloud`, `:1017-cloud`). Des comptes de la communauté
+publient en revanche des versions locales (**lu** le 30 novembre) :
+
+| Version Ollama | Taille |
+| --- | --- |
+| `frob/deepseek-v4.1-flash:552b-a8b-1017-q4_K_M` (aussi `:latest`) | 414 Go |
+| `frob/deepseek-v4.1-flash:552b-a8b-1017-ud-iq1_M` | 259 Go, en 1 bit : qualité très dégradée |
+| `dhiltgen/deepseek-v4.1-flash:763b-a16b-1017-mxfp8` (moteur MLX d'Ollama) | 511 Go, ne tient pas |
+
+Aucune de ces pages ne parle des tables Engram : à 414 Go, tout semble être
+chargé en mémoire. Elle tient donc seulement en relevant la limite du GPU,
+sans rien à côté. LM Studio ne le propose qu'en version hébergée
+(**rapporté**).
+
+**Les autres serveurs sur Mac.** llama.cpp officiel (version ggml-org en
+2 bits), la version modifiée d'Unsloth, et DwarfStar, un moteur écrit pour ce
+modèle qui lit les tables sur le SSD (voir le tableau ci-dessus). Des outils
+plus confidentiels (mlx-serve, rapid-mlx) sont cités dans des sources
+secondaires. vLLM et SGLang, qui gèrent officiellement le déport des tables,
+ne tournent pas sur Mac.
+
+**Pourquoi oMLX.** C'est la seule voie qui a, à la fois :
 
 - une mesure publiée de ce modèle sur Mac, à 297 Go ;
 - une version 4 bits qui garde la lecture d'images et les têtes DSpark ;
@@ -92,8 +110,12 @@ retenu parce que c'est la seule voie qui a, à la fois :
   chaque session ;
 - le refus de s'ouvrir au réseau sans clé.
 
-Ses faiblesses : c'est un projet plus jeune et plus petit qu'Ollama ou
-llama.cpp, et le réglage des tables sur le SSD n'est pas documenté.
+Ses faiblesses : le projet a été créé le 13 février 2026, il a donc un peu
+plus de neuf mois. Il est tenu par une seule personne (un compte individuel,
+pas une organisation), en est à la version 0.7 et a 432 tickets ouverts. Il
+est en revanche très suivi (24 000 étoiles) et mis à jour chaque jour. Pour
+comparaison, llama.cpp et Ollama existent depuis 2023, et Ollama est porté par
+une entreprise. Enfin, le réglage des tables sur le SSD n'est pas documenté.
 
 **Ce qu'on gagne à descendre sous 4 bits.** Peu : les experts, qui font
 l'essentiel du tronc, sont déjà en 4 bits d'origine. Passer à 2 ou 3 bits
@@ -304,8 +326,11 @@ Dans l'ordre, chaque étape conditionne la suivante :
   <https://omlx.ai/benchmarks/performance/eg35cfk7>
 - oMLX (installation, lancement, clé, interface Anthropic) —
   <https://github.com/jundot/omlx>
-- Étiquettes Ollama, hébergées uniquement —
-  <https://ollama.com/library/deepseek-v4.1-flash/tags>
+- Étiquettes Ollama : officielles hébergées uniquement —
+  <https://ollama.com/library/deepseek-v4.1-flash/tags> ; versions locales de
+  la communauté — <https://ollama.com/frob/deepseek-v4.1-flash/tags>,
+  <https://ollama.com/dhiltgen/deepseek-v4.1-flash>
+- Âge et activité d'oMLX — <https://api.github.com/repos/jundot/omlx>
 - Variables d'environnement de Claude Code —
   <https://code.claude.com/docs/en/env-vars>
 - Terminal-Bench 4.0 indépendant (31,8 %) —
