@@ -226,11 +226,55 @@ demande un import manuel (5.2 et 5.3) : aucune version officielle n'existe en
 local chez Ollama, ses fichiers sont découpés, et il faut empêcher Ollama de
 charger les tables en mémoire.
 
-Prévoir environ 920 Go libres sur le SSD : 460 Go de fichiers téléchargés,
-autant pour la copie qu'en fait Ollama. Les fichiers téléchargés peuvent
+Prévoir environ 920 Go libres sur le SSD : 460 Go de fichiers téléchargés
+(`/Volumes/Models/sources`), autant pour la copie qu'en fait Ollama
+(`/Volumes/Models/ollama`). Les fichiers téléchargés peuvent
 être supprimés après l'import, sauf si on veut garder le repli 5.4.
 
-### 5.1 Les outils
+### 5.1 Les outils et l'emplacement des modèles
+
+**Un volume à part pour les modèles, plutôt que le dossier de
+l'utilisateur.** Les modèles ne dépendent ainsi d'aucun compte : on peut
+changer d'utilisateur, ou faire tourner les serveurs sous des comptes de
+service (un par zone), sans rien déplacer. Un volume APFS partage l'espace du
+SSD, sans partitionnement ni taille fixe, et s'efface indépendamment du
+reste. Il ne doit contenir que des modèles, jamais de données patients.
+
+```
+diskutil info / | grep "APFS Container"
+```
+
+La réponse donne le conteneur, par exemple `disk3`. Puis, avec ce nom :
+
+```
+sudo diskutil apfs addVolume disk3 APFS Models
+sudo diskutil enableOwnership /Volumes/Models
+sudo mdutil -i off /Volumes/Models
+sudo tmutil addexclusion -p /Volumes/Models
+sudo mkdir -p /Volumes/Models/ollama /Volumes/Models/sources
+sudo chown -R "$(whoami)" /Volumes/Models/ollama /Volumes/Models/sources
+```
+
+- `enableOwnership` : les droits des fichiers comptent sur ce volume
+  (macOS les ignore par défaut sur un volume ajouté).
+- `mdutil -i off` : Spotlight n'indexe pas des centaines de Go de poids.
+- `tmutil addexclusion` : Time Machine ne les sauvegarde pas ; ils se
+  retéléchargent.
+- `ollama` reçoit les modèles d'Ollama, `sources` les fichiers téléchargés
+  à la main.
+
+**Dire à Ollama où ranger ses modèles**, avant le premier `ollama pull`
+(sinon ils vont dans `~/.ollama/models`) :
+
+```
+launchctl setenv OLLAMA_MODELS /Volumes/Models/ollama
+```
+
+Puis quitter et relancer l'application Ollama. Ce réglage ne survit pas au
+redémarrage du Mac : à refaire après chaque redémarrage pendant les essais.
+Le script de réinstallation le rendra permanent (lancement d'Ollama par
+launchd avec cette variable). Vérification après un premier `ollama pull` :
+`ls /Volumes/Models/ollama` doit montrer `blobs` et `manifests`.
 
 **Python et l'outil de téléchargement de Hugging Face, par uv.** Le Python
 fourni par macOS est en 3.9 ; l'installateur officiel de `hf` demande 3.10 ou
@@ -263,27 +307,27 @@ Il faut 0.40.19 ou plus.
 `00008`, 203 Go, que llama.cpp lit mal) :
 
 ```
-uvx hf download unsloth/DeepSeek-V4.1-Flash-1017-GGUF --include "UD-Q4_K_XL/*" --exclude "*00008-of-00009*" --local-dir ~/models/ds41
+uvx hf download unsloth/DeepSeek-V4.1-Flash-1017-GGUF --include "UD-Q4_K_XL/*" --exclude "*00008-of-00009*" --local-dir /Volumes/Models/sources/ds41
 ```
 
 **La table en 6 bits** (161 Go) et le petit script qui l'adapte :
 
 ```
-uvx hf download unsloth/DeepSeek-V4.1-Flash-1017-GGUF --include "engram/*Q6_K*" --include "engram/set_split.py" --local-dir ~/models/ds41
+uvx hf download unsloth/DeepSeek-V4.1-Flash-1017-GGUF --include "engram/*Q6_K*" --include "engram/set_split.py" --local-dir /Volumes/Models/sources/ds41
 ```
 
 **Mettre la table à la place du fichier `00008`.** Le script corrige son
 en-tête (« fichier 8 sur 9 »), puis on la renomme :
 
 ```
-cd ~/models/ds41
+cd /Volumes/Models/sources/ds41
 uv run --python 3.13 python engram/set_split.py engram/DeepSeek-V4.1-Flash-1017-engram-Q6_K.gguf_file 8 9
 mv engram/DeepSeek-V4.1-Flash-1017-engram-Q6_K.gguf_file UD-Q4_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q4_K_XL-00008-of-00009.gguf
 ```
 
 ### 5.3 L'import dans Ollama et le test des 300 Go
 
-Créer `~/models/ds41/Modelfile` :
+Créer `/Volumes/Models/sources/ds41/Modelfile` :
 
 ```
 FROM ./UD-Q4_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q4_K_XL-*.gguf
@@ -302,7 +346,7 @@ PARAMETER top_p 1.0
 Importer :
 
 ```
-ollama create deepseek-v41-flash -f ~/models/ds41/Modelfile
+ollama create deepseek-v41-flash -f /Volumes/Models/sources/ds41/Modelfile
 ```
 
 Si la réponse est `invalid split file idx`, l'en-tête de la table n'a pas
@@ -351,7 +395,7 @@ compatibilité avec les fichiers d'Unsloth n'est pas vérifiée, relancer sans
 `--mmproj` si le serveur refuse de démarrer) :
 
 ```
-uvx hf download ggml-org/DeepSeek-V4.1-Flash-1017-GGUF --include "*mmproj*" --local-dir ~/models/ds41
+uvx hf download ggml-org/DeepSeek-V4.1-Flash-1017-GGUF --include "*mmproj*" --local-dir /Volumes/Models/sources/ds41
 ```
 
 Lancer le serveur. Il écoute sur le Mac Studio seul, port 11434, à la place
@@ -361,7 +405,7 @@ fichier du dossier `UD-Q4_K_XL` ; les autres, table comprise, sont trouvés
 tout seuls.
 
 ```
-<chemin-de-llama-server> -m ~/models/ds41/UD-Q4_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q4_K_XL-00001-of-00009.gguf --mmproj ~/models/ds41/<fichier-mmproj> --host 127.0.0.1 --port 11434 --alias deepseek-v41-flash -c 131072 --temp 1.0 --top-p 1.0
+<chemin-de-llama-server> -m /Volumes/Models/sources/ds41/UD-Q4_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q4_K_XL-00001-of-00009.gguf --mmproj /Volumes/Models/sources/ds41/<fichier-mmproj> --host 127.0.0.1 --port 11434 --alias deepseek-v41-flash -c 131072 --temp 1.0 --top-p 1.0
 ```
 
 Vérifier la mémoire comme en 5.3 (point 2).
@@ -387,8 +431,8 @@ par Homebrew (`brew install jundot/omlx/omlx` après `brew tap jundot/omlx
 https://github.com/jundot/omlx`), puis :
 
 ```
-uvx hf download mlx-community/DeepSeek-V4.1-Flash-1017-oQ4e-mtp --local-dir ~/models/DeepSeek-V4.1-Flash-1017-oQ4e-mtp
-omlx serve --model-dir ~/models --host 127.0.0.1 --port 11434
+uvx hf download mlx-community/DeepSeek-V4.1-Flash-1017-oQ4e-mtp --local-dir /Volumes/Models/sources/DeepSeek-V4.1-Flash-1017-oQ4e-mtp
+omlx serve --model-dir /Volumes/Models/sources --host 127.0.0.1 --port 11434
 ```
 
 Dans l'interface d'administration (`http://localhost:11434/admin`), activer

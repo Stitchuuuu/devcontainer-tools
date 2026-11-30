@@ -36,14 +36,17 @@ Le contexte et les choix sont dans
    nouveau Terminal, `uv python install 3.13`, puis `uvx hf --help`. 3.13
    plutôt que 3.14 : c'est la plus récente qu'acceptent encore certains
    outils (oMLX : 3.11 à 3.13).
-2. Ollama : application `Ollama.dmg`, puis `ollama --version` (0.40.19 ou
-   plus).
-3. Essai de la connexion avec un petit modèle : `ollama pull qwen3:8b` sur
+2. Volume `Models` pour les modèles, hors du dossier de l'utilisateur
+   (commandes en section 5.1 de [deepseek-v4.1-flash.md](deepseek-v4.1-flash.md)).
+3. Ollama : application `Ollama.dmg`, `ollama --version` (0.40.19 ou plus),
+   puis `launchctl setenv OLLAMA_MODELS /Volumes/Models/ollama` et relancer
+   l'application, avant tout `ollama pull`.
+4. Essai de la connexion avec un petit modèle : `ollama pull qwen3:8b` sur
    le Mac Studio, `wtf studio tunnel` sur le MacBook, `claude-ll-models` puis
    `LL_MODEL=qwen3:8b claude-ll` dans le container.
-4. Télécharger DeepSeek V4.1 Flash (tronc 4 bits + table 6 bits), l'importer
+5. Télécharger DeepSeek V4.1 Flash (tronc 4 bits + table 6 bits), l'importer
    dans Ollama, faire le test des 300 Go.
-5. Couper Messages, FaceTime, Handoff et la synchronisation iCloud.
+6. Couper Messages, FaceTime, Handoff et la synchronisation iCloud.
 
 ## Script cible
 
