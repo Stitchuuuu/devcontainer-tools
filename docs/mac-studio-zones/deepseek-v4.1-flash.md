@@ -16,7 +16,7 @@ secondaire, non relue). Les sources sont en fin de document.
   Laissée sur le SSD, elle libère environ 120 à 200 Go selon la compression.
   Une mesure publiée sur un M3 Ultra de 512 Go donne un pic de 297 Go.
 - **La mémoire de travail des conversations est presque nulle** : environ
-  3 Go pour un million de jetons de contexte. C'est son vrai point fort.
+  3 Go pour un million de tokens de contexte. C'est son vrai point fort.
 - **Il lit les images** (graphiques, captures, documents scannés).
 - **Il reste moins bon que GLM-5.3-Flash pour le code** sur la seule mesure
   indépendante : 31,8 % contre 37,4 %.
@@ -58,17 +58,17 @@ utilisées tant qu'il y a de la place, et les relâche quand un autre programme
 en a besoin.
 
 **La mémoire de travail par conversation** (**calculé** à partir de la
-configuration). L'attention combine une fenêtre glissante de 128 jetons et
+configuration). L'attention combine une fenêtre glissante de 128 tokens et
 une mémoire compressée partagée entre couches :
 
 | Contexte | Mémoire de travail (format par défaut) | Format optimisé décrit par DeepSeek |
 | --- | --- | --- |
-| 32 000 jetons | 0,1 Go | 0,03 Go |
-| 128 000 jetons | 0,4 Go | 0,12 Go |
-| 1 million de jetons | 3,4 Go | 0,9 Go |
+| 32 000 tokens | 0,1 Go | 0,03 Go |
+| 128 000 tokens | 0,4 Go | 0,12 Go |
+| 1 million de tokens | 3,4 Go | 0,9 Go |
 
 Ces chiffres ne comptent pas les tampons de calcul du serveur, qui
-s'ajoutent. Huit conversations à 128 000 jetons tiennent néanmoins dans
+s'ajoutent. Huit conversations à 128 000 tokens tiennent néanmoins dans
 quelques gigaoctets. Pour comparaison, la plupart des modèles demandent des
 dizaines de gigaoctets pour le même contexte.
 
@@ -80,12 +80,12 @@ Relevé du 30 novembre 2026 :
 | Serveur | Maturité | Tables sur le SSD | Mesuré sur Mac 512 Go | Images | Interface pour Claude Code | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
 | **llama.cpp officiel** (v1.1.0 du 26 novembre) | depuis 2023, 137 000 étoiles, organisation | **oui** : `--ple` charge la table depuis un fichier à part, lue à la demande (**lu**) | non, aucune mesure trouvée | oui, avec le fichier visuel de ggml-org (compatibilité à vérifier) | oui (`/v1/messages`) | **repli** : mêmes fichiers qu'Ollama, tous les réglages à la main |
-| **oMLX** (0.8.4) | 9 mois, un mainteneur principal | oui, réglage à activer : désactivé par défaut sur 512 Go (**lu**) | oui : 297 Go, 38 jetons/s | oui | oui | le plus rapide mesuré ; plantages du Mac dans ce mode corrigés seulement en version de développement |
+| **oMLX** (0.8.4) | 9 mois, un mainteneur principal | oui, réglage à activer : désactivé par défaut sur 512 Go (**lu**) | oui : 297 Go, 38 tokens/s | oui | oui | le plus rapide mesuré ; plantages du Mac dans ce mode corrigés seulement en version de développement |
 | Ollama (0.40.19) | depuis 2023, entreprise | **probablement**, par import manuel : il lance en interne le serveur de llama.cpp (version b12734), qui lit les tables à la demande (**lu** dans son code). Les versions toutes prêtes de la communauté chargent tout (414 Go) | non | non vérifié pour l'import | oui, mais **sans clé d'accès** | même moteur que llama.cpp, avec une couche de plus ; à mesurer |
-| mlx-vlm (0.7.4 et plus) | depuis 2024, 6 000 étoiles | oui, par défaut (**rapporté**) | 17 jetons/s, mesuré avant l'ajout du déport | oui | oui | lent |
-| exo | projet établi | oui, par lecture directe des fichiers (**lu**) | oui : environ 300 Go chargés, 18 jetons/s, pic 339 Go | non précisé | non vérifié | lent |
+| mlx-vlm (0.7.4 et plus) | depuis 2024, 6 000 étoiles | oui, par défaut (**rapporté**) | 17 tokens/s, mesuré avant l'ajout du déport | oui | oui | lent |
+| exo | projet établi | oui, par lecture directe des fichiers (**lu**) | oui : environ 300 Go chargés, 18 tokens/s, pic 339 Go | non précisé | non vérifié | lent |
 | DwarfStar (ds4, antirez) | 24 500 étoiles, se dit « bêta » | oui, toujours (**lu**) | non | la version 1017 demande une variante tenue par une seule personne | annoncée | trop jeune |
-| gbx_lm (GreenBitAI) | **programme fermé**, licence non précisée | oui | oui : 306 Go, 22,5 jetons/s, jusqu'à 46 avec ses têtes de prédiction | non précisé | oui | **exclu** : un programme fermé n'a pas sa place sur la machine médicale |
+| gbx_lm (GreenBitAI) | **programme fermé**, licence non précisée | oui | oui : 306 Go, 22,5 tokens/s, jusqu'à 46 avec ses têtes de prédiction | non précisé | oui | **exclu** : un programme fermé n'a pas sa place sur la machine médicale |
 
 **Peut-on supprimer les tables ?** Non. Sans elles, le modèle perd
 l'essentiel de ses connaissances factuelles : 36,8 points sur un test de
@@ -108,7 +108,7 @@ de 7 % de plus (**rapporté**, sur un autre moteur).
   réponses sont fausses, sans aucune erreur affichée. Le correctif est
   proposé depuis le 29 novembre, mais pas encore intégré.
 - **Un bug touche le cache des conversations** : quand le serveur réutilise
-  le début d'une conversation déjà lue, un jeton de la réponse peut être
+  le début d'une conversation déjà lue, un token de la réponse peut être
   corrompu. C'est exactement ce que fait Claude Code à chaque tour. Le
   ticket est toujours ouvert, mais un utilisateur le dit corrigé depuis la
   version b12375 du 14 novembre, que la v1.1.0 devrait inclure. À tester en
@@ -180,7 +180,7 @@ environ 80 sous la limite que macOS accorde par défaut au GPU (384 Go).
 
 **Lire un scan : lui, ou DeepSeek-OCR-2 ?** DeepSeek V4.1 Flash lit
 lui-même une page scannée, convertie en image (il ne prend pas les PDF
-directement). Sa configuration plafonne chaque image à 1 024 jetons (**lu**),
+directement). Sa configuration plafonne chaque image à 1 024 tokens (**lu**),
 ce qui peut perdre les petits caractères d'une page A4 dense. Sa fiche ne
 publie aucun score de lecture de documents, seulement des scores sur des
 graphiques et des énigmes visuelles. DeepSeek-OCR-2 (3 Md) est fait pour
@@ -194,7 +194,7 @@ SSD. Aucune mesure ne dit à partir de quand cela ralentit la génération.
 
 **Débits relevés.**
 
-| Machine | Version | Contexte | Lecture du texte (jetons/s) | Génération (jetons/s) | Pic de mémoire | Provenance |
+| Machine | Version | Contexte | Lecture du texte (tokens/s) | Génération (tokens/s) | Pic de mémoire | Provenance |
 | --- | --- | --- | --- | --- | --- | --- |
 | M3 Ultra 80 cœurs, 512 Go | MXFP4, oMLX 0.7.3 | 128 000 | 470 | 38,3 | 297 Go | **lu** |
 | M5 Ultra 64 cœurs, 256 Go | 2 bits, oMLX 0.7.4 | 32 000 | 2 435 | 81,4 | 184 Go | rapporté |
@@ -203,10 +203,10 @@ SSD. Aucune mesure ne dit à partir de quand cela ralentit la génération.
 | M3 Ultra, 512 Go | exo | 16 000 | 204 | 17,9 | 342 Go | **lu** |
 | M3 Ultra, 512 Go | llama.cpp modifié (ds4-metal) | 8 000 | non précisé | 37,6 | 278 Go | rapporté |
 
-Avec Claude Code, la première requête envoie environ 33 000 jetons
-d'instructions. À 1 100 jetons/s, la première réponse arrive au bout d'une
+Avec Claude Code, la première requête envoie environ 33 000 tokens
+d'instructions. À 1 100 tokens/s, la première réponse arrive au bout d'une
 trentaine de secondes ; les suivantes vont plus vite si le serveur garde ce
-début en cache. Lire un document de 128 000 jetons prend entre deux et cinq
+début en cache. Lire un document de 128 000 tokens prend entre deux et cinq
 minutes.
 
 ## 5. Installation (sur le Mac Studio)
@@ -346,7 +346,7 @@ PARAMETER top_p 1.0
 
 - `use_mmap true` empêche Ollama de tout charger en mémoire (section 3,
   piège n° 1).
-- `num_ctx 131072` : 128 000 jetons de contexte, largement de quoi
+- `num_ctx 131072` : 128 000 tokens de contexte, largement de quoi
   commencer.
 - `temperature` et `top_p` : les réglages conseillés par Unsloth.
 
@@ -535,13 +535,13 @@ par l'architecture retenue dans [analyse-securite.md](analyse-securite.md) et
 Dans l'ordre, chaque étape conditionne la suivante :
 
 0. **Cache des conversations** (llama.cpp). Envoyer trois fois la même
-   requête longue (plusieurs milliers de jetons) à température 0 : deux fois
+   requête longue (plusieurs milliers de tokens) à température 0 : deux fois
    normalement, la troisième avec `"cache_prompt": false`. Les trois
    réponses doivent être identiques. Sinon, relancer le serveur avec
    `--cache-ram 0` : le bug disparaît, mais chaque tour relit tout le
    contexte, ce qui rend Claude Code beaucoup plus lent.
 1. **Mémoire.** Modèle chargé, à vide puis avec une conversation à 128 000
-   jetons : relever le pic dans le Moniteur d'activité. Objectif : moins de
+   tokens : relever le pic dans le Moniteur d'activité. Objectif : moins de
    320 Go.
 2. **Débit.** Génération et lecture du texte avec une puis quatre requêtes en
    parallèle. À comparer aux mesures de la section 4.
@@ -558,7 +558,7 @@ Dans l'ordre, chaque étape conditionne la suivante :
 
 **Relu directement le 30 novembre 2026**
 
-- Fiche du modèle (licence MIT, multimodal, contexte d'un million de jetons,
+- Fiche du modèle (licence MIT, multimodal, contexte d'un million de tokens,
   42,3 % annoncés sur Terminal-Bench 4.0) —
   <https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017>
 - Configuration et index des fichiers du même dépôt : tailles par partie,
@@ -599,7 +599,7 @@ Dans l'ordre, chaque étape conditionne la suivante :
 **Lu par la recherche documentaire, non relu ici**
 
 - Rapport technique (552 Md de paramètres dans le tronc, 196 Md dans les
-  tables ; 16 Md actifs par jeton en génération ; 890 octets par jeton de
+  tables ; 16 Md actifs par token en génération ; 890 octets par token de
   contexte) — <https://arxiv.org/html/2609.19969>
 - Article Engram (déport de la table, moins de 3 % de perte) —
   <https://arxiv.org/pdf/2601.07372>

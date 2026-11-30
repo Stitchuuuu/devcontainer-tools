@@ -52,7 +52,7 @@ sur la machine.
 | **GLM-5.3-Flash** (Z.ai) | 204 Go | MIT | 37,4 % | meilleur modèle qui tient avec une licence libre ; demande 256 Go ou plus |
 | **Qwen3.8-Flash-Next** | 112 Go | communautaire Qwen, accès sur demande | non mesuré | rapide ; l'éditeur le dit « préversion expérimentale » |
 | **MiniMax M3.1 Flash** | 248 Go | communautaire MiniMax | 25,3 % | usage commercial soumis à déclaration ; moins bon que GLM à l'indépendant |
-| **DeepSeek V4.1 Flash-1017** | 432 Go, dont environ 123 Go de tables Engram ; environ 300 Go en mémoire si elles restent sur le SSD (pic de 297 Go mesuré sur M3 Ultra) | MIT | 31,8 % (42,3 % annoncés par l'éditeur) | lit les images ; mémoire de travail presque nulle même à un million de jetons ; moins bon que GLM à l'indépendant ; détail dans [deepseek-v4.1-flash.md](deepseek-v4.1-flash.md) |
+| **DeepSeek V4.1 Flash-1017** | 432 Go, dont environ 123 Go de tables Engram ; environ 300 Go en mémoire si elles restent sur le SSD (pic de 297 Go mesuré sur M3 Ultra) | MIT | 31,8 % (42,3 % annoncés par l'éditeur) | lit les images ; mémoire de travail presque nulle même à un million de tokens ; moins bon que GLM à l'indépendant ; détail dans [deepseek-v4.1-flash.md](deepseek-v4.1-flash.md) |
 | **Qwen3.8-27B** | environ 17 Go (estimation) | Apache 2.0 | non mesuré | petit, licence la plus simple, bon pour les sous-tâches |
 | **Ripple-65B Preview** | environ 40 Go (estimation) | Apache 2.0 | non mesuré | sorti le 4 novembre, scores annoncés par l'éditeur seulement |
 
@@ -71,14 +71,14 @@ défaut.
 | Sous-tâches | Qwen3.8-27B | Qwen3.8-27B | le même |
 | Complétion | Qwen2.5-Coder 7B | Qwen2.5-Coder 7B | Qwen2.5-Coder 7B |
 | Mémoire des fichiers | environ 226 Go | environ 134 Go | environ 22 Go |
-| Débit rapporté | environ 31 jetons/s pour une requête ; gagne peu en parallèle | 60 à 85 jetons/s en boucle d'agent | 139 jetons/s cumulés à 8 requêtes (mesure communautaire, 8 bits) |
+| Débit rapporté | environ 31 tokens/s pour une requête ; gagne peu en parallèle | 60 à 85 tokens/s en boucle d'agent | 139 tokens/s cumulés à 8 requêtes (mesure communautaire, 8 bits) |
 | Licence | libre | à relire, avec restrictions | libre |
 | Pour qui | tâches difficiles, peu nombreuses | beaucoup de tâches moyennes | laisser presque toute la machine au médical |
 
 **GLM-5.3-Flash sous charge.** Deux sources secondaires se contredisent sur
-son débit pour une seule requête sur M5 Ultra : environ 31 jetons/s pour
+son débit pour une seule requête sur M5 Ultra : environ 31 tokens/s pour
 l'une, 76 pour l'autre (réglages non précisés). La seconde donne aussi 71
-jetons/s cumulés à 2 requêtes et 92 à 4 : le débit total ne monte que
+tokens/s cumulés à 2 requêtes et 92 à 4 : le débit total ne monte que
 d'environ 20 % en passant de 1 à 4 requêtes, quand Qwen3.8-27B le multiplie
 par trois sur la même plage. Chaque agent supplémentaire ralentit donc presque
 d'autant les autres. C1 convient à un ou deux agents à la fois ; pour
@@ -98,7 +98,7 @@ en premier.
   ouvriers de file sans interface.
 - **Claude Code branché sur un serveur local** : les éditeurs publient leurs
   scores avec lui, donc les modèles y sont réglés. Non pris en charge par
-  Anthropic, et son démarrage consomme environ 33 000 jetons.
+  Anthropic, et son démarrage consomme environ 33 000 tokens.
 
 ## 4. Usage médical
 
@@ -206,7 +206,7 @@ propositions, à ajuster avec le praticien et les devs.
 2. **Déroulé.** Chaque candidat (C1, C2, C3) traite chaque tâche trois fois,
    avec le même outil d'agent.
 3. **Mesures.** Part des tâches dont les tests passent sans aide ; part des
-   appels d'outils mal formés ; durée par tâche ; jetons par seconde cumulés à
+   appels d'outils mal formés ; durée par tâche ; tokens par seconde cumulés à
    1, 2, 4 et 8 requêtes ; vitesse de lecture d'un long texte.
 4. **Seuil proposé.** Retenir un modèle s'il réussit au moins une tâche sur
    deux sans aide. En dessous, la file produit plus de relecture que de
@@ -313,7 +313,7 @@ décision) ? Elle détermine si le logiciel est un dispositif médical.
 
 - Toute performance en français médical des modèles cités.
 - Les tailles marquées « estimation ».
-- Les débits en jetons par seconde (sources secondaires ou communautaires).
+- Les débits en tokens par seconde (sources secondaires ou communautaires).
 - Le texte exact des licences communautaires Qwen et MiniMax, et le seuil de
   l'exception de la licence Mistral.
 - Le fonctionnement de Baichuan-M3 et de Ling-Santé sur Mac.
