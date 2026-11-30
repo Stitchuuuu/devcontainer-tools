@@ -24,7 +24,8 @@ secondaire, non relue). Les sources sont en fin de document.
   d'Unsloth et la table en 6 bits lue sur le SSD. Le projet est mûr, mais
   aucune mesure sur Mac n'est publiée pour ce modèle. oMLX, le plus rapide
   mesuré, vient en second : il est jeune et ce mode a fait planter des Mac
-  jusqu'au 28 novembre. Ollama ne le gère pas encore en 300 Go (section 3).
+  jusqu'au 28 novembre. Ollama fait tourner le même moteur que llama.cpp ;
+  il passe en 300 Go par un import manuel, à mesurer (section 5).
 - **Essai depuis Claude Code** : un dossier de configuration séparé et un
   alias, sans toucher à l'abonnement (section 6).
 
@@ -79,7 +80,7 @@ Relevé du 30 novembre 2026 :
 | --- | --- | --- | --- | --- | --- | --- |
 | **llama.cpp officiel** (v1.1.0 du 26 novembre, Homebrew) | depuis 2023, 137 000 étoiles, organisation | **oui** : `--ple` charge la table depuis un fichier à part, lue à la demande (**lu**) | non, aucune mesure trouvée | oui, avec le fichier visuel de ggml-org (compatibilité à vérifier) | oui (`/v1/messages`) | **à essayer en premier** |
 | **oMLX** (0.8.4) | 9 mois, un mainteneur principal | oui, réglage à activer : désactivé par défaut sur 512 Go (**lu**) | oui : 297 Go, 38 jetons/s | oui | oui | le plus rapide mesuré ; plantages du Mac dans ce mode corrigés seulement en version de développement |
-| Ollama | depuis 2023, entreprise | **pas encore** : le code est proposé mais pas intégré (**lu**). Les versions de la communauté chargent tout en mémoire (414 Go) | non | | oui | à revoir quand ce code sera intégré |
+| Ollama (0.40.19) | depuis 2023, entreprise | **probablement**, par import manuel : il lance en interne le serveur de llama.cpp (version b12734), qui lit les tables à la demande (**lu** dans son code). Les versions toutes prêtes de la communauté chargent tout (414 Go) | non | non vérifié pour l'import | oui, mais **sans clé d'accès** | même moteur que llama.cpp, avec une couche de plus ; à mesurer |
 | mlx-vlm (0.7.4 et plus) | depuis 2024, 6 000 étoiles | oui, par défaut (**rapporté**) | 17 jetons/s, mesuré avant l'ajout du déport | oui | oui | lent |
 | exo | projet établi | oui, par lecture directe des fichiers (**lu**) | oui : environ 300 Go chargés, 18 jetons/s, pic 339 Go | non précisé | non vérifié | lent |
 | DwarfStar (ds4, antirez) | 24 500 étoiles, se dit « bêta » | oui, toujours (**lu**) | non | la version 1017 demande une variante tenue par une seule personne | annoncée | trop jeune |
@@ -140,7 +141,30 @@ de 7 % de plus (**rapporté**, sur un autre moteur).
 et ses deux défauts connus se contournent (prendre la table Q6_K) ou se
 testent en dix minutes (le cache). oMLX en second, dans une version figée et
 sans mise à jour automatique, une fois la 0.8.5 publiée en version stable.
-Pour Ollama, il suffit d'attendre que son code pour ce modèle soit intégré.
+**Ollama, vérifié dans son code** (**lu**, version 0.40.19) :
+
+- Pour les fichiers GGUF, Ollama ne fait tourner aucun moteur à lui : il
+  lance le serveur de llama.cpp, dans une version (b12734) qui gère ce
+  modèle et lit à la demande les tables de plus de 4 Go. Choisir Ollama ne
+  change donc pas le moteur, seulement la couche autour.
+- **Piège n° 1 : Ollama coupe la lecture à la demande sans prévenir.** Il
+  estime la mémoire GPU nécessaire d'après la taille totale des fichiers,
+  tables comprises. Si cette estimation dépasse la limite du GPU, il
+  désactive la lecture directe des fichiers (`mmap`), et tout est chargé en
+  mémoire. Écrire explicitement `use_mmap true` dans la définition du modèle
+  court-circuite ce calcul : c'est la première condition de son code.
+- **Piège n° 2 : un modèle découpé en plusieurs fichiers ne se télécharge
+  pas directement.** `ollama run hf.co/…` échoue sur ces modèles (ticket
+  ouvert). Il faut télécharger les fichiers soi-même et les importer avec
+  `ollama create`, ce que la documentation prévoit.
+- **Piège n° 3 : pas de clé d'accès.** Le serveur local d'Ollama ne vérifie
+  aucune clé (documentation). Il doit rester sur le Mac lui-même, et on y
+  accède par un tunnel SSH (section 6).
+- Le nouveau code d'Ollama pour ce modèle, sur son moteur MLX, n'est pas
+  encore intégré. Il ne concerne pas l'import GGUF.
+
+Aucune mesure de mémoire de ce modèle sous Ollama sur Mac n'est publiée.
+Seul l'essai de la section 5 tranche.
 
 **Ce qu'on gagne à descendre sous 4 bits.** Peu : les experts, qui font
 l'essentiel du tronc, sont déjà en 4 bits d'origine. Passer à 2 ou 3 bits
@@ -268,6 +292,62 @@ valeur par défaut. Une valeur trop haute peut figer la machine. Pour la
 rendre permanente, il faut un LaunchDaemon : `/etc/sysctl.conf` serait ignoré
 par les versions récentes de macOS (**rapporté**).
 
+**Avec Ollama, à la place de llama.cpp.** Mêmes fichiers que les étapes 2
+et 3, plus deux manipulations, puisque Ollama n'a pas d'équivalent de
+`--ple`. La table en 6 bits doit prendre la place du fichier `00008` qu'on
+n'a pas téléchargé, après correction de son en-tête par le petit script
+fourni par Unsloth :
+
+```
+cd ~/models/ds41
+hf download unsloth/DeepSeek-V4.1-Flash-1017-GGUF --include "engram/set_split.py" --local-dir ~/models/ds41
+python3 engram/set_split.py engram/DeepSeek-V4.1-Flash-1017-engram-Q6_K.gguf_file 8 9
+mv engram/DeepSeek-V4.1-Flash-1017-engram-Q6_K.gguf_file UD-Q4_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q4_K_XL-00008-of-00009.gguf
+```
+
+Puis créer `~/models/ds41/Modelfile` :
+
+```
+FROM ./UD-Q4_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q4_K_XL-*.gguf
+PARAMETER use_mmap true
+PARAMETER num_ctx 131072
+PARAMETER temperature 1.0
+PARAMETER top_p 1.0
+```
+
+Et l'importer :
+
+```
+ollama --version
+ollama create deepseek-v41-flash -f ~/models/ds41/Modelfile
+```
+
+- `ollama --version` doit afficher 0.40.19 ou plus.
+- `ollama create` recopie les fichiers dans le stockage d'Ollama : il faut
+  environ 460 Go libres de plus. Une fois le modèle créé, le dossier
+  `~/models/ds41` peut être supprimé.
+- Les arguments `8 9` du script veulent dire « fichier 8 sur 9 ». Si
+  `ollama create` répond `invalid split file idx`, c'est que l'en-tête n'a
+  pas été corrigé.
+
+**Le test qui tranche** (dix minutes, une fois le modèle créé) :
+
+```
+ollama run deepseek-v41-flash "Bonjour"
+grep -i "disabling mmap" ~/.ollama/logs/server.log
+```
+
+1. La commande `grep` ne doit **rien** afficher. Si elle affiche une ligne,
+   Ollama a tout chargé en mémoire : l'import a échoué sur ce point.
+2. Ouvrir le Moniteur d'activité, onglet Mémoire, et chercher le processus
+   `llama-server` (lancé par Ollama). Il doit occuper **environ 300 Go**.
+   Vers 460 Go, la table est en mémoire.
+3. Le cache des conversations (section 7, étape 0) se teste de la même
+   façon.
+
+Si les deux premiers points passent, Ollama fait aussi bien que llama.cpp
+lancé à la main. La lecture d'images n'est pas couverte par cet import.
+
 **Avec oMLX, en second essai.** Attendre la 0.8.5 en version stable, puis :
 
 ```
@@ -290,6 +370,21 @@ Claude Code tourne sur le MacBook et parle au serveur du Mac Studio à travers
 WireGuard. Anthropic ne prend pas en charge cet usage avec un modèle qui n'est
 pas Claude, mais il fonctionne : llama.cpp, oMLX, Ollama et LM Studio
 exposent tous l'interface que Claude Code attend.
+
+**Avec Ollama, passer par un tunnel SSH.** Ollama ne vérifie aucune clé :
+on le laisse écouter sur le Mac Studio seul (son réglage par défaut), et le
+MacBook y accède par SSH à travers WireGuard. Il faut activer « Session à
+distance » (Remote Login) dans les Réglages système du Mac Studio, puis, sur
+le MacBook :
+
+```
+ssh -N -L 11434:127.0.0.1:11434 <utilisateur>@<IP-WireGuard-du-Mac-Studio>
+```
+
+Tant que cette commande tourne, `http://127.0.0.1:11434` sur le MacBook mène
+à Ollama sur le Mac Studio. Dans la configuration ci-dessous, mettre alors
+`"ANTHROPIC_BASE_URL": "http://127.0.0.1:11434"` et
+`"ANTHROPIC_AUTH_TOKEN": "ollama"` (valeur ignorée mais obligatoire).
 
 **Un dossier de configuration séparé**, pour ne pas toucher à la
 configuration habituelle ni à l'abonnement. Créer
@@ -403,7 +498,11 @@ Dans l'ordre, chaque étape conditionne la suivante :
   exo <https://github.com/exo-explore/exo/pull/2511> ; DwarfStar
   <https://github.com/antirez/ds4> ; gbx_lm
   <https://huggingface.co/GreenBitAI/DeepSeek-V4.1-Flash-4bit-paged> ;
-  Ollama <https://github.com/ollama/ollama/pull/19667> ; plantages oMLX
+  Ollama <https://github.com/ollama/ollama/pull/19667>, son code
+  <https://github.com/ollama/ollama/blob/main/server/sched.go>,
+  <https://github.com/ollama/ollama/blob/main/llm/llama_server.go>, sa
+  documentation <https://docs.ollama.com/import>,
+  <https://docs.ollama.com/api/anthropic-compatibility> ; plantages oMLX
   <https://github.com/jundot/omlx/issues/4981> ; clé en clair
   <https://github.com/jundot/omlx/issues/929> ; réglage des tables
   <https://github.com/jundot/omlx/blob/main/docs/experimental/MoE_Expert_Offload.md>
@@ -438,6 +537,7 @@ Dans l'ordre, chaque étape conditionne la suivante :
 
 - Toute mesure de llama.cpp officiel avec ce modèle sur Mac : mémoire réelle,
   débit.
+- La mémoire réelle sous Ollama après import manuel (test de la section 5).
 - La compatibilité du fichier de lecture d'images de ggml-org avec les
   fichiers d'Unsloth.
 - La correction du bug du cache dans la v1.1.0.
