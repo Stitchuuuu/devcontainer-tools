@@ -212,43 +212,129 @@ minutes.
 ## 5. Installation (sur le Mac Studio)
 
 Toutes les commandes se tapent dans le Terminal du Mac Studio, par le partage
-d'écran. Ordre conseillé : étapes 2 et 3 (les fichiers), puis « Avec
-Ollama » plus bas ; les étapes 1, 4 et 5 servent au repli sur llama.cpp,
-qui reprend les mêmes fichiers. Prévoir environ 470 Go libres sur le SSD : 298 Go pour le tronc,
-161 Go pour la table, 1 Go pour la lecture d'images.
+d'écran. Rien ne demande Homebrew.
 
-Rien ici ne demande Homebrew. Chaque outil a son installateur officiel ;
-`brew install …` reste possible pour qui l'a déjà.
+**Qui fait quoi.** Ollama est le serveur qu'on installe et qu'on utilise.
+Pour les fichiers GGUF, il ne calcule rien lui-même : il lance en coulisse
+`llama-server`, le serveur de llama.cpp. C'est pour cela que ce nom apparaît
+dans le Moniteur d'activité et dans les journaux d'Ollama. Lancer
+`llama-server` à la main (5.4) n'est qu'un repli, si l'import dans Ollama
+échoue.
 
-**1. Installer l'outil de téléchargement de Hugging Face** (installateur
-officiel) :
+Pour un modèle ordinaire, `ollama pull <modèle>` suffit. DeepSeek V4.1 Flash
+demande un import manuel (5.2 et 5.3) : aucune version officielle n'existe en
+local chez Ollama, ses fichiers sont découpés, et il faut empêcher Ollama de
+charger les tables en mémoire.
 
-```
-curl -LsSf https://hf.co/cli/install.sh | bash
-which hf
-```
+Prévoir environ 920 Go libres sur le SSD : 460 Go de fichiers téléchargés,
+autant pour la copie qu'en fait Ollama. Les fichiers téléchargés peuvent
+être supprimés après l'import, sauf si on veut garder le repli 5.4.
 
-`which hf` doit afficher un chemin ; sinon, ouvrir un nouveau Terminal.
+### 5.1 Les outils
 
-Cet installateur demande Python 3.10 ou plus récent. Le Python fourni par
-macOS est en 3.9 : l'installateur s'arrête alors sur `Python 3.10+ is
-required`. Le plus simple est de passer par uv, qui télécharge son propre
-Python sans toucher à celui du système :
+**Python et l'outil de téléchargement de Hugging Face, par uv.** Le Python
+fourni par macOS est en 3.9 ; l'installateur officiel de `hf` demande 3.10 ou
+plus et s'arrête sur `Python 3.10+ is required`. uv installe un Python
+récent à côté de celui du système, sans droits administrateur :
 
 ```
 curl -LsSf https://astral.sh/uv/install.sh | sh
+uv python install 3.13
 uvx hf --help
 ```
 
-Dans les commandes suivantes, écrire alors `uvx hf download …` au lieu de
-`hf download …`. Autre voie : installer Python depuis python.org, puis
-relancer l'installateur de `hf`. Le script `set_split.py` d'Unsloth (une
-dizaine de lignes) peut se lancer avec `uv run --python 3.12 python3 …` si
-le Python de macOS le refuse.
+Ouvrir un nouveau Terminal après la première ligne. 3.13 plutôt que 3.14 :
+c'est la plus récente qu'acceptent encore certains outils (oMLX : 3.11 à
+3.13).
 
-**Pour le repli sur llama.cpp seulement**, récupérer la version précompilée
-pour Mac sur GitHub. Les versions sont numérotées (b12859 le 30 novembre) ;
-en prendre une récente, au moins b12375 pour la correction du bug de cache :
+**Ollama.** Télécharger <https://ollama.com/download/Ollama.dmg>, l'ouvrir et
+glisser Ollama dans Applications (macOS 14 ou plus récent). Au premier
+lancement, accepter qu'elle installe la commande `ollama`. Vérifier :
+
+```
+ollama --version
+```
+
+Il faut 0.40.19 ou plus.
+
+### 5.2 Les fichiers du modèle
+
+**Le tronc en 4 bits, sans sa table d'origine en 8 bits** (le fichier
+`00008`, 203 Go, que llama.cpp lit mal) :
+
+```
+uvx hf download unsloth/DeepSeek-V4.1-Flash-1017-GGUF --include "UD-Q4_K_XL/*" --exclude "*00008-of-00009*" --local-dir ~/models/ds41
+```
+
+**La table en 6 bits** (161 Go) et le petit script qui l'adapte :
+
+```
+uvx hf download unsloth/DeepSeek-V4.1-Flash-1017-GGUF --include "engram/*Q6_K*" --include "engram/set_split.py" --local-dir ~/models/ds41
+```
+
+**Mettre la table à la place du fichier `00008`.** Le script corrige son
+en-tête (« fichier 8 sur 9 »), puis on la renomme :
+
+```
+cd ~/models/ds41
+uv run --python 3.13 python engram/set_split.py engram/DeepSeek-V4.1-Flash-1017-engram-Q6_K.gguf_file 8 9
+mv engram/DeepSeek-V4.1-Flash-1017-engram-Q6_K.gguf_file UD-Q4_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q4_K_XL-00008-of-00009.gguf
+```
+
+### 5.3 L'import dans Ollama et le test des 300 Go
+
+Créer `~/models/ds41/Modelfile` :
+
+```
+FROM ./UD-Q4_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q4_K_XL-*.gguf
+PARAMETER use_mmap true
+PARAMETER num_ctx 131072
+PARAMETER temperature 1.0
+PARAMETER top_p 1.0
+```
+
+- `use_mmap true` empêche Ollama de tout charger en mémoire (section 3,
+  piège n° 1).
+- `num_ctx 131072` : 128 000 jetons de contexte, largement de quoi
+  commencer.
+- `temperature` et `top_p` : les réglages conseillés par Unsloth.
+
+Importer :
+
+```
+ollama create deepseek-v41-flash -f ~/models/ds41/Modelfile
+```
+
+Si la réponse est `invalid split file idx`, l'en-tête de la table n'a pas
+été corrigé (5.2).
+
+**Le test qui tranche** (dix minutes) :
+
+```
+ollama run deepseek-v41-flash "Bonjour"
+grep -i "disabling mmap" ~/.ollama/logs/server.log
+```
+
+1. La commande `grep` ne doit **rien** afficher. Si elle affiche une ligne,
+   Ollama a tout chargé en mémoire.
+2. Dans le Moniteur d'activité, onglet Mémoire, le processus `llama-server`
+   (lancé par Ollama) doit occuper **environ 300 Go**. Vers 460 Go, la table
+   est en mémoire. La table lue sur le SSD apparaît aussi dans la mémoire
+   « mise en cache » de macOS : c'est normal, macOS la relâche quand un autre
+   programme en a besoin.
+3. Le cache des conversations se teste ensuite (section 7, étape 0).
+
+Si les deux premiers points passent, l'installation est faite. La lecture
+d'images n'est pas couverte par cet import.
+
+### 5.4 Repli : llama.cpp lancé à la main
+
+Seulement si 5.3 échoue. Mêmes fichiers, sauf que llama.cpp sait charger la
+table à part (`--ple`) et peut lire les images.
+
+Récupérer la version précompilée pour Mac sur GitHub. Les versions sont
+numérotées (b12859 le 30 novembre) ; en prendre une récente, au moins b12375
+pour la correction du bug de cache :
 
 ```
 mkdir -p ~/llama.cpp
@@ -258,63 +344,32 @@ tar -xzf llama-b12859-bin-macos-arm64.tar.gz
 find ~/llama.cpp -name llama-server
 ```
 
-La dernière commande donne le chemin de `llama-server`, à utiliser à
-l'étape 5 à la place de `llama-server` seul.
+La dernière commande donne le chemin de `llama-server`.
 
-**2. Télécharger le tronc en 4 bits, sans sa table d'origine en 8 bits**
-(le fichier `00008`, 203 Go, à ne pas utiliser) :
-
-```
-hf download unsloth/DeepSeek-V4.1-Flash-1017-GGUF --include "UD-Q4_K_XL/*" --exclude "*00008-of-00009*" --local-dir ~/models/ds41
-```
-
-**3. Télécharger la table en 6 bits** (161 Go) :
+Ajouter le fichier de lecture d'images de ggml-org (environ 1 Go ; sa
+compatibilité avec les fichiers d'Unsloth n'est pas vérifiée, relancer sans
+`--mmproj` si le serveur refuse de démarrer) :
 
 ```
-hf download unsloth/DeepSeek-V4.1-Flash-1017-GGUF --include "engram/*Q6_K*" --local-dir ~/models/ds41
+uvx hf download ggml-org/DeepSeek-V4.1-Flash-1017-GGUF --include "*mmproj*" --local-dir ~/models/ds41
 ```
 
-**4. Télécharger la lecture d'images** (fichier `mmproj` de ggml-org, environ
-1 Go). Sa compatibilité avec les fichiers d'Unsloth n'est pas vérifiée : si le
-serveur refuse de démarrer, relancer sans `--mmproj`.
+Lancer le serveur. Il écoute sur le Mac Studio seul, port 11434, à la place
+d'Ollama qu'il faut quitter avant : le tunnel `wtf studio tunnel` et
+`claude-ll` fonctionnent alors sans changement. `-m` reçoit le premier
+fichier du dossier `UD-Q4_K_XL` ; les autres, table comprise, sont trouvés
+tout seuls.
 
 ```
-hf download ggml-org/DeepSeek-V4.1-Flash-1017-GGUF --include "*mmproj*" --local-dir ~/models/ds41
+<chemin-de-llama-server> -m ~/models/ds41/UD-Q4_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q4_K_XL-00001-of-00009.gguf --mmproj ~/models/ds41/<fichier-mmproj> --host 127.0.0.1 --port 11434 --alias deepseek-v41-flash -c 131072 --temp 1.0 --top-p 1.0
 ```
 
-**5. Lancer le serveur**, attaché à l'adresse WireGuard du Mac Studio
-uniquement, avec une clé. `-m` reçoit le premier fichier du dossier
-`UD-Q4_K_XL` (son nom finit par `00001-of-00009.gguf`) ; les autres sont
-trouvés tout seuls.
+Vérifier la mémoire comme en 5.3 (point 2).
 
-```
-llama-server -m ~/models/ds41/UD-Q4_K_XL/<premier-fichier> --ple ~/models/ds41/engram/DeepSeek-V4.1-Flash-1017-engram-Q6_K.gguf_file --mmproj ~/models/ds41/<fichier-mmproj> --host <IP-WireGuard-du-Mac-Studio> --port 8080 --api-key <clé> --alias deepseek-v41-flash -c 131072 --temp 1.0 --top-p 1.0
-```
+### 5.5 Relever la limite du GPU
 
-- `<IP-WireGuard-du-Mac-Studio>` : l'adresse du Mac dans le tunnel
-  (`ifconfig | grep "inet 10."` pour la retrouver).
-- `<clé>` : une longue chaîne aléatoire (`openssl rand -hex 32`).
-- `--alias` : le nom du modèle que Claude Code demandera.
-- `-c 131072` : 128 000 jetons de contexte. La mémoire de travail est si
-  faible qu'on peut monter bien plus haut ; 128 000 suffit pour commencer.
-- `--temp 1.0 --top-p 1.0` : les réglages de génération conseillés par
-  Unsloth.
-
-**6. Vérifier la mémoire.** Une fois le modèle chargé, ouvrir le Moniteur
-d'activité, onglet Mémoire. Le serveur doit occuper environ 300 Go. La table
-lue sur le SSD apparaît dans la mémoire « mise en cache » de macOS : c'est
-normal, macOS la relâche quand un autre programme en a besoin.
-
-**7. Contrôle depuis le MacBook**, VPN actif :
-
-```
-curl -s http://<IP-WireGuard-du-Mac-Studio>:8080/v1/models -H "Authorization: Bearer <clé>"
-```
-
-La réponse doit contenir `deepseek-v41-flash`.
-
-**Relever la limite du GPU** n'est utile que si un autre modèle doit tourner
-à côté. Le réglage ne survit pas au redémarrage :
+Utile seulement si un autre modèle doit tourner à côté. Le réglage ne
+survit pas au redémarrage :
 
 ```
 sudo sysctl iogpu.wired_limit_mb=471040
@@ -325,120 +380,67 @@ valeur par défaut. Une valeur trop haute peut figer la machine. Pour la
 rendre permanente, il faut un LaunchDaemon : `/etc/sysctl.conf` serait ignoré
 par les versions récentes de macOS (**rapporté**).
 
-**Avec Ollama, à essayer en premier.** Installer l'application :
-télécharger <https://ollama.com/download/Ollama.dmg>, l'ouvrir et glisser
-Ollama dans Applications (macOS 14 ou plus récent). Au premier lancement,
-accepter qu'elle installe la commande `ollama` dans `/usr/local/bin`. Puis
-reprendre les fichiers des étapes 2 et 3, avec deux manipulations, puisque Ollama n'a pas d'équivalent de
-`--ple`. La table en 6 bits doit prendre la place du fichier `00008` qu'on
-n'a pas téléchargé, après correction de son en-tête par le petit script
-fourni par Unsloth :
+### 5.6 oMLX, en dernier essai
+
+Attendre la 0.8.5 en version stable. Installation par son application ou
+par Homebrew (`brew install jundot/omlx/omlx` après `brew tap jundot/omlx
+https://github.com/jundot/omlx`), puis :
 
 ```
-cd ~/models/ds41
-hf download unsloth/DeepSeek-V4.1-Flash-1017-GGUF --include "engram/set_split.py" --local-dir ~/models/ds41
-python3 engram/set_split.py engram/DeepSeek-V4.1-Flash-1017-engram-Q6_K.gguf_file 8 9
-mv engram/DeepSeek-V4.1-Flash-1017-engram-Q6_K.gguf_file UD-Q4_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q4_K_XL-00008-of-00009.gguf
+uvx hf download mlx-community/DeepSeek-V4.1-Flash-1017-oQ4e-mtp --local-dir ~/models/DeepSeek-V4.1-Flash-1017-oQ4e-mtp
+omlx serve --model-dir ~/models --host 127.0.0.1 --port 11434
 ```
 
-Puis créer `~/models/ds41/Modelfile` :
-
-```
-FROM ./UD-Q4_K_XL/DeepSeek-V4.1-Flash-1017-UD-Q4_K_XL-*.gguf
-PARAMETER use_mmap true
-PARAMETER num_ctx 131072
-PARAMETER temperature 1.0
-PARAMETER top_p 1.0
-```
-
-Et l'importer :
-
-```
-ollama --version
-ollama create deepseek-v41-flash -f ~/models/ds41/Modelfile
-```
-
-- `ollama --version` doit afficher 0.40.19 ou plus.
-- `ollama create` recopie les fichiers dans le stockage d'Ollama : il faut
-  environ 460 Go libres de plus. Une fois le modèle créé, le dossier
-  `~/models/ds41` peut être supprimé.
-- `python3` est fourni par les outils de développement d'Apple. S'ils
-  manquent, macOS propose de les installer au premier appel : accepter.
-- Les arguments `8 9` du script veulent dire « fichier 8 sur 9 ». Si
-  `ollama create` répond `invalid split file idx`, c'est que l'en-tête n'a
-  pas été corrigé.
-
-**Le test qui tranche** (dix minutes, une fois le modèle créé) :
-
-```
-ollama run deepseek-v41-flash "Bonjour"
-grep -i "disabling mmap" ~/.ollama/logs/server.log
-```
-
-1. La commande `grep` ne doit **rien** afficher. Si elle affiche une ligne,
-   Ollama a tout chargé en mémoire : l'import a échoué sur ce point.
-2. Ouvrir le Moniteur d'activité, onglet Mémoire, et chercher le processus
-   `llama-server` (lancé par Ollama). Il doit occuper **environ 300 Go**.
-   Vers 460 Go, la table est en mémoire.
-3. Le cache des conversations (section 7, étape 0) se teste de la même
-   façon.
-
-Si les deux premiers points passent, Ollama fait aussi bien que llama.cpp
-lancé à la main. La lecture d'images n'est pas couverte par cet import.
-
-**Avec oMLX, en second essai.** Attendre la 0.8.5 en version stable, puis :
-
-```
-brew tap jundot/omlx https://github.com/jundot/omlx
-brew install jundot/omlx/omlx
-hf download mlx-community/DeepSeek-V4.1-Flash-1017-oQ4e-mtp --local-dir ~/models/DeepSeek-V4.1-Flash-1017-oQ4e-mtp
-omlx serve --model-dir ~/models --host <IP-WireGuard-du-Mac-Studio> --api-key <clé>
-```
-
-Puis, dans l'interface d'administration (`http://localhost:8000/admin`),
-activer pour ce modèle le réglage qui laisse les tables sur le SSD
+Dans l'interface d'administration (`http://localhost:11434/admin`), activer
+pour ce modèle le réglage qui laisse les tables sur le SSD
 (`deepseek_v41_engram_ssd_offload`), et couper les mises à jour
-automatiques. Le port est 8000. Faire tourner le Mac une nuit entière, avec
-des pauses entre les requêtes : c'est au repos que les plantages ont été
-signalés.
+automatiques. Faire tourner le Mac une nuit entière, avec des pauses entre
+les requêtes : c'est au repos que les plantages ont été signalés.
 
 ## 6. L'essayer depuis Claude Code
 
-Claude Code tourne sur le MacBook et parle au serveur du Mac Studio à travers
-WireGuard. Anthropic ne prend pas en charge cet usage avec un modèle qui n'est
-pas Claude, mais il fonctionne : llama.cpp, oMLX, Ollama et LM Studio
-exposent tous l'interface que Claude Code attend.
+Anthropic ne prend pas en charge Claude Code avec un modèle qui n'est pas
+Claude, mais cela fonctionne : Ollama expose l'interface que Claude Code
+attend. Ollama ne vérifie aucune clé : il reste sur le Mac Studio seul (son
+réglage par défaut), et on y accède par un tunnel SSH. Il faut avoir activé
+« Session à distance » dans les Réglages système du Mac Studio.
 
-**Avec Ollama, passer par un tunnel SSH.** Ollama ne vérifie aucune clé :
-on le laisse écouter sur le Mac Studio seul (son réglage par défaut), et le
-MacBook y accède par SSH à travers WireGuard. Il faut activer « Session à
-distance » (Remote Login) dans les Réglages système du Mac Studio, puis, sur
-le MacBook :
+**Depuis le container de développement (`claude-ll`).** Le pare-feu du
+container refuse toute adresse privée, celle du Mac Studio comprise ; il
+laisse passer quelques ports du MacBook, dont le 9222, libre. Le tunnel part
+donc du MacBook et arrive sur ce port :
+
+1. Sur le MacBook, dans le dossier `.devcontainer/` du projet :
+   `wtf studio tunnel`. Le compte et l'adresse du Mac Studio sont lus dans
+   `.devcontainer/.env` (`STUDIO_USER`, `STUDIO_IP`). Deux lignes `[+]`
+   confirment la connexion et la réponse d'Ollama. Laisser ouvert.
+2. Dans un terminal du container : `claude-ll-models` liste les modèles du
+   Mac Studio, puis `claude-ll` (DeepSeek) ou `LL_MODEL=<nom> claude-ll`.
+
+`claude-ll` est défini dans `.devcontainer/zshrc.local` (fichier personnel,
+non versionné). Il utilise son propre dossier de configuration,
+`~/.claude/profiles/ll`, et ne touche ni à `claude` ni à l'abonnement.
+
+**Depuis le MacBook directement (`claude-ds`).** Tunnel vers le port 11434
+du MacBook :
 
 ```
-ssh -N -L 11434:127.0.0.1:11434 <utilisateur>@<IP-WireGuard-du-Mac-Studio>
+ssh -N -L 11434:127.0.0.1:11434 <utilisateur>@<adresse-du-Mac-Studio>
 ```
 
-Tant que cette commande tourne, `http://127.0.0.1:11434` sur le MacBook mène
-à Ollama sur le Mac Studio. Dans la configuration ci-dessous, mettre alors
-`"ANTHROPIC_BASE_URL": "http://127.0.0.1:11434"` et
-`"ANTHROPIC_AUTH_TOKEN": "ollama"` (valeur ignorée mais obligatoire).
-
-**Un dossier de configuration séparé**, pour ne pas toucher à la
-configuration habituelle ni à l'abonnement. Créer
-`~/.claude-deepseek/settings.json` sur le MacBook :
+Puis créer `~/.claude-deepseek/settings.json` :
 
 ```json
 {
   "env": {
-    "ANTHROPIC_BASE_URL": "http://<IP-WireGuard-du-Mac-Studio>:8080",
-    "ANTHROPIC_AUTH_TOKEN": "<clé>",
+    "ANTHROPIC_BASE_URL": "http://127.0.0.1:11434",
+    "ANTHROPIC_AUTH_TOKEN": "ollama",
     "ANTHROPIC_MODEL": "deepseek-v41-flash",
     "ANTHROPIC_DEFAULT_OPUS_MODEL": "deepseek-v41-flash",
     "ANTHROPIC_DEFAULT_SONNET_MODEL": "deepseek-v41-flash",
     "ANTHROPIC_DEFAULT_HAIKU_MODEL": "deepseek-v41-flash",
     "CLAUDE_CODE_SUBAGENT_MODEL": "deepseek-v41-flash",
-    "CLAUDE_CODE_MAX_CONTEXT_TOKENS": "262144",
+    "CLAUDE_CODE_MAX_CONTEXT_TOKENS": "131072",
     "API_TIMEOUT_MS": "1800000",
     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
     "CLAUDE_CODE_ATTRIBUTION_HEADER": "0"
@@ -446,25 +448,23 @@ configuration habituelle ni à l'abonnement. Créer
 }
 ```
 
-Puis un alias dans `~/.zshrc` :
+et un alias dans `~/.zshrc` :
 
 ```
 alias claude-ds='CLAUDE_CONFIG_DIR=$HOME/.claude-deepseek claude'
 ```
 
-`claude-ds` lance Claude Code sur DeepSeek ; `claude` reste inchangé.
-`deepseek-v41-flash` est le nom donné par `--alias` à llama.cpp. Avec oMLX,
-remplacer le port par 8000 et le nom par celui que renvoie `/v1/models`.
+`claude-ll` passe les mêmes réglages, sous forme de variables.
 
 Ce que fait chaque réglage :
 
 | Variable | Pourquoi |
 | --- | --- |
 | `ANTHROPIC_BASE_URL` | l'adresse du serveur, **sans** `/v1` à la fin (sinon les requêtes partent vers `/v1/v1/messages`) |
-| `ANTHROPIC_AUTH_TOKEN` | la clé du serveur. Sans elle, Claude Code continue d'utiliser l'abonnement |
+| `ANTHROPIC_AUTH_TOKEN` | Ollama l'ignore, mais elle est obligatoire : sans elle, Claude Code continue d'utiliser l'abonnement |
 | `ANTHROPIC_MODEL` et les trois `DEFAULT_*` | tous les alias pointent vers DeepSeek ; `HAIKU` sert aussi aux tâches de fond, qui échoueraient sinon |
 | `CLAUDE_CODE_SUBAGENT_MODEL` | idem pour les sous-agents |
-| `CLAUDE_CODE_MAX_CONTEXT_TOKENS` | la taille de contexte que Claude Code suppose. À aligner sur celle réglée côté serveur |
+| `CLAUDE_CODE_MAX_CONTEXT_TOKENS` | la taille de contexte que Claude Code suppose. À aligner sur `num_ctx` du Modelfile |
 | `API_TIMEOUT_MS` | 30 minutes avant l'abandon d'une requête, au lieu de 10 : la lecture d'un long contexte peut dépasser 10 minutes |
 | `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | coupe la télémétrie et les mises à jour automatiques. Toute valeur la coupe, même `0` : supprimer la ligne pour la rétablir |
 | `CLAUDE_CODE_ATTRIBUTION_HEADER` | retire l'en-tête de version du début des instructions. Des utilisateurs de llama.cpp rapportent qu'il empêchait le serveur de réutiliser son cache, si bien que tout le contexte était relu à chaque tour |
@@ -473,8 +473,8 @@ Si le serveur refuse des requêtes avec `Extra inputs are not permitted`,
 ajouter `"CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS": "1"`. S'il rejette les
 paramètres de réflexion, ajouter `"CLAUDE_CODE_DISABLE_THINKING": "1"`.
 
-**Un mot sur la sécurité.** Cet essai ouvre le serveur sur le tunnel
-WireGuard, avec une clé. Tant qu'aucune donnée patient n'est sur la machine,
+**Un mot sur la sécurité.** Cet essai passe par un tunnel SSH vers un
+serveur sans clé, ouvert seulement sur le Mac Studio. Tant qu'aucune donnée patient n'est sur la machine,
 c'est sans conséquence. Une fois le médical installé, l'accès des devs passe
 par l'architecture retenue dans [analyse-securite.md](analyse-securite.md) et
 [roles-et-acces.md](roles-et-acces.md), pas par ce raccourci.

@@ -32,16 +32,18 @@ Le contexte et les choix sont dans
 
 ## Étapes à venir, dans l'ordre prévu
 
-1. Couper Messages, FaceTime, Handoff et la synchronisation iCloud.
-2. Installer uv (`curl -LsSf https://astral.sh/uv/install.sh | sh`), puis
-   Python 3.13 par uv (`uv python install 3.13`), et vérifier
-   `uvx hf --help`. 3.13 plutôt que 3.14 : c'est la plus récente que
-   demandent encore certains outils de la liste (oMLX : 3.11 à 3.13).
-3. Installer Ollama (application, `Ollama.dmg`).
-4. Essai de la chaîne avec un petit modèle : tunnel depuis le MacBook,
-   `claude-ll-models` puis `claude-ll` dans le container.
-5. Télécharger DeepSeek V4.1 Flash (tronc 4 bits + table 6 bits), l'importer
+1. Python 3.13 par uv : `curl -LsSf https://astral.sh/uv/install.sh | sh`,
+   nouveau Terminal, `uv python install 3.13`, puis `uvx hf --help`. 3.13
+   plutôt que 3.14 : c'est la plus récente qu'acceptent encore certains
+   outils (oMLX : 3.11 à 3.13).
+2. Ollama : application `Ollama.dmg`, puis `ollama --version` (0.40.19 ou
+   plus).
+3. Essai de la connexion avec un petit modèle : `ollama pull qwen3:8b` sur
+   le Mac Studio, `wtf studio tunnel` sur le MacBook, `claude-ll-models` puis
+   `LL_MODEL=qwen3:8b claude-ll` dans le container.
+4. Télécharger DeepSeek V4.1 Flash (tronc 4 bits + table 6 bits), l'importer
    dans Ollama, faire le test des 300 Go.
+5. Couper Messages, FaceTime, Handoff et la synchronisation iCloud.
 
 ## Script cible
 
