@@ -38,160 +38,24 @@
     docker exec -it -u 0 "$container" /usr/local/bin/reload-firewall
 
 # ---- studio — reach the Mac Studio's Ollama from the container ------------
-# Runs on the HOST (the MacBook). The container firewall rejects every private
-# address, the Mac Studio's included, and only lets through the host ports
-# baked in firewall/ports.txt. host:9222 is one of them and is free, so the
-# tunnel lands there : container -> host.docker.internal:9222 -> SSH ->
-# Mac Studio 127.0.0.1:11434 (Ollama). The container never holds an SSH key.
-# Account and address come from STUDIO_USER / STUDIO_IP in .devcontainer/.env
-# (gitignored) or from the flags ; nothing personal is written here.
+# Same block as in the mac-studio app's README ("Dans un projet"). Runs on the
+# MacBook : the container firewall rejects every private address and only
+# lets through the host ports baked in firewall/ports.txt ; 9222 is one of
+# them and is free. STUDIO_USER / STUDIO_IP come from .devcontainer/.env.
+# Managing the Mac Studio itself (install, check, restart) lives in that app.
 
 - group: studio
   name: tunnel
   desc: |
-    Open the SSH tunnel to the Mac Studio's Ollama, for claude-ll in the
-    container. Run on the MacBook, leave it open, Ctrl-C to close.
-    Needs Remote Login on the Mac Studio. Reads STUDIO_USER and STUDIO_IP
-    from .devcontainer/.env unless given as flags.
+    SSH tunnel to the Mac Studio's Ollama (MacBook port 9222 -> Mac Studio
+    11434), for claude-ll in the container. Run on the MacBook, leave open,
+    Ctrl-C to close.
   cwd: ./
-  flags:
-    - name: [user, u]
-      desc: macOS account on the Mac Studio (default STUDIO_USER from .env)
-      default: ""
-    - name: [ip, i]
-      desc: Mac Studio address (default STUDIO_IP from .env)
-      default: ""
-    - name: [port, p]
-      desc: local port on the MacBook ; must be listed in firewall/ports.txt
-      default: 9222
-    - name: [dry-run, n]
-      desc: print the ssh command without running it
-      test: $bool
-      default: false
   cmd: |
-    user={{ esc .user }}
-    ip={{ esc .ip }}
-    port={{ esc .port }}
-    if [ -f .env ]; then
-      [ -n "$user" ] || user=$(sed -n 's/^STUDIO_USER=//p' .env | tail -1)
-      [ -n "$ip" ] || ip=$(sed -n 's/^STUDIO_IP=//p' .env | tail -1)
-    fi
-    if [ -z "$user" ] || [ -z "$ip" ]; then
-      echo "wtf studio tunnel: Mac Studio account or address missing." >&2
-      echo "  Add to .devcontainer/.env :  STUDIO_USER=<account>  and  STUDIO_IP=<address>" >&2
-      echo "  or pass them :  wtf studio tunnel --user <account> --ip <address>" >&2
-      exit 1
-    fi
-    # ssh -N prints nothing once connected : LocalCommand runs on this Mac
-    # right after a successful login, so it reports success and checks that
-    # Ollama answers through the tunnel. Backgrounded : ssh waits for
-    # LocalCommand before serving the forward, so a foreground curl through
-    # the tunnel would stall. No % in it (ssh token syntax).
-    probe="(sleep 1; echo '[+] Connected, tunnel open on port $port.'; if curl -s -m 5 -o /dev/null http://127.0.0.1:$port/api/version; then echo '[+] Ollama answers on the Mac Studio.'; else echo '[-] Tunnel open, but Ollama does not answer on the Mac Studio: start the Ollama app there.'; fi) &"
-    set -- ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o PermitLocalCommand=yes -o "LocalCommand=$probe" -L "$port:127.0.0.1:11434" "$user@$ip"
-    if {{ .dry_run }}; then
-      for a in "$@"; do printf "'%s' " "$(printf '%s' "$a" | sed "s/'/'\\\\''/g")"; done; echo
-      exit 0
-    fi
-    if [ -f /.dockerenv ] || [ -n "${REMOTE_CONTAINERS:-}" ]; then
-      echo "wtf studio tunnel: run this on the MacBook, not inside the container." >&2
-      exit 1
-    fi
-    if command -v lsof >/dev/null 2>&1 && lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
-      echo "wtf studio tunnel: port $port is already in use on this Mac :" >&2
-      lsof -nP -iTCP:"$port" -sTCP:LISTEN >&2
-      echo "  A tunnel may already be open, or a debug Chrome holds it." >&2
-      exit 1
-    fi
-    echo "-> ssh to $user@$ip, port $port -> Mac Studio 11434 (password or key next)"
-    echo "   Silent once connected : the [+] lines below confirm it. Leave open, Ctrl-C to close."
-    echo "   In the container : claude-ll-models, then claude-ll."
-    exec "$@"
-
-# ---- studio — manage the Mac Studio's Ollama service over SSH --------------
-# Run on the MacBook. They pipe docs/mac-studio-zones/scripts/studio.sh to the
-# Mac Studio over SSH, so the repo copy is always the one that runs. Account
-# and address resolved like `wtf studio tunnel`.
-
-- group: studio
-  name: status
-  desc: |
-    Check the Mac Studio : Models volume, Ollama service, models location,
-    who holds port 11434, FileVault. Exit 1 on a problem.
-  cwd: ./
-  flags:
-    - name: [user, u]
-      desc: macOS account on the Mac Studio (default STUDIO_USER from .env)
-      default: ""
-    - name: [ip, i]
-      desc: Mac Studio address (default STUDIO_IP from .env)
-      default: ""
-  cmd: |
-    user={{ esc .user }}; ip={{ esc .ip }}
-    [ -n "$user" ] || user=$(sed -n 's/^STUDIO_USER=//p' .env 2>/dev/null | tail -1)
-    [ -n "$ip" ] || ip=$(sed -n 's/^STUDIO_IP=//p' .env 2>/dev/null | tail -1)
-    [ -n "$user" ] && [ -n "$ip" ] || { echo "wtf studio: set STUDIO_USER and STUDIO_IP in .devcontainer/.env, or pass --user/--ip" >&2; exit 1; }
-    ssh "$user@$ip" 'bash -s -- status' < ../docs/mac-studio-zones/scripts/studio.sh
-
-- group: studio
-  name: restart
-  desc: |
-    Restart the Mac Studio's Ollama server (launchd starts a fresh one),
-    then check.
-  cwd: ./
-  flags:
-    - name: [user, u]
-      desc: macOS account on the Mac Studio (default STUDIO_USER from .env)
-      default: ""
-    - name: [ip, i]
-      desc: Mac Studio address (default STUDIO_IP from .env)
-      default: ""
-  cmd: |
-    user={{ esc .user }}; ip={{ esc .ip }}
-    [ -n "$user" ] || user=$(sed -n 's/^STUDIO_USER=//p' .env 2>/dev/null | tail -1)
-    [ -n "$ip" ] || ip=$(sed -n 's/^STUDIO_IP=//p' .env 2>/dev/null | tail -1)
-    [ -n "$user" ] && [ -n "$ip" ] || { echo "wtf studio: set STUDIO_USER and STUDIO_IP in .devcontainer/.env, or pass --user/--ip" >&2; exit 1; }
-    ssh "$user@$ip" 'bash -s -- restart' < ../docs/mac-studio-zones/scripts/studio.sh
-
-- group: studio
-  name: logs
-  desc: Last lines of the Mac Studio's Ollama server log.
-  cwd: ./
-  args:
-    - name: lines
-      desc: number of lines
-      default: 40
-      test: $uint
-  flags:
-    - name: [user, u]
-      desc: macOS account on the Mac Studio (default STUDIO_USER from .env)
-      default: ""
-    - name: [ip, i]
-      desc: Mac Studio address (default STUDIO_IP from .env)
-      default: ""
-  cmd: |
-    user={{ esc .user }}; ip={{ esc .ip }}
-    [ -n "$user" ] || user=$(sed -n 's/^STUDIO_USER=//p' .env 2>/dev/null | tail -1)
-    [ -n "$ip" ] || ip=$(sed -n 's/^STUDIO_IP=//p' .env 2>/dev/null | tail -1)
-    [ -n "$user" ] && [ -n "$ip" ] || { echo "wtf studio: set STUDIO_USER and STUDIO_IP in .devcontainer/.env, or pass --user/--ip" >&2; exit 1; }
-    ssh "$user@$ip" "bash -s -- logs {{ esc .lines }}" < ../docs/mac-studio-zones/scripts/studio.sh
-
-- group: studio
-  name: install-check
-  desc: |
-    Copy studio.sh to the Mac Studio (~/.local/share/studio/) and check at
-    every login : a notification when all is well, an alert window if not.
-  cwd: ./
-  flags:
-    - name: [user, u]
-      desc: macOS account on the Mac Studio (default STUDIO_USER from .env)
-      default: ""
-    - name: [ip, i]
-      desc: Mac Studio address (default STUDIO_IP from .env)
-      default: ""
-  cmd: |
-    user={{ esc .user }}; ip={{ esc .ip }}
-    [ -n "$user" ] || user=$(sed -n 's/^STUDIO_USER=//p' .env 2>/dev/null | tail -1)
-    [ -n "$ip" ] || ip=$(sed -n 's/^STUDIO_IP=//p' .env 2>/dev/null | tail -1)
-    [ -n "$user" ] && [ -n "$ip" ] || { echo "wtf studio: set STUDIO_USER and STUDIO_IP in .devcontainer/.env, or pass --user/--ip" >&2; exit 1; }
-    ssh "$user@$ip" 'mkdir -p "$HOME/.local/share/studio" && cat > "$HOME/.local/share/studio/studio.sh" && bash "$HOME/.local/share/studio/studio.sh" install' < ../docs/mac-studio-zones/scripts/studio.sh
+    user=$(sed -n 's/^STUDIO_USER=//p' .env 2>/dev/null | tail -1)
+    ip=$(sed -n 's/^STUDIO_IP=//p' .env 2>/dev/null | tail -1)
+    [ -n "$user" ] && [ -n "$ip" ] || { echo "Set STUDIO_USER and STUDIO_IP in .devcontainer/.env" >&2; exit 1; }
+    [ ! -f /.dockerenv ] || { echo "Run this on the MacBook, not in the container" >&2; exit 1; }
+    probe="(sleep 1; if curl -s -m 5 -o /dev/null http://127.0.0.1:9222/api/version; then echo '[+] Connected, Ollama answers.'; else echo '[-] Connected, but Ollama does not answer on the Mac Studio.'; fi) &"
+    echo "-> $user@$ip : MacBook 9222 -> Mac Studio 11434. Leave open, Ctrl-C to close."
+    exec ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o PermitLocalCommand=yes -o "LocalCommand=$probe" -L 9222:127.0.0.1:11434 "$user@$ip"

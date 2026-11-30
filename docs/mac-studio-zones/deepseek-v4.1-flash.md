@@ -291,128 +291,22 @@ ollama --version
 
 Il faut 0.40.19 ou plus.
 
-**Faire tourner Ollama comme un service, pas comme une application.**
-L'application lance son serveur avec le dossier par défaut
-(`~/.ollama/models`) : `launchctl setenv OLLAMA_MODELS …` n'a pas été pris
-en compte lors du premier essai (voir le journal). On lance donc le serveur
-d'Ollama par launchd, le gestionnaire de services de macOS, avec ses
-réglages écrits dans un fichier. L'application reste installée pour la
-commande `ollama`, mais ne s'ouvre plus.
+**Ollama comme service système, et sa gestion.** L'application lance son
+serveur avec le dossier par défaut (`~/.ollama/models`), et
+`launchctl setenv OLLAMA_MODELS …` n'a pas été pris en compte lors du
+premier essai. Ollama tourne donc comme service système (LaunchDaemon) :
+modèles sur le volume `Models`, démarrage avec le Mac une fois FileVault
+déverrouillé, sans attendre d'ouverture de session. L'installation, les
+vérifications (`studio-check`), le redémarrage, la notification à
+l'ouverture de session et le menu de la barre des menus sont dans l'outil
+`mac-studio` (dossier `apps/mac-studio` du poste de développement, dépôt à
+part) : `wtf studio install`, puis `wtf studio check`. Son README décrit
+aussi le bloc à copier dans un projet pour utiliser ces modèles depuis un
+container de développement.
 
-1. Quitter l'application (icône du lama > Quit Ollama) et la retirer de
-   l'ouverture de session (Réglages système > Général > Ouverture). Vérifier
-   que plus rien ne tourne : `pgrep -l ollama` ne doit rien afficher.
-2. Écrire le fichier du service :
-
-```
-mkdir -p ~/Library/LaunchAgents ~/.ollama/logs
-cat > ~/Library/LaunchAgents/local.ollama.serve.plist <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key><string>local.ollama.serve</string>
-  <key>ProgramArguments</key>
-  <array>
-    <string>/Applications/Ollama.app/Contents/Resources/ollama</string>
-    <string>serve</string>
-  </array>
-  <key>EnvironmentVariables</key>
-  <dict>
-    <key>OLLAMA_MODELS</key><string>/Volumes/Models/ollama</string>
-    <key>OLLAMA_HOST</key><string>127.0.0.1:11434</string>
-  </dict>
-  <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><true/>
-  <key>StandardOutPath</key><string>$HOME/.ollama/logs/serve.log</string>
-  <key>StandardErrorPath</key><string>$HOME/.ollama/logs/serve.log</string>
-</dict>
-</plist>
-EOF
-plutil -lint ~/Library/LaunchAgents/local.ollama.serve.plist
-```
-
-3. Le démarrer :
-
-```
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.ollama.serve.plist
-```
-
-4. Vérifier :
-
-```
-curl -s http://127.0.0.1:11434/api/version
-grep -o 'OLLAMA_MODELS:[^ ]*' ~/.ollama/logs/serve.log | tail -1
-```
-
-La première commande renvoie la version, la seconde
-`OLLAMA_MODELS:/Volumes/Models/ollama`.
-
-Ce que fait le fichier :
-
-- `ProgramArguments` : le serveur d'Ollama, pris dans l'application.
-- `EnvironmentVariables` : le dossier des modèles, et l'écoute sur le Mac
-  Studio seul (le tunnel SSH y arrive).
-- `RunAtLoad` et `KeepAlive` : démarré à l'ouverture de session, relancé
-  s'il s'arrête.
-- Journal dans `~/.ollama/logs/serve.log`.
-
-L'application ne s'ouvrant plus, elle ne se met plus à jour seule : la
-version reste figée, ce qui est voulu sur cette machine. Pour mettre à jour,
-installer la nouvelle application, puis
-`launchctl kickstart -k gui/$(id -u)/local.ollama.serve`.
-
-**Gérer le service et être prévenu.** Le script
-[scripts/studio.sh](scripts/studio.sh) vérifie tout : le volume `Models`
-monté, le service chargé, Ollama qui répond, ses modèles sur le volume, le
-port 11434 tenu par le service et pas par un serveur que l'application aurait
-lancé elle-même, FileVault actif. Depuis le MacBook, dans `.devcontainer/` :
-
-| Commande | Effet |
-| --- | --- |
-| `wtf studio status` | toutes les vérifications, `[ok]` ou `[!!]` ligne par ligne |
-| `wtf studio restart` | redémarre le serveur d'Ollama, puis vérifie |
-| `wtf studio logs` | dernières lignes du journal d'Ollama (`wtf studio logs 200` pour plus) |
-| `wtf studio install-check` | installe le script sur le Mac Studio et le lance à chaque ouverture de session : notification « Ollama prêt » si tout va bien, fenêtre d'alerte sinon (détail dans `~/Library/Logs/studio-check.log`) |
-
-**Un menu dans la barre des menus du Mac Studio.** `install-check` écrit
-aussi un module pour SwiftBar (gratuit, licence MIT, macOS 12 ou plus
-récent), qui affiche « Ollama » avec une coche ou un triangle d'alerte,
-rafraîchi chaque minute. Son menu donne le détail des vérifications,
-Redémarrer, Arrêter et Démarrer Ollama, le journal (dans Console), le
-dossier des modèles et la liste des modèles installés. Installer SwiftBar
-une fois : télécharger
-<https://github.com/swiftbar/SwiftBar/releases/download/v2.1.1/SwiftBar.v2.1.1.b597.zip>
-(v2.1.1, août 2026), décompresser, glisser SwiftBar dans Applications, le
-lancer, et choisir le dossier `~/SwiftBar` quand il demande le dossier des
-modules.
-
-Le redémarrage arrête le serveur, et launchd en relance un aussitôt
-(`KeepAlive`). Il marche donc aussi par SSH, d'où launchd n'est pas
-accessible.
-
-**L'application et le service ensemble.** L'application peut rester
-installée, et même ouverte comme simple fenêtre de discussion, tant que le
-port 11434 est tenu par le service. Si elle démarre son propre serveur, celui-ci
-ignore les réglages du service (et range les modèles dans le dossier de
-l'utilisateur). `wtf studio status` le détecte : la ligne du port passe en
-`[!!]`. Comment l'application se comporte quand le service tourne déjà n'est
-pas documenté : à vérifier une fois en l'ouvrant, puis `wtf studio status`.
-
-**Tout démarre sans redémarrer le Mac.** `launchctl bootstrap` lance le
-service tout de suite ; la vérification et le menu aussi, quand on les
-installe depuis le Terminal du Mac Studio. Par SSH, launchd n'est pas
-accessible : `install-check` pose alors les fichiers, et on lance une fois
-`~/.local/share/studio/studio.sh notify` dans le Terminal du Mac Studio pour
-voir la notification.
-
-**Après un redémarrage, rien ne tourne avant une ouverture de session.** Le
-service et la vérification sont des services de session (LaunchAgents) :
-ils démarrent quand l'utilisateur ouvre sa session, ce que FileVault impose
-de toute façon au démarrage. L'installation définitive en fera des services
-système (LaunchDaemons) sous un compte dédié par zone ; avec
-`sudo fdesetup authrestart`, un redémarrage planifié déverrouille alors le
-disque sans saisie, et les services repartent sans ouverture de session.
+L'application peut rester installée, et même ouverte comme fenêtre de
+discussion, tant que le port 11434 est tenu par le service ; `studio-check`
+signale le cas contraire.
 
 ### 5.2 Les fichiers du modèle
 
@@ -469,7 +363,7 @@ Si la réponse est `invalid split file idx`, l'en-tête de la table n'a pas
 
 ```
 ollama run deepseek-v41-flash "Bonjour"
-grep -i "disabling mmap" ~/.ollama/logs/serve.log
+grep -i "disabling mmap" /Library/Logs/ollama/serve.log
 ```
 
 1. La commande `grep` ne doit **rien** afficher. Si elle affiche une ligne,
