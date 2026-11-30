@@ -266,19 +266,6 @@ sudo chown -R "$(whoami)" /Volumes/Models/ollama /Volumes/Models/sources
 - `ollama` reçoit les modèles d'Ollama, `sources` les fichiers téléchargés
   à la main.
 
-**Dire à Ollama où ranger ses modèles**, avant le premier `ollama pull`
-(sinon ils vont dans `~/.ollama/models`) :
-
-```
-launchctl setenv OLLAMA_MODELS /Volumes/Models/ollama
-```
-
-Puis quitter et relancer l'application Ollama. Ce réglage ne survit pas au
-redémarrage du Mac : à refaire après chaque redémarrage pendant les essais.
-Le script de réinstallation le rendra permanent (lancement d'Ollama par
-launchd avec cette variable). Vérification après un premier `ollama pull` :
-`ls /Volumes/Models/ollama` doit montrer `blobs` et `manifests`.
-
 **Python et l'outil de téléchargement de Hugging Face, par uv.** Le Python
 fourni par macOS est en 3.9 ; l'installateur officiel de `hf` demande 3.10 ou
 plus et s'arrête sur `Python 3.10+ is required`. uv installe un Python
@@ -303,6 +290,82 @@ ollama --version
 ```
 
 Il faut 0.40.19 ou plus.
+
+**Faire tourner Ollama comme un service, pas comme une application.**
+L'application lance son serveur avec le dossier par défaut
+(`~/.ollama/models`) : `launchctl setenv OLLAMA_MODELS …` n'a pas été pris
+en compte lors du premier essai (voir le journal). On lance donc le serveur
+d'Ollama par launchd, le gestionnaire de services de macOS, avec ses
+réglages écrits dans un fichier. L'application reste installée pour la
+commande `ollama`, mais ne s'ouvre plus.
+
+1. Quitter l'application (icône du lama > Quit Ollama) et la retirer de
+   l'ouverture de session (Réglages système > Général > Ouverture). Vérifier
+   que plus rien ne tourne : `pgrep -l ollama` ne doit rien afficher.
+2. Écrire le fichier du service :
+
+```
+mkdir -p ~/Library/LaunchAgents ~/.ollama/logs
+cat > ~/Library/LaunchAgents/local.ollama.serve.plist <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>local.ollama.serve</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Applications/Ollama.app/Contents/Resources/ollama</string>
+    <string>serve</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>OLLAMA_MODELS</key><string>/Volumes/Models/ollama</string>
+    <key>OLLAMA_HOST</key><string>127.0.0.1:11434</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>$HOME/.ollama/logs/serve.log</string>
+  <key>StandardErrorPath</key><string>$HOME/.ollama/logs/serve.log</string>
+</dict>
+</plist>
+EOF
+plutil -lint ~/Library/LaunchAgents/local.ollama.serve.plist
+```
+
+3. Le démarrer :
+
+```
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.ollama.serve.plist
+```
+
+4. Vérifier :
+
+```
+curl -s http://127.0.0.1:11434/api/version
+grep -o 'OLLAMA_MODELS:[^ ]*' ~/.ollama/logs/serve.log | tail -1
+```
+
+La première commande renvoie la version, la seconde
+`OLLAMA_MODELS:/Volumes/Models/ollama`.
+
+Ce que fait le fichier :
+
+- `ProgramArguments` : le serveur d'Ollama, pris dans l'application.
+- `EnvironmentVariables` : le dossier des modèles, et l'écoute sur le Mac
+  Studio seul (le tunnel SSH y arrive).
+- `RunAtLoad` et `KeepAlive` : démarré à l'ouverture de session, relancé
+  s'il s'arrête.
+- Journal dans `~/.ollama/logs/serve.log`.
+
+L'application ne s'ouvrant plus, elle ne se met plus à jour seule : la
+version reste figée, ce qui est voulu sur cette machine. Pour mettre à jour,
+installer la nouvelle application, puis
+`launchctl kickstart -k gui/$(id -u)/local.ollama.serve`.
+
+Ce service tourne sous le compte de l'utilisateur, qui doit avoir ouvert sa
+session ; avec FileVault, c'est le cas dès que le Mac est déverrouillé au
+démarrage. L'installation définitive le transformera en service système,
+sous un compte dédié par zone.
 
 ### 5.2 Les fichiers du modèle
 
@@ -359,7 +422,7 @@ Si la réponse est `invalid split file idx`, l'en-tête de la table n'a pas
 
 ```
 ollama run deepseek-v41-flash "Bonjour"
-grep -i "disabling mmap" ~/.ollama/logs/server.log
+grep -i "disabling mmap" ~/.ollama/logs/serve.log
 ```
 
 1. La commande `grep` ne doit **rien** afficher. Si elle affiche une ligne,

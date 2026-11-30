@@ -33,7 +33,7 @@ Le contexte et les choix sont dans
 | 6 | Mac Studio | Droits sur le volume | `sudo diskutil enableOwnership /Volumes/Models` | `File system user/group ownership enabled` | ok | |
 | 7 | Mac Studio | Spotlight coupé sur le volume | `sudo mdutil -i off /Volumes/Models` | `Indexing disabled.` (macOS affiche le chemin réel `/System/Volumes/Data/Volumes/Models`, c'est normal) | ok | |
 | 8 | Mac Studio | Exclusion de Time Machine | `sudo tmutil addexclusion -p /Volumes/Models` | `tmutil: addexclusion requires Full Disk Access privileges` | échec | demande l'accès complet au disque pour le Terminal. Inutile tant que Time Machine n'est pas utilisé (les sauvegardes prévues passent par restic) : dans le script, ne le faire que si `tmutil destinationinfo` montre une destination |
-| 9 | Mac Studio | Modèles d'Ollama sur le volume | `launchctl setenv OLLAMA_MODELS /Volumes/Models/ollama`, puis relance d'Ollama | le journal d'Ollama (`grep -o 'OLLAMA_MODELS:[^ ]*' ~/.ollama/logs/server.log \| tail -1`) montre toujours `~/.ollama/models` : réglage non pris | échec | ne pas compter sur `launchctl setenv` avec l'application Ollama. Pendant les essais : lien `~/.ollama/models -> /Volumes/Models/ollama`. Dans le script : Ollama lancé par launchd avec `OLLAMA_MODELS` dans sa configuration |
+| 9 | Mac Studio | Modèles d'Ollama sur le volume | `launchctl setenv OLLAMA_MODELS /Volumes/Models/ollama`, puis relance d'Ollama | le journal d'Ollama (`grep -o 'OLLAMA_MODELS:[^ ]*' ~/.ollama/logs/server.log \| tail -1`) montre toujours `~/.ollama/models` : réglage non pris | échec | ne pas compter sur `launchctl setenv` avec l'application Ollama. Remplacé par un service launchd dont le fichier contient `OLLAMA_MODELS` (étape 3 à venir) ; le lien symbolique, envisagé un temps, est abandonné |
 
 ## Disque : organisation retenue (proposition du 2026-11-30)
 
@@ -58,9 +58,10 @@ l'espace (pas de partitions à taille fixe) :
    outils (oMLX : 3.11 à 3.13).
 2. Volume `Models` pour les modèles, hors du dossier de l'utilisateur
    (commandes en section 5.1 de [deepseek-v4.1-flash.md](deepseek-v4.1-flash.md)).
-3. Ollama : application `Ollama.dmg`, `ollama --version` (0.40.19 ou plus),
-   puis `launchctl setenv OLLAMA_MODELS /Volumes/Models/ollama` et relancer
-   l'application, avant tout `ollama pull`.
+3. Ollama : application `Ollama.dmg` pour la commande `ollama`, puis le
+   serveur lancé par launchd (`~/Library/LaunchAgents/local.ollama.serve.plist`,
+   avec `OLLAMA_MODELS=/Volumes/Models/ollama`), l'application ne s'ouvrant
+   plus. Commandes en section 5.1 de [deepseek-v4.1-flash.md](deepseek-v4.1-flash.md).
 4. Essai de la connexion avec un petit modèle : `ollama pull qwen3:8b` sur
    le Mac Studio, `wtf studio tunnel` sur le MacBook, `claude-ll-models` puis
    `LL_MODEL=qwen3:8b claude-ll` dans le container.
