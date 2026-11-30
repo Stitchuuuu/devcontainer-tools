@@ -20,12 +20,13 @@ secondaire, non relue). Les sources sont en fin de document.
 - **Il lit les images** (graphiques, captures, documents scannés).
 - **Il reste moins bon que GLM-5.3-Flash pour le code** sur la seule mesure
   indépendante : 31,8 % contre 37,4 %.
-- **Installation conseillée : llama.cpp officiel**, avec le tronc 4 bits
-  d'Unsloth et la table en 6 bits lue sur le SSD. Le projet est mûr, mais
-  aucune mesure sur Mac n'est publiée pour ce modèle. oMLX, le plus rapide
-  mesuré, vient en second : il est jeune et ce mode a fait planter des Mac
-  jusqu'au 28 novembre. Ollama fait tourner le même moteur que llama.cpp ;
-  il passe en 300 Go par un import manuel, à mesurer (section 5).
+- **Installation conseillée : Ollama d'abord**, avec le tronc 4 bits
+  d'Unsloth et la table en 6 bits lue sur le SSD, importés à la main. Il
+  fait tourner le même moteur que llama.cpp, et apporte une adresse unique
+  pour plusieurs modèles. Un test de dix minutes confirme les 300 Go
+  (section 5). En cas d'échec, llama.cpp lancé à la main reprend les mêmes
+  fichiers. oMLX, le plus rapide mesuré, vient en dernier : il est jeune, et
+  ce mode a fait planter des Mac jusqu'au 28 novembre.
 - **Essai depuis Claude Code** : un dossier de configuration séparé et un
   alias, sans toucher à l'abonnement (section 6).
 
@@ -137,39 +138,33 @@ de 7 % de plus (**rapporté**, sur un autre moteur).
   session d'administration pour la voir, mais c'est à savoir sur une machine
   médicale.
 
-**Ce que je conseille.** llama.cpp officiel en premier : le projet est mûr,
-et ses deux défauts connus se contournent (prendre la table Q6_K) ou se
-testent en dix minutes (le cache). oMLX en second, dans une version figée et
-sans mise à jour automatique, une fois la 0.8.5 publiée en version stable.
-**Ollama, vérifié dans son code** (**lu**, version 0.40.19) :
+**Ce que je conseille.** Ollama d'abord, pour trois raisons :
 
-- Pour les fichiers GGUF, Ollama ne fait tourner aucun moteur à lui : il
-  lance le serveur de llama.cpp, dans une version (b12734) qui gère ce
-  modèle et lit à la demande les tables de plus de 4 Go. Choisir Ollama ne
-  change donc pas le moteur, seulement la couche autour.
-- **Piège n° 1 : Ollama coupe la lecture à la demande sans prévenir.** Il
-  estime la mémoire GPU nécessaire d'après la taille totale des fichiers,
-  tables comprises. Si cette estimation dépasse la limite du GPU, il
-  désactive la lecture directe des fichiers (`mmap`), et tout est chargé en
-  mémoire. Écrire explicitement `use_mmap true` dans la définition du modèle
-  court-circuite ce calcul : c'est la première condition de son code.
-- **Piège n° 2 : un modèle découpé en plusieurs fichiers ne se télécharge
-  pas directement.** `ollama run hf.co/…` échoue sur ces modèles (ticket
-  ouvert). Il faut télécharger les fichiers soi-même et les importer avec
-  `ollama create`, ce que la documentation prévoit.
-- **Piège n° 3 : pas de clé d'accès.** Le serveur local d'Ollama ne vérifie
-  aucune clé (documentation). Il doit rester sur le Mac lui-même, et on y
-  accède par un tunnel SSH (section 6).
-- Le nouveau code d'Ollama pour ce modèle, sur son moteur MLX, n'est pas
-  encore intégré. Il ne concerne pas l'import GGUF.
+- **Une seule adresse pour plusieurs modèles.** Le client choisit le modèle
+  par son nom, et Ollama charge et décharge selon la demande.
+- **D'autres moteurs sans rien changer côté client.** Son moteur MLX gère
+  déjà d'autres modèles, et son code pour DeepSeek V4.1 sur MLX est en
+  préparation.
+- **Un seul point d'entrée à protéger** : une passerelle avec clé devant le
+  serveur (Caddy, déjà prévu dans [roles-et-acces.md](roles-et-acces.md))
+  sert à tous les modèles.
 
-Aucune mesure de mémoire de ce modèle sous Ollama sur Mac n'est publiée.
-Seul l'essai de la section 5 tranche.
+Trois conditions :
 
-**Ce qu'on gagne à descendre sous 4 bits.** Peu : les experts, qui font
-l'essentiel du tronc, sont déjà en 4 bits d'origine. Passer à 2 ou 3 bits
-fait gagner 50 à 100 Go au prix d'une perte de qualité qu'aucune mesure
-publiée ne chiffre.
+- **Le test de la section 5 doit passer** : environ 300 Go en mémoire.
+  Sinon, llama.cpp lancé à la main reprend les mêmes fichiers.
+- **Une instance d'Ollama par zone, jamais une pour les deux.** Les zones
+  médicale et code ont chacune leur serveur, leur compte et leur cage
+  ([analyse-securite.md](analyse-securite.md)). Une adresse unique, oui,
+  mais à l'intérieur d'une zone.
+- **Surveiller le chargement de plusieurs modèles.** Ollama estime la place
+  d'un modèle d'après la taille de ses fichiers, tables comprises : environ
+  460 Go pour DeepSeek, bien plus que les 300 Go réellement occupés. Il
+  pourrait donc décharger un autre modèle en croyant manquer de place
+  (déduit de son code, à vérifier lors de l'essai).
+
+oMLX ensuite, dans une version figée et sans mise à jour automatique, une
+fois la 0.8.5 publiée en version stable.
 
 ## 4. Ce qu'on peut faire avec les 512 Go
 
@@ -217,7 +212,9 @@ minutes.
 ## 5. Installation (sur le Mac Studio)
 
 Toutes les commandes se tapent dans le Terminal du Mac Studio, par le partage
-d'écran. Prévoir environ 470 Go libres sur le SSD : 298 Go pour le tronc,
+d'écran. Ordre conseillé : étapes 2 et 3 (les fichiers), puis « Avec
+Ollama » plus bas ; les étapes 1, 4 et 5 servent au repli sur llama.cpp,
+qui reprend les mêmes fichiers. Prévoir environ 470 Go libres sur le SSD : 298 Go pour le tronc,
 161 Go pour la table, 1 Go pour la lecture d'images.
 
 **1. Installer llama.cpp** (v1.1.0 ou plus récente) et l'outil de
@@ -292,8 +289,9 @@ valeur par défaut. Une valeur trop haute peut figer la machine. Pour la
 rendre permanente, il faut un LaunchDaemon : `/etc/sysctl.conf` serait ignoré
 par les versions récentes de macOS (**rapporté**).
 
-**Avec Ollama, à la place de llama.cpp.** Mêmes fichiers que les étapes 2
-et 3, plus deux manipulations, puisque Ollama n'a pas d'équivalent de
+**Avec Ollama, à essayer en premier.** Installer Ollama (`brew install
+ollama`, ou l'application depuis ollama.com), puis reprendre les fichiers des
+étapes 2 et 3, avec deux manipulations, puisque Ollama n'a pas d'équivalent de
 `--ple`. La table en 6 bits doit prendre la place du fichier `00008` qu'on
 n'a pas téléchargé, après correction de son en-tête par le petit script
 fourni par Unsloth :
