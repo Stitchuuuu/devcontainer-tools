@@ -300,7 +300,7 @@ déverrouillé, sans attendre d'ouverture de session. L'installation, les
 vérifications (`studio-check`), le redémarrage, la notification à
 l'ouverture de session et le menu de la barre des menus sont dans l'outil
 `mac-studio` (dossier `apps/mac-studio` du poste de développement, dépôt à
-part) : `wtf studio install`, puis `wtf studio check`. Son README décrit
+part) : `wtf install`, puis `wtf check`, dans son dossier. Son README décrit
 aussi le bloc à copier dans un projet pour utiliser ces modèles depuis un
 container de développement.
 
