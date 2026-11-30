@@ -79,7 +79,7 @@ Relevé du 30 novembre 2026 :
 
 | Serveur | Maturité | Tables sur le SSD | Mesuré sur Mac 512 Go | Images | Interface pour Claude Code | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
-| **llama.cpp officiel** (v1.1.0 du 26 novembre, Homebrew) | depuis 2023, 137 000 étoiles, organisation | **oui** : `--ple` charge la table depuis un fichier à part, lue à la demande (**lu**) | non, aucune mesure trouvée | oui, avec le fichier visuel de ggml-org (compatibilité à vérifier) | oui (`/v1/messages`) | **à essayer en premier** |
+| **llama.cpp officiel** (v1.1.0 du 26 novembre) | depuis 2023, 137 000 étoiles, organisation | **oui** : `--ple` charge la table depuis un fichier à part, lue à la demande (**lu**) | non, aucune mesure trouvée | oui, avec le fichier visuel de ggml-org (compatibilité à vérifier) | oui (`/v1/messages`) | **repli** : mêmes fichiers qu'Ollama, tous les réglages à la main |
 | **oMLX** (0.8.4) | 9 mois, un mainteneur principal | oui, réglage à activer : désactivé par défaut sur 512 Go (**lu**) | oui : 297 Go, 38 jetons/s | oui | oui | le plus rapide mesuré ; plantages du Mac dans ce mode corrigés seulement en version de développement |
 | Ollama (0.40.19) | depuis 2023, entreprise | **probablement**, par import manuel : il lance en interne le serveur de llama.cpp (version b12734), qui lit les tables à la demande (**lu** dans son code). Les versions toutes prêtes de la communauté chargent tout (414 Go) | non | non vérifié pour l'import | oui, mais **sans clé d'accès** | même moteur que llama.cpp, avec une couche de plus ; à mesurer |
 | mlx-vlm (0.7.4 et plus) | depuis 2024, 6 000 étoiles | oui, par défaut (**rapporté**) | 17 jetons/s, mesuré avant l'ajout du déport | oui | oui | lent |
@@ -217,13 +217,33 @@ Ollama » plus bas ; les étapes 1, 4 et 5 servent au repli sur llama.cpp,
 qui reprend les mêmes fichiers. Prévoir environ 470 Go libres sur le SSD : 298 Go pour le tronc,
 161 Go pour la table, 1 Go pour la lecture d'images.
 
-**1. Installer llama.cpp** (v1.1.0 ou plus récente) et l'outil de
-téléchargement de Hugging Face :
+Rien ici ne demande Homebrew. Chaque outil a son installateur officiel ;
+`brew install …` reste possible pour qui l'a déjà.
+
+**1. Installer l'outil de téléchargement de Hugging Face** (installateur
+officiel) :
 
 ```
-brew install llama.cpp hf
-llama-server --version
+curl -LsSf https://hf.co/cli/install.sh | bash
+which hf
 ```
+
+`which hf` doit afficher un chemin ; sinon, ouvrir un nouveau Terminal.
+
+**Pour le repli sur llama.cpp seulement**, récupérer la version précompilée
+pour Mac sur GitHub. Les versions sont numérotées (b12859 le 30 novembre) ;
+en prendre une récente, au moins b12375 pour la correction du bug de cache :
+
+```
+mkdir -p ~/llama.cpp
+cd ~/llama.cpp
+curl -LO https://github.com/ggml-org/llama.cpp/releases/download/b12859/llama-b12859-bin-macos-arm64.tar.gz
+tar -xzf llama-b12859-bin-macos-arm64.tar.gz
+find ~/llama.cpp -name llama-server
+```
+
+La dernière commande donne le chemin de `llama-server`, à utiliser à
+l'étape 5 à la place de `llama-server` seul.
 
 **2. Télécharger le tronc en 4 bits, sans sa table d'origine en 8 bits**
 (le fichier `00008`, 203 Go, à ne pas utiliser) :
@@ -289,9 +309,11 @@ valeur par défaut. Une valeur trop haute peut figer la machine. Pour la
 rendre permanente, il faut un LaunchDaemon : `/etc/sysctl.conf` serait ignoré
 par les versions récentes de macOS (**rapporté**).
 
-**Avec Ollama, à essayer en premier.** Installer Ollama (`brew install
-ollama`, ou l'application depuis ollama.com), puis reprendre les fichiers des
-étapes 2 et 3, avec deux manipulations, puisque Ollama n'a pas d'équivalent de
+**Avec Ollama, à essayer en premier.** Installer l'application :
+télécharger <https://ollama.com/download/Ollama.dmg>, l'ouvrir et glisser
+Ollama dans Applications (macOS 14 ou plus récent). Au premier lancement,
+accepter qu'elle installe la commande `ollama` dans `/usr/local/bin`. Puis
+reprendre les fichiers des étapes 2 et 3, avec deux manipulations, puisque Ollama n'a pas d'équivalent de
 `--ple`. La table en 6 bits doit prendre la place du fichier `00008` qu'on
 n'a pas téléchargé, après correction de son en-tête par le petit script
 fourni par Unsloth :
@@ -324,6 +346,8 @@ ollama create deepseek-v41-flash -f ~/models/ds41/Modelfile
 - `ollama create` recopie les fichiers dans le stockage d'Ollama : il faut
   environ 460 Go libres de plus. Une fois le modèle créé, le dossier
   `~/models/ds41` peut être supprimé.
+- `python3` est fourni par les outils de développement d'Apple. S'ils
+  manquent, macOS propose de les installer au premier appel : accepter.
 - Les arguments `8 9` du script veulent dire « fichier 8 sur 9 ». Si
   `ollama create` répond `invalid split file idx`, c'est que l'en-tête n'a
   pas été corrigé.
