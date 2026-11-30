@@ -29,6 +29,10 @@ Le contexte et les choix sont dans
 | 2 | Mac Studio | Outil de téléchargement Hugging Face | `curl -LsSf https://hf.co/cli/install.sh \| bash` | `Python 3.10+ is required but was not found` : le Python de macOS est en 3.9.6 ; `hf` non installé | échec | ne pas dépendre du Python de macOS : passer par uv (étape suivante). L'installateur ajoute aussi une compétence `hf-cli` pour les agents (`Exclude skill: false`) : passer `--exclude-skill` si on le réutilise |
 | 3 | Mac Studio | Session à distance (SSH) | Réglages système > Général > Partage > Session à distance | connexion SSH acceptée depuis le MacBook | ok | scriptable : `sudo systemsetup -setremotelogin on` (à vérifier sur cette version de macOS) |
 | 4 | MacBook | Tunnel vers Ollama | `wtf studio tunnel` (depuis `.devcontainer/`) | connecté, mais rien sur le port 11434 du Mac Studio : Ollama pas encore installé | ok | côté MacBook, pas dans le script du Mac Studio |
+| 5 | Mac Studio | Volume des modèles | `diskutil info / \| grep "APFS Container"` puis `sudo diskutil apfs addVolume disk3 APFS Models -quota 1200g` | volume `disk3s7` créé et monté sur `/Volumes/Models`, quota de 1 200 000 000 000 octets | ok | lire le nom du conteneur dans la sortie de `diskutil info /` au lieu de l'écrire en dur ; ne pas recréer le volume s'il existe déjà |
+| 6 | Mac Studio | Droits sur le volume | `sudo diskutil enableOwnership /Volumes/Models` | `File system user/group ownership enabled` | ok | |
+| 7 | Mac Studio | Spotlight coupé sur le volume | `sudo mdutil -i off /Volumes/Models` | `Indexing disabled.` (macOS affiche le chemin réel `/System/Volumes/Data/Volumes/Models`, c'est normal) | ok | |
+| 8 | Mac Studio | Exclusion de Time Machine | `sudo tmutil addexclusion -p /Volumes/Models` | `tmutil: addexclusion requires Full Disk Access privileges` | échec | demande l'accès complet au disque pour le Terminal. Inutile tant que Time Machine n'est pas utilisé (les sauvegardes prévues passent par restic) : dans le script, ne le faire que si `tmutil destinationinfo` montre une destination |
 
 ## Disque : organisation retenue (proposition du 2026-11-30)
 
