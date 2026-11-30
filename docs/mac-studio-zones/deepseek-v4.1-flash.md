@@ -20,9 +20,11 @@ secondaire, non relue). Les sources sont en fin de document.
 - **Il lit les images** (graphiques, captures, documents scannés).
 - **Il reste moins bon que GLM-5.3-Flash pour le code** sur la seule mesure
   indépendante : 31,8 % contre 37,4 %.
-- **Installation conseillée : oMLX** avec la version MLX 4 bits de
-  mlx-community. Ollama ne le propose en local que par des versions de la
-  communauté, qui chargent tout en mémoire (414 Go en 4 bits).
+- **Installation conseillée : llama.cpp officiel**, avec le tronc 4 bits
+  d'Unsloth et la table en 6 bits lue sur le SSD. Le projet est mûr, mais
+  aucune mesure sur Mac n'est publiée pour ce modèle. oMLX, le plus rapide
+  mesuré, vient en second : il est jeune et ce mode a fait planter des Mac
+  jusqu'au 28 novembre. Ollama ne le gère pas encore en 300 Go (section 3).
 - **Essai depuis Claude Code** : un dossier de configuration séparé et un
   alias, sans toucher à l'abonnement (section 6).
 
@@ -68,54 +70,77 @@ s'ajoutent. Huit conversations à 128 000 jetons tiennent néanmoins dans
 quelques gigaoctets. Pour comparaison, la plupart des modèles demandent des
 dizaines de gigaoctets pour le même contexte.
 
-## 3. Les versions disponibles
+## 3. Les voies pour le faire tenir en 300 Go
 
-| Version | Taille | Serveur | Images | Tables Engram | Remarque |
-| --- | --- | --- | --- | --- | --- |
-| **mlx-community oQ4e-mtp** (4,5 bits en moyenne) | 432 Go, dont environ 123 Go de tables | oMLX, via mlx-vlm | oui | 4 bits, lisibles depuis le SSD (**rapporté**) | **conseillée** ; contient aussi DSpark |
-| MXFP4 d'oMLX | non relevée | oMLX | non précisé | non précisé | version de la mesure à 297 Go |
-| ggml-org Q2_K | 335 Go | llama.cpp officiel | oui | 8 bits | 2 bits : perte de qualité probable |
-| Unsloth (de 1 à 8 bits) | 233 à 508 Go | **version modifiée** de llama.cpp | non précisé | à part, lisibles depuis le SSD | une version de llama.cpp donne des réponses fausses sans erreur sur certains fichiers : à éviter pour un premier essai |
-| DwarfStar (audreyt) | environ 152 Go en mémoire + 189 Go sur le SSD | moteur à part | oui | 8 bits, lues sur le SSD | projet d'une seule personne |
+Tenir en 300 Go demande un serveur qui laisse les tables Engram sur le SSD.
+Relevé du 30 novembre 2026 :
 
-**Ollama.** Sa bibliothèque officielle ne propose ce modèle qu'en version
-hébergée chez lui (`:cloud`, `:1017-cloud`). Des comptes de la communauté
-publient en revanche des versions locales (**lu** le 30 novembre) :
+| Serveur | Maturité | Tables sur le SSD | Mesuré sur Mac 512 Go | Images | Interface pour Claude Code | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| **llama.cpp officiel** (v1.1.0 du 26 novembre, Homebrew) | depuis 2023, 137 000 étoiles, organisation | **oui** : `--ple` charge la table depuis un fichier à part, lue à la demande (**lu**) | non, aucune mesure trouvée | oui, avec le fichier visuel de ggml-org (compatibilité à vérifier) | oui (`/v1/messages`) | **à essayer en premier** |
+| **oMLX** (0.8.4) | 9 mois, un mainteneur principal | oui, réglage à activer : désactivé par défaut sur 512 Go (**lu**) | oui : 297 Go, 38 jetons/s | oui | oui | le plus rapide mesuré ; plantages du Mac dans ce mode corrigés seulement en version de développement |
+| Ollama | depuis 2023, entreprise | **pas encore** : le code est proposé mais pas intégré (**lu**). Les versions de la communauté chargent tout en mémoire (414 Go) | non | | oui | à revoir quand ce code sera intégré |
+| mlx-vlm (0.7.4 et plus) | depuis 2024, 6 000 étoiles | oui, par défaut (**rapporté**) | 17 jetons/s, mesuré avant l'ajout du déport | oui | oui | lent |
+| exo | projet établi | oui, par lecture directe des fichiers (**lu**) | oui : environ 300 Go chargés, 18 jetons/s, pic 339 Go | non précisé | non vérifié | lent |
+| DwarfStar (ds4, antirez) | 24 500 étoiles, se dit « bêta » | oui, toujours (**lu**) | non | la version 1017 demande une variante tenue par une seule personne | annoncée | trop jeune |
+| gbx_lm (GreenBitAI) | **programme fermé**, licence non précisée | oui | oui : 306 Go, 22,5 jetons/s, jusqu'à 46 avec ses têtes de prédiction | non précisé | oui | **exclu** : un programme fermé n'a pas sa place sur la machine médicale |
 
-| Version Ollama | Taille |
-| --- | --- |
-| `frob/deepseek-v4.1-flash:552b-a8b-1017-q4_K_M` (aussi `:latest`) | 414 Go |
-| `frob/deepseek-v4.1-flash:552b-a8b-1017-ud-iq1_M` | 259 Go, en 1 bit : qualité très dégradée |
-| `dhiltgen/deepseek-v4.1-flash:763b-a16b-1017-mxfp8` (moteur MLX d'Ollama) | 511 Go, ne tient pas |
+**Peut-on supprimer les tables ?** Non. Sans elles, le modèle perd
+l'essentiel de ses connaissances factuelles : 36,8 points sur un test de
+questions factuelles (PopQA) selon une étude, et seulement 29 à 44 % des
+connaissances conservées selon l'article Engram (**rapporté**).
 
-Aucune de ces pages ne parle des tables Engram : à 414 Go, tout semble être
-chargé en mémoire. Elle tient donc seulement en relevant la limite du GPU,
-sans rien à côté. LM Studio ne le propose qu'en version hébergée
-(**rapporté**).
+**Les recompresser et tout garder en mémoire ?** C'est possible, mais sans
+intérêt ici : environ 400 Go en mémoire, plus que les 300 Go avec les tables
+sur le SSD. Pour la qualité, une mesure indique que des tables en 6 bits sont
+indiscernables de l'original, alors qu'en 4 bits les réponses s'en écartent
+de 7 % de plus (**rapporté**, sur un autre moteur).
 
-**Les autres serveurs sur Mac.** llama.cpp officiel (version ggml-org en
-2 bits), la version modifiée d'Unsloth, et DwarfStar, un moteur écrit pour ce
-modèle qui lit les tables sur le SSD (voir le tableau ci-dessus). Des outils
-plus confidentiels (mlx-serve, rapid-mlx) sont cités dans des sources
-secondaires. vLLM et SGLang, qui gèrent officiellement le déport des tables,
-ne tournent pas sur Mac.
+**llama.cpp en détail** (**lu** sur ses pages, sauf mention) :
 
-**Pourquoi oMLX.** C'est la seule voie qui a, à la fois :
+- La version 4 bits d'Unsloth range la table dans un fichier à part. On
+  télécharge le tronc sans ce fichier (environ 298 Go), puis une table au
+  choix : 111, 135, 161 ou 203 Go, en 4, 5, 6 ou 8 bits.
+- **Prendre la table en 6 bits (Q6_K, 161 Go), jamais celle en 8 bits
+  (MXFP8).** llama.cpp lit mal cette dernière depuis le 9 novembre : les
+  réponses sont fausses, sans aucune erreur affichée. Le correctif est
+  proposé depuis le 29 novembre, mais pas encore intégré.
+- **Un bug touche le cache des conversations** : quand le serveur réutilise
+  le début d'une conversation déjà lue, un jeton de la réponse peut être
+  corrompu. C'est exactement ce que fait Claude Code à chaque tour. Le
+  ticket est toujours ouvert, mais un utilisateur le dit corrigé depuis la
+  version b12375 du 14 novembre, que la v1.1.0 devrait inclure. À tester en
+  premier (section 7).
+- L'option `--lazy-mode` lit à la demande sur le disque tout bloc de plus de
+  4 Go, au lieu de le garder en mémoire. Elle est active par défaut.
 
-- une mesure publiée de ce modèle sur Mac, à 297 Go ;
-- une version 4 bits qui garde la lecture d'images et les têtes DSpark ;
-- l'interface Anthropic qu'attend Claude Code ;
-- plusieurs requêtes traitées ensemble, et un cache des conversations sur le
-  SSD : les 33 000 jetons d'instructions de Claude Code ne sont pas relus à
-  chaque session ;
-- le refus de s'ouvrir au réseau sans clé.
+**oMLX en détail** (**lu** sur ses pages) :
 
-Ses faiblesses : le projet a été créé le 13 février 2026, il a donc un peu
-plus de neuf mois. Il est tenu par une seule personne (un compte individuel,
-pas une organisation), en est à la version 0.7 et a 432 tickets ouverts. Il
-est en revanche très suivi (24 000 étoiles) et mis à jour chaque jour. Pour
-comparaison, llama.cpp et Ollama existent depuis 2023, et Ollama est porté par
-une entreprise. Enfin, le réglage des tables sur le SSD n'est pas documenté.
+- **Les 432 « tickets ouverts » sont en fait 235 tickets et 197
+  propositions de code.** 9,4 % de ses tickets restent ouverts, contre 6,5 %
+  pour llama.cpp et 23 % pour Ollama. Les bugs y sont corrigés vite, souvent
+  en quelques jours.
+- **Il change très vite** : environ neuf versions par mois, avec des
+  régressions d'une version à l'autre. Le mainteneur principal a écrit 61 %
+  du code. Aucune entreprise ne le porte.
+- **Sur 512 Go, il garde les tables en mémoire par défaut** (432 Go). Il faut
+  activer le réglage `deepseek_v41_engram_ssd_offload` du modèle pour les
+  laisser sur le SSD.
+- **Ce mode a fait planter des Mac** de 256 Go : jusqu'à 12 redémarrages
+  forcés en 4 jours pour un utilisateur. Le correctif est dans la version de
+  développement 0.8.5.dev1 du 28 novembre, pas encore dans une version
+  stable.
+- Tout le code propre à DeepSeek V4.1 (une quarantaine de modules) est écrit
+  par oMLX, pas par Apple. Le risque est donc dans oMLX lui-même.
+- Son interface d'administration affiche la clé d'accès en clair. Il faut une
+  session d'administration pour la voir, mais c'est à savoir sur une machine
+  médicale.
+
+**Ce que je conseille.** llama.cpp officiel en premier : le projet est mûr,
+et ses deux défauts connus se contournent (prendre la table Q6_K) ou se
+testent en dix minutes (le cache). oMLX en second, dans une version figée et
+sans mise à jour automatique, une fois la 0.8.5 publiée en version stable.
+Pour Ollama, il suffit d'attendre que son code pour ce modèle soit intégré.
 
 **Ce qu'on gagne à descendre sous 4 bits.** Peu : les experts, qui font
 l'essentiel du tronc, sont déjà en 4 bits d'origine. Passer à 2 ou 3 bits
@@ -155,6 +180,9 @@ SSD. Aucune mesure ne dit à partir de quand cela ralentit la génération.
 | M3 Ultra 80 cœurs, 512 Go | MXFP4, oMLX 0.7.3 | 128 000 | 470 | 38,3 | 297 Go | **lu** |
 | M5 Ultra 64 cœurs, 256 Go | 2 bits, oMLX 0.7.4 | 32 000 | 2 435 | 81,4 | 184 Go | rapporté |
 | M5 Ultra, 512 Go | oQ4e-mtp | non précisé | environ 1 100 | 54 | non précisé | rapporté |
+| M3 Ultra, 512 Go | gbx_lm (exclu, voir section 3) | 3 700 à 31 000 | non précisé | 22,5 (environ 42 avec ses têtes de prédiction) | 306 Go | **lu** |
+| M3 Ultra, 512 Go | exo | 16 000 | 204 | 17,9 | 342 Go | **lu** |
+| M3 Ultra, 512 Go | llama.cpp modifié (ds4-metal) | 8 000 | non précisé | 37,6 | 278 Go | rapporté |
 
 Avec Claude Code, la première requête envoie environ 33 000 jetons
 d'instructions. À 1 100 jetons/s, la première réponse arrive au bout d'une
@@ -165,49 +193,71 @@ minutes.
 ## 5. Installation (sur le Mac Studio)
 
 Toutes les commandes se tapent dans le Terminal du Mac Studio, par le partage
-d'écran. Prévoir environ 450 Go libres sur le SSD.
+d'écran. Prévoir environ 470 Go libres sur le SSD : 298 Go pour le tronc,
+161 Go pour la table, 1 Go pour la lecture d'images.
 
-**1. Installer oMLX** (version 0.7.3 ou plus récente, celle de la mesure à
-297 Go) :
-
-```
-brew tap jundot/omlx https://github.com/jundot/omlx
-brew install jundot/omlx/omlx
-omlx --version
-```
-
-**2. Télécharger le modèle** dans `~/models`. Le plus simple est le
-téléchargeur intégré d'oMLX, dans son interface d'administration
-(`http://localhost:8000/admin`, une fois le serveur lancé). En ligne de
-commande :
+**1. Installer llama.cpp** (v1.1.0 ou plus récente) et l'outil de
+téléchargement de Hugging Face :
 
 ```
-brew install hf
-hf download mlx-community/DeepSeek-V4.1-Flash-1017-oQ4e-mtp --local-dir ~/models/DeepSeek-V4.1-Flash-1017-oQ4e-mtp
+brew install llama.cpp hf
+llama-server --version
 ```
 
-Le téléchargement fait 432 Go.
-
-**3. Lancer le serveur**, attaché à l'adresse WireGuard du Mac Studio
-uniquement, avec une clé :
+**2. Télécharger le tronc en 4 bits, sans sa table d'origine en 8 bits**
+(le fichier `00008`, 203 Go, à ne pas utiliser) :
 
 ```
-omlx serve --model-dir ~/models --host <IP-WireGuard-du-Mac-Studio> --api-key <clé>
+hf download unsloth/DeepSeek-V4.1-Flash-1017-GGUF --include "UD-Q4_K_XL/*" --exclude "*00008-of-00009*" --local-dir ~/models/ds41
 ```
 
-Remplacer `<IP-WireGuard-du-Mac-Studio>` par l'adresse du Mac dans le tunnel
-(`ifconfig | grep "inet 10."` pour la retrouver) et `<clé>` par une longue
-chaîne aléatoire (`openssl rand -hex 32`). oMLX refuse de s'ouvrir au réseau
-sans clé. Le port par défaut est 8000.
+**3. Télécharger la table en 6 bits** (161 Go) :
 
-**4. Vérifier que les tables Engram restent sur le SSD.** Je n'ai pas trouvé
-le réglage exact d'oMLX. Une fois le modèle chargé, ouvrir le Moniteur
-d'activité, onglet Mémoire : environ 300 Go veut dire que les tables sont sur
-le disque, environ 430 Go qu'elles sont en mémoire. Dans le second cas,
-chercher le réglage dans l'interface d'administration.
+```
+hf download unsloth/DeepSeek-V4.1-Flash-1017-GGUF --include "engram/*Q6_K*" --local-dir ~/models/ds41
+```
 
-**5. Relever la limite du GPU**, seulement si un autre modèle doit tourner à
-côté. Le réglage ne survit pas au redémarrage :
+**4. Télécharger la lecture d'images** (fichier `mmproj` de ggml-org, environ
+1 Go). Sa compatibilité avec les fichiers d'Unsloth n'est pas vérifiée : si le
+serveur refuse de démarrer, relancer sans `--mmproj`.
+
+```
+hf download ggml-org/DeepSeek-V4.1-Flash-1017-GGUF --include "*mmproj*" --local-dir ~/models/ds41
+```
+
+**5. Lancer le serveur**, attaché à l'adresse WireGuard du Mac Studio
+uniquement, avec une clé. `-m` reçoit le premier fichier du dossier
+`UD-Q4_K_XL` (son nom finit par `00001-of-00009.gguf`) ; les autres sont
+trouvés tout seuls.
+
+```
+llama-server -m ~/models/ds41/UD-Q4_K_XL/<premier-fichier> --ple ~/models/ds41/engram/DeepSeek-V4.1-Flash-1017-engram-Q6_K.gguf_file --mmproj ~/models/ds41/<fichier-mmproj> --host <IP-WireGuard-du-Mac-Studio> --port 8080 --api-key <clé> --alias deepseek-v41-flash -c 131072 --temp 1.0 --top-p 1.0
+```
+
+- `<IP-WireGuard-du-Mac-Studio>` : l'adresse du Mac dans le tunnel
+  (`ifconfig | grep "inet 10."` pour la retrouver).
+- `<clé>` : une longue chaîne aléatoire (`openssl rand -hex 32`).
+- `--alias` : le nom du modèle que Claude Code demandera.
+- `-c 131072` : 128 000 jetons de contexte. La mémoire de travail est si
+  faible qu'on peut monter bien plus haut ; 128 000 suffit pour commencer.
+- `--temp 1.0 --top-p 1.0` : les réglages de génération conseillés par
+  Unsloth.
+
+**6. Vérifier la mémoire.** Une fois le modèle chargé, ouvrir le Moniteur
+d'activité, onglet Mémoire. Le serveur doit occuper environ 300 Go. La table
+lue sur le SSD apparaît dans la mémoire « mise en cache » de macOS : c'est
+normal, macOS la relâche quand un autre programme en a besoin.
+
+**7. Contrôle depuis le MacBook**, VPN actif :
+
+```
+curl -s http://<IP-WireGuard-du-Mac-Studio>:8080/v1/models -H "Authorization: Bearer <clé>"
+```
+
+La réponse doit contenir `deepseek-v41-flash`.
+
+**Relever la limite du GPU** n'est utile que si un autre modèle doit tourner
+à côté. Le réglage ne survit pas au redémarrage :
 
 ```
 sudo sysctl iogpu.wired_limit_mb=471040
@@ -218,20 +268,21 @@ valeur par défaut. Une valeur trop haute peut figer la machine. Pour la
 rendre permanente, il faut un LaunchDaemon : `/etc/sysctl.conf` serait ignoré
 par les versions récentes de macOS (**rapporté**).
 
-**6. Contrôle depuis le MacBook**, VPN actif :
+**Avec oMLX, en second essai.** Attendre la 0.8.5 en version stable, puis :
 
 ```
-curl -s http://<IP-WireGuard-du-Mac-Studio>:8000/v1/models -H "Authorization: Bearer <clé>"
+brew tap jundot/omlx https://github.com/jundot/omlx
+brew install jundot/omlx/omlx
+hf download mlx-community/DeepSeek-V4.1-Flash-1017-oQ4e-mtp --local-dir ~/models/DeepSeek-V4.1-Flash-1017-oQ4e-mtp
+omlx serve --model-dir ~/models --host <IP-WireGuard-du-Mac-Studio> --api-key <clé>
 ```
 
-La réponse donne le nom exact du modèle, à reprendre dans la configuration de
-Claude Code.
-
-**Plan B, llama.cpp.** La version ggml-org Q2_K (335 Go, images comprises)
-tourne avec llama.cpp officiel, qui gère ce modèle depuis le 25 octobre. Son
-serveur propose aussi l'interface Anthropic (`/v1/messages`). Écrit en 2 bits,
-le modèle y perd probablement en qualité. Je n'ai trouvé aucune mesure de
-débit sur Mac.
+Puis, dans l'interface d'administration (`http://localhost:8000/admin`),
+activer pour ce modèle le réglage qui laisse les tables sur le SSD
+(`deepseek_v41_engram_ssd_offload`), et couper les mises à jour
+automatiques. Le port est 8000. Faire tourner le Mac une nuit entière, avec
+des pauses entre les requêtes : c'est au repos que les plantages ont été
+signalés.
 
 ## 6. L'essayer depuis Claude Code
 
@@ -247,13 +298,13 @@ configuration habituelle ni à l'abonnement. Créer
 ```json
 {
   "env": {
-    "ANTHROPIC_BASE_URL": "http://<IP-WireGuard-du-Mac-Studio>:8000",
+    "ANTHROPIC_BASE_URL": "http://<IP-WireGuard-du-Mac-Studio>:8080",
     "ANTHROPIC_AUTH_TOKEN": "<clé>",
-    "ANTHROPIC_MODEL": "<nom-du-modèle>",
-    "ANTHROPIC_DEFAULT_OPUS_MODEL": "<nom-du-modèle>",
-    "ANTHROPIC_DEFAULT_SONNET_MODEL": "<nom-du-modèle>",
-    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "<nom-du-modèle>",
-    "CLAUDE_CODE_SUBAGENT_MODEL": "<nom-du-modèle>",
+    "ANTHROPIC_MODEL": "deepseek-v41-flash",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "deepseek-v41-flash",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "deepseek-v41-flash",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "deepseek-v41-flash",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "deepseek-v41-flash",
     "CLAUDE_CODE_MAX_CONTEXT_TOKENS": "262144",
     "API_TIMEOUT_MS": "1800000",
     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
@@ -269,6 +320,8 @@ alias claude-ds='CLAUDE_CONFIG_DIR=$HOME/.claude-deepseek claude'
 ```
 
 `claude-ds` lance Claude Code sur DeepSeek ; `claude` reste inchangé.
+`deepseek-v41-flash` est le nom donné par `--alias` à llama.cpp. Avec oMLX,
+remplacer le port par 8000 et le nom par celui que renvoie `/v1/models`.
 
 Ce que fait chaque réglage :
 
@@ -297,6 +350,12 @@ par l'architecture retenue dans [analyse-securite.md](analyse-securite.md) et
 
 Dans l'ordre, chaque étape conditionne la suivante :
 
+0. **Cache des conversations** (llama.cpp). Envoyer trois fois la même
+   requête longue (plusieurs milliers de jetons) à température 0 : deux fois
+   normalement, la troisième avec `"cache_prompt": false`. Les trois
+   réponses doivent être identiques. Sinon, relancer le serveur avec
+   `--cache-ram 0` : le bug disparaît, mais chaque tour relit tout le
+   contexte, ce qui rend Claude Code beaucoup plus lent.
 1. **Mémoire.** Modèle chargé, à vide puis avec une conversation à 128 000
    jetons : relever le pic dans le Moniteur d'activité. Objectif : moins de
    320 Go.
@@ -335,6 +394,19 @@ Dans l'ordre, chaque étape conditionne la suivante :
   <https://code.claude.com/docs/en/env-vars>
 - Terminal-Bench 4.0 indépendant (31,8 %) —
   <https://www.vals.ai/benchmarks/terminal-bench-4>
+- Option `--lazy-mode` de llama.cpp —
+  <https://github.com/ggml-org/llama.cpp/blob/master/common/arg.cpp>
+- Option `--ple` de llama.cpp
+  <https://github.com/ggml-org/llama.cpp/pull/31185> ; bug du cache
+  <https://github.com/ggml-org/llama.cpp/issues/30944> ; tables d'Unsloth
+  <https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF/tree/main/engram> ;
+  exo <https://github.com/exo-explore/exo/pull/2511> ; DwarfStar
+  <https://github.com/antirez/ds4> ; gbx_lm
+  <https://huggingface.co/GreenBitAI/DeepSeek-V4.1-Flash-4bit-paged> ;
+  Ollama <https://github.com/ollama/ollama/pull/19667> ; plantages oMLX
+  <https://github.com/jundot/omlx/issues/4981> ; clé en clair
+  <https://github.com/jundot/omlx/issues/929> ; réglage des tables
+  <https://github.com/jundot/omlx/blob/main/docs/experimental/MoE_Expert_Offload.md>
 
 **Lu par la recherche documentaire, non relu ici**
 
@@ -343,7 +415,7 @@ Dans l'ordre, chaque étape conditionne la suivante :
   contexte) — <https://arxiv.org/html/2609.19969>
 - Article Engram (déport de la table, moins de 3 % de perte) —
   <https://arxiv.org/pdf/2601.07372>
-- Version MLX conseillée — <https://huggingface.co/mlx-community/DeepSeek-V4.1-Flash-1017-oQ4e-mtp>
+- Version MLX pour oMLX — <https://huggingface.co/mlx-community/DeepSeek-V4.1-Flash-1017-oQ4e-mtp>
 - Version ggml-org — <https://huggingface.co/ggml-org/DeepSeek-V4.1-Flash-1017-GGUF>
 - Prise en charge par llama.cpp —
   <https://github.com/ggml-org/llama.cpp/pull/31086>
@@ -355,10 +427,22 @@ Dans l'ordre, chaque étape conditionne la suivante :
   <https://huggingface.co/blog/ggml-org/anthropic-messages-api-in-llamacpp>
 - Cache relu à chaque tour —
   <https://github.com/ggml-org/llama.cpp/issues/19794>
+- Bug des tables 8 bits
+  <https://github.com/ggml-org/llama.cpp/issues/31385> ; suppression des
+  tables, étude GateRQ <https://arxiv.org/abs/2610.35985> ; qualité des tables
+  recompressées
+  <https://huggingface.co/pipenetwork/DeepSeek-V4.1-Flash-MLX-mixed-4_8bit> ;
+  comptes de tickets et de versions (API GitHub)
 
 **Non vérifié, ou introuvable**
 
-- Le réglage d'oMLX qui laisse les tables Engram sur le SSD.
+- Toute mesure de llama.cpp officiel avec ce modèle sur Mac : mémoire réelle,
+  débit.
+- La compatibilité du fichier de lecture d'images de ggml-org avec les
+  fichiers d'Unsloth.
+- La correction du bug du cache dans la v1.1.0.
+- Où activer, dans l'interface d'oMLX, le réglage qui laisse les tables sur
+  le SSD.
 - Le débit sur M5 Ultra 512 Go avec la version oQ4e-mtp (une seule source
   secondaire).
 - La perte de débit quand la mémoire libre ne suffit plus à garder les lignes
