@@ -36,9 +36,9 @@
     {
       "id": "zone1",
       "type": "rectangle",
-      "x": 900,
+      "x": 940,
       "y": 140,
-      "width": 1020,
+      "width": 980,
       "height": 820,
       "angle": 0,
       "strokeColor": "#868e96",
@@ -501,10 +501,10 @@
     {
       "id": "run",
       "type": "rectangle",
-      "x": 940,
+      "x": 980,
       "y": 520,
-      "width": 420,
-      "height": 100,
+      "width": 360,
+      "height": 120,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "#b2f2bb",
@@ -552,10 +552,10 @@
     {
       "id": "run-t",
       "type": "text",
-      "x": 970,
-      "y": 545,
-      "width": 360,
-      "height": 50,
+      "x": 1016,
+      "y": 542.5,
+      "width": 288,
+      "height": 75,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -576,7 +576,7 @@
       "link": null,
       "locked": false,
       "index": "aC",
-      "text": "Pipeline lancé sur place\npar le praticien / admin local",
+      "text": "Pipeline lancé sur place\npar le médecin ou\nl'informaticien de A",
       "fontSize": 20,
       "fontFamily": 5,
       "textAlign": "center",
@@ -584,7 +584,7 @@
       "baseline": 18,
       "lineHeight": 1.25,
       "containerId": "run",
-      "originalText": "Pipeline lancé sur place\npar le praticien / admin local",
+      "originalText": "Pipeline lancé sur place\npar le médecin ou\nl'informaticien de A",
       "autoResize": true
     },
     {
@@ -714,9 +714,9 @@
     {
       "id": "prat-t",
       "type": "text",
-      "x": 1706,
+      "x": 1694,
       "y": 547.5,
-      "width": 108,
+      "width": 132,
       "height": 25,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -738,7 +738,7 @@
       "link": null,
       "locked": false,
       "index": "aG",
-      "text": "Praticien",
+      "text": "Médecin (A)",
       "fontSize": 20,
       "fontFamily": 5,
       "textAlign": "center",
@@ -746,7 +746,7 @@
       "baseline": 18,
       "lineHeight": 1.25,
       "containerId": "prat",
-      "originalText": "Praticien",
+      "originalText": "Médecin (A)",
       "autoResize": true
     },
     {
@@ -1029,8 +1029,8 @@
       "type": "arrow",
       "x": 460,
       "y": 870,
-      "width": 480,
-      "height": 300,
+      "width": 520,
+      "height": 290,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -1064,8 +1064,8 @@
           0
         ],
         [
-          480,
-          -300
+          520,
+          -290
         ]
       ],
       "lastCommittedPoint": null,
@@ -1086,8 +1086,8 @@
     {
       "id": "ar-pkg-run-l",
       "type": "text",
-      "x": 637.5,
-      "y": 700,
+      "x": 657.5,
+      "y": 705,
       "width": 125,
       "height": 40,
       "angle": 0,
@@ -1126,7 +1126,7 @@
       "type": "arrow",
       "x": 1160,
       "y": 320,
-      "width": 10,
+      "width": 0,
       "height": 200,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -1161,7 +1161,7 @@
           0
         ],
         [
-          -10,
+          0,
           200
         ]
       ],
@@ -1183,7 +1183,7 @@
     {
       "id": "ar-corpus-run-l",
       "type": "text",
-      "x": 1140.5,
+      "x": 1145.5,
       "y": 410,
       "width": 29,
       "height": 20,
@@ -1221,10 +1221,10 @@
     {
       "id": "ar-run-art",
       "type": "arrow",
-      "x": 1150,
-      "y": 620,
-      "width": 10,
-      "height": 200,
+      "x": 1160,
+      "y": 640,
+      "width": 0,
+      "height": 180,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -1258,8 +1258,8 @@
           0
         ],
         [
-          10,
-          200
+          0,
+          180
         ]
       ],
       "lastCommittedPoint": null,
@@ -1280,8 +1280,8 @@
     {
       "id": "ar-run-art-l",
       "type": "text",
-      "x": 1121,
-      "y": 710,
+      "x": 1126,
+      "y": 720,
       "width": 68,
       "height": 20,
       "angle": 0,
@@ -1512,10 +1512,10 @@
     {
       "id": "ar-run-devp",
       "type": "arrow",
-      "x": 940,
-      "y": 540,
-      "width": 460,
-      "height": 0,
+      "x": 980,
+      "y": 550,
+      "width": 500,
+      "height": 10,
       "angle": 0,
       "strokeColor": "#e03131",
       "backgroundColor": "transparent",
@@ -1549,8 +1549,8 @@
           0
         ],
         [
-          -460,
-          0
+          -500,
+          -10
         ]
       ],
       "lastCommittedPoint": null,
@@ -1571,8 +1571,8 @@
     {
       "id": "ar-run-devp-l",
       "type": "text",
-      "x": 599.5,
-      "y": 510,
+      "x": 619.5,
+      "y": 515,
       "width": 221,
       "height": 60,
       "angle": 0,
@@ -1744,7 +1744,7 @@
     {
       "id": "zone1-h",
       "type": "text",
-      "x": 920,
+      "x": 960,
       "y": 154,
       "width": 576,
       "height": 25,

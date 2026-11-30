@@ -197,7 +197,7 @@
       "link": null,
       "locked": false,
       "index": "a2",
-      "text": "Praticien\nposte du cabinet (LAN)",
+      "text": "Médecin (A)\nposte du cabinet (LAN)",
       "fontSize": 20,
       "fontFamily": 5,
       "textAlign": "center",
@@ -205,7 +205,7 @@
       "baseline": 18,
       "lineHeight": 1.25,
       "containerId": "prat",
-      "originalText": "Praticien\nposte du cabinet (LAN)",
+      "originalText": "Médecin (A)\nposte du cabinet (LAN)",
       "autoResize": true
     },
     {
@@ -889,7 +889,7 @@
       "link": null,
       "locked": false,
       "index": "aI",
-      "text": "3 devs\nSSH / VS Code Remote",
+      "text": "3 devs de B\nSSH / VS Code Remote",
       "fontSize": 20,
       "fontFamily": 5,
       "textAlign": "center",
@@ -897,7 +897,7 @@
       "baseline": 18,
       "lineHeight": 1.25,
       "containerId": "devs",
-      "originalText": "3 devs\nSSH / VS Code Remote",
+      "originalText": "3 devs de B\nSSH / VS Code Remote",
       "autoResize": true
     },
     {

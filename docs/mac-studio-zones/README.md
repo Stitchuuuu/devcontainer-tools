@@ -22,6 +22,8 @@ l'annexe AIPD seront écrits pour la proposition retenue.
 6. Le détail, les failles et les tests : [analyse-securite.md](analyse-securite.md).
 7. Quels modèles et quel serveur, avec des combinaisons à essayer :
    [modeles.md](modeles.md).
+8. Qui possède quoi, qui détient quelle clé, qui accède à quoi, en S1
+   (données sur le Mac) et S2 (analyse seule) : [roles-et-acces.md](roles-et-acces.md).
 
 Chaque schéma existe en trois formes : `.excalidraw` (modifiable, à déposer
 sur excalidraw.com ou à ouvrir dans l'extension VS Code), `.svg` et `@2x.png`.
@@ -73,6 +75,21 @@ Source : [cycle-de-vie-donnees.excalidraw](cycle-de-vie-donnees.excalidraw)
 ![Preuves](preuves@2x.png)
 
 Source : [preuves.excalidraw](preuves.excalidraw)
+
+## Rôles et accès
+
+Le détail, les contrats et ce qu'il y a à faire pour chaque stack sont dans
+[roles-et-acces.md](roles-et-acces.md).
+
+![R0](r0-roles-et-contrats@2x.png)
+
+![R1](r1-donnees-sur-le-mac@2x.png)
+
+![R2](r2-analyse-seule@2x.png)
+
+![R3](r3-acces-admin@2x.png)
+
+![R4](r4-qui-accede-a-quoi@2x.png)
 
 ## Comparatif
 

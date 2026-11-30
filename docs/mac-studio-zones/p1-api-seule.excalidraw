@@ -167,7 +167,7 @@
       "link": null,
       "locked": false,
       "index": "a2",
-      "text": "Praticien\nposte du cabinet (LAN)",
+      "text": "Médecin (A)\nposte du cabinet (LAN)",
       "fontSize": 20,
       "fontFamily": 5,
       "textAlign": "center",
@@ -175,7 +175,7 @@
       "baseline": 18,
       "lineHeight": 1.25,
       "containerId": "prat",
-      "originalText": "Praticien\nposte du cabinet (LAN)",
+      "originalText": "Médecin (A)\nposte du cabinet (LAN)",
       "autoResize": true
     },
     {
@@ -788,9 +788,9 @@
     {
       "id": "devs",
       "type": "rectangle",
-      "x": 1780,
+      "x": 1760,
       "y": 220,
-      "width": 340,
+      "width": 400,
       "height": 100,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -827,9 +827,9 @@
     {
       "id": "devs-t",
       "type": "text",
-      "x": 1812,
+      "x": 1792,
       "y": 245,
-      "width": 276,
+      "width": 336,
       "height": 50,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -851,7 +851,7 @@
       "link": null,
       "locked": false,
       "index": "aI",
-      "text": "3 devs : code et agents\nsur LEURS machines",
+      "text": "3 devs de B : code et agents\nsur LEURS machines",
       "fontSize": 20,
       "fontFamily": 5,
       "textAlign": "center",
@@ -859,7 +859,7 @@
       "baseline": 18,
       "lineHeight": 1.25,
       "containerId": "devs",
-      "originalText": "3 devs : code et agents\nsur LEURS machines",
+      "originalText": "3 devs de B : code et agents\nsur LEURS machines",
       "autoResize": true
     },
     {
@@ -946,9 +946,9 @@
     {
       "id": "ar-devs-vps",
       "type": "arrow",
-      "x": 1950,
+      "x": 1960,
       "y": 320,
-      "width": 0,
+      "width": 10,
       "height": 200,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -983,7 +983,7 @@
           0
         ],
         [
-          0,
+          -10,
           200
         ]
       ],
@@ -1005,7 +1005,7 @@
     {
       "id": "ar-devs-vps-l",
       "type": "text",
-      "x": 1863.5,
+      "x": 1868.5,
       "y": 410,
       "width": 173,
       "height": 20,

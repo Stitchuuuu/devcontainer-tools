@@ -104,9 +104,9 @@
     {
       "id": "dev",
       "type": "rectangle",
-      "x": 820,
+      "x": 800,
       "y": 220,
-      "width": 340,
+      "width": 400,
       "height": 80,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -143,9 +143,9 @@
     {
       "id": "dev-t",
       "type": "text",
-      "x": 858,
+      "x": 838,
       "y": 247.5,
-      "width": 264,
+      "width": 324,
       "height": 25,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -167,7 +167,7 @@
       "link": null,
       "locked": false,
       "index": "a2",
-      "text": "Dev : dépose une tâche",
+      "text": "Dev de B : dépose une tâche",
       "fontSize": 20,
       "fontFamily": 5,
       "textAlign": "center",
@@ -175,7 +175,7 @@
       "baseline": 18,
       "lineHeight": 1.25,
       "containerId": "dev",
-      "originalText": "Dev : dépose une tâche",
+      "originalText": "Dev de B : dépose une tâche",
       "autoResize": true
     },
     {
@@ -590,9 +590,9 @@
     {
       "id": "review",
       "type": "rectangle",
-      "x": 1760,
+      "x": 1740,
       "y": 820,
-      "width": 300,
+      "width": 360,
       "height": 100,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -633,9 +633,9 @@
     {
       "id": "review-t",
       "type": "text",
-      "x": 1796,
+      "x": 1776,
       "y": 845,
-      "width": 228,
+      "width": 288,
       "height": 50,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -657,7 +657,7 @@
       "link": null,
       "locked": false,
       "index": "aE",
-      "text": "Dev : relit le code\net les preuves",
+      "text": "Dev de B : relit le code\net les preuves",
       "fontSize": 20,
       "fontFamily": 5,
       "textAlign": "center",
@@ -665,7 +665,7 @@
       "baseline": 18,
       "lineHeight": 1.25,
       "containerId": "review",
-      "originalText": "Dev : relit le code\net les preuves",
+      "originalText": "Dev de B : relit le code\net les preuves",
       "autoResize": true
     },
     {
@@ -752,9 +752,9 @@
     {
       "id": "ar-dev-queue",
       "type": "arrow",
-      "x": 990,
+      "x": 1000,
       "y": 300,
-      "width": 10,
+      "width": 0,
       "height": 220,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -789,7 +789,7 @@
           0
         ],
         [
-          10,
+          0,
           220
         ]
       ],
@@ -811,7 +811,7 @@
     {
       "id": "ar-dev-queue-l",
       "type": "text",
-      "x": 961,
+      "x": 966,
       "y": 400,
       "width": 68,
       "height": 20,
@@ -1239,7 +1239,7 @@
       "type": "arrow",
       "x": 1920,
       "y": 1120,
-      "width": 10,
+      "width": 0,
       "height": 200,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -1274,7 +1274,7 @@
           0
         ],
         [
-          -10,
+          0,
           -200
         ]
       ],
@@ -1296,7 +1296,7 @@
     {
       "id": "ar-forge-review-l",
       "type": "text",
-      "x": 1857,
+      "x": 1862,
       "y": 1010,
       "width": 116,
       "height": 20,
@@ -1334,9 +1334,9 @@
     {
       "id": "ar-review-main",
       "type": "arrow",
-      "x": 1910,
+      "x": 1920,
       "y": 820,
-      "width": 10,
+      "width": 0,
       "height": 200,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -1371,7 +1371,7 @@
           0
         ],
         [
-          10,
+          0,
           -200
         ]
       ],
@@ -1393,7 +1393,7 @@
     {
       "id": "ar-review-main-l",
       "type": "text",
-      "x": 1843,
+      "x": 1848,
       "y": 710,
       "width": 144,
       "height": 20,
