@@ -1,0 +1,46 @@
+# Journal d'installation du Mac Studio
+
+Chaque étape faite à la main sur le Mac Studio, dans l'ordre, avec la
+commande exacte et ce qu'elle a donné. But : une fois que tout fonctionne,
+en tirer un script unique qui réinstalle la machine de zéro.
+
+Conventions :
+
+- Les commandes sont écrites telles qu'elles ont été tapées, avec deux
+  variables à la place des valeurs réelles : `$STUDIO_USER` (le compte macOS
+  du Mac Studio) et `$STUDIO_IP` (son adresse). Les valeurs réelles ne sont
+  pas écrites ici.
+- **Statut** : `ok` (a marché, à garder dans le script), `échec` (n'a pas
+  marché, cause notée), `manuel` (se fait dans une interface, le script ne
+  pourra que le rappeler ou le vérifier).
+- Une étape qui a échoué reste dans le journal : c'est elle qui dit au
+  script quoi éviter.
+
+Le contexte et les choix sont dans
+[deepseek-v4.1-flash.md](deepseek-v4.1-flash.md).
+
+## Journal
+
+### 2026-11-30
+
+| # | Où | Étape | Commande ou action | Résultat | Statut | Pour le script |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Mac Studio | Première configuration de macOS | assistant de démarrage, compte Apple connecté | Messages, FaceTime et appels de l'iPhone activés par défaut | manuel | à désactiver (étape à venir) ; le script vérifiera seulement Handoff et iCloud |
+| 2 | Mac Studio | Outil de téléchargement Hugging Face | `curl -LsSf https://hf.co/cli/install.sh \| bash` | `Python 3.10+ is required but was not found` : le Python de macOS est en 3.9.6 ; `hf` non installé | échec | ne pas dépendre du Python de macOS : passer par uv (étape suivante). L'installateur ajoute aussi une compétence `hf-cli` pour les agents (`Exclude skill: false`) : passer `--exclude-skill` si on le réutilise |
+
+## Étapes à venir, dans l'ordre prévu
+
+1. Couper Messages, FaceTime, Handoff et la synchronisation iCloud.
+2. Installer uv (`curl -LsSf https://astral.sh/uv/install.sh | sh`), puis
+   vérifier `uvx hf --help`.
+3. Activer « Session à distance » (SSH) pour le tunnel depuis le MacBook.
+4. Installer Ollama (application, `Ollama.dmg`).
+5. Essai de la chaîne avec un petit modèle : tunnel depuis le MacBook,
+   `claude-ll-models` puis `claude-ll` dans le container.
+6. Télécharger DeepSeek V4.1 Flash (tronc 4 bits + table 6 bits), l'importer
+   dans Ollama, faire le test des 300 Go.
+
+## Script cible
+
+Rempli au fur et à mesure, à partir des lignes `ok` du journal. Rien n'est
+encore validé.

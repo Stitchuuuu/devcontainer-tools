@@ -24,6 +24,8 @@ l'annexe AIPD seront écrits pour la proposition retenue.
    [modeles.md](modeles.md). Le détail de DeepSeek V4.1 Flash (mémoire,
    installation, essai depuis Claude Code) :
    [deepseek-v4.1-flash.md](deepseek-v4.1-flash.md).
+   Le journal des installations faites sur la machine, base du futur script
+   d'installation : [journal-installation.md](journal-installation.md).
 8. Qui possède quoi, qui détient quelle clé, qui accède à quoi, en S1
    (données sur le Mac) et S2 (analyse seule) : [roles-et-acces.md](roles-et-acces.md).
 

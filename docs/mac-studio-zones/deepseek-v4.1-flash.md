@@ -230,6 +230,22 @@ which hf
 
 `which hf` doit afficher un chemin ; sinon, ouvrir un nouveau Terminal.
 
+Cet installateur demande Python 3.10 ou plus récent. Le Python fourni par
+macOS est en 3.9 : l'installateur s'arrête alors sur `Python 3.10+ is
+required`. Le plus simple est de passer par uv, qui télécharge son propre
+Python sans toucher à celui du système :
+
+```
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uvx hf --help
+```
+
+Dans les commandes suivantes, écrire alors `uvx hf download …` au lieu de
+`hf download …`. Autre voie : installer Python depuis python.org, puis
+relancer l'installateur de `hf`. Le script `set_split.py` d'Unsloth (une
+dizaine de lignes) peut se lancer avec `uv run --python 3.12 python3 …` si
+le Python de macOS le refuse.
+
 **Pour le repli sur llama.cpp seulement**, récupérer la version précompilée
 pour Mac sur GitHub. Les versions sont numérotées (b12859 le 30 novembre) ;
 en prendre une récente, au moins b12375 pour la correction du bug de cache :
