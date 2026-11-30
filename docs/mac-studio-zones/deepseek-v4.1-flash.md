@@ -375,6 +375,18 @@ lancé elle-même, FileVault actif. Depuis le MacBook, dans `.devcontainer/` :
 | `wtf studio logs` | dernières lignes du journal d'Ollama (`wtf studio logs 200` pour plus) |
 | `wtf studio install-check` | installe le script sur le Mac Studio et le lance à chaque ouverture de session : notification « Ollama prêt » si tout va bien, fenêtre d'alerte sinon (détail dans `~/Library/Logs/studio-check.log`) |
 
+**Un menu dans la barre des menus du Mac Studio.** `install-check` écrit
+aussi un module pour SwiftBar (gratuit, licence MIT, macOS 12 ou plus
+récent), qui affiche « Ollama » avec une coche ou un triangle d'alerte,
+rafraîchi chaque minute. Son menu donne le détail des vérifications,
+Redémarrer, Arrêter et Démarrer Ollama, le journal (dans Console), le
+dossier des modèles et la liste des modèles installés. Installer SwiftBar
+une fois : télécharger
+<https://github.com/swiftbar/SwiftBar/releases/download/v2.1.1/SwiftBar.v2.1.1.b597.zip>
+(v2.1.1, août 2026), décompresser, glisser SwiftBar dans Applications, le
+lancer, et choisir le dossier `~/SwiftBar` quand il demande le dossier des
+modules.
+
 Le redémarrage arrête le serveur, et launchd en relance un aussitôt
 (`KeepAlive`). Il marche donc aussi par SSH, d'où launchd n'est pas
 accessible.
@@ -387,10 +399,20 @@ l'utilisateur). `wtf studio status` le détecte : la ligne du port passe en
 `[!!]`. Comment l'application se comporte quand le service tourne déjà n'est
 pas documenté : à vérifier une fois en l'ouvrant, puis `wtf studio status`.
 
-Ce service tourne sous le compte de l'utilisateur, qui doit avoir ouvert sa
-session ; avec FileVault, c'est le cas dès que le Mac est déverrouillé au
-démarrage. L'installation définitive le transformera en service système,
-sous un compte dédié par zone.
+**Tout démarre sans redémarrer le Mac.** `launchctl bootstrap` lance le
+service tout de suite ; la vérification et le menu aussi, quand on les
+installe depuis le Terminal du Mac Studio. Par SSH, launchd n'est pas
+accessible : `install-check` pose alors les fichiers, et on lance une fois
+`~/.local/share/studio/studio.sh notify` dans le Terminal du Mac Studio pour
+voir la notification.
+
+**Après un redémarrage, rien ne tourne avant une ouverture de session.** Le
+service et la vérification sont des services de session (LaunchAgents) :
+ils démarrent quand l'utilisateur ouvre sa session, ce que FileVault impose
+de toute façon au démarrage. L'installation définitive en fera des services
+système (LaunchDaemons) sous un compte dédié par zone ; avec
+`sudo fdesetup authrestart`, un redémarrage planifié déverrouille alors le
+disque sans saisie, et les services repartent sans ouverture de session.
 
 ### 5.2 Les fichiers du modèle
 

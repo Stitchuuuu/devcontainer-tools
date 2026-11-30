@@ -7,6 +7,8 @@
 #   studio.sh install    install this script, check at every login
 #   studio.sh notify     check, then a macOS notification if all is well, an
 #                        alert window if not (what runs at login)
+#   studio.sh menu       the menu bar menu, in SwiftBar's format (what the
+#                        SwiftBar plugin written by install runs every minute)
 #
 # Checks : Models volume mounted, Ollama service loaded, Ollama answers, its
 # models live on the volume, the port is held by the service and not by a
@@ -27,6 +29,8 @@ WAIT=${STUDIO_CHECK_WAIT:-60}
 INSTALL_DIR="$HOME/.local/share/studio"
 AGENT_LABEL=local.studio-check
 AGENT_PLIST="$HOME/Library/LaunchAgents/$AGENT_LABEL.plist"
+SERVICE_PLIST="$HOME/Library/LaunchAgents/$SERVICE.plist"
+SWIFTBAR_DIR="$HOME/SwiftBar"
 CHECK_LOG="$HOME/Library/Logs/studio-check.log"
 
 problems=""
@@ -127,6 +131,39 @@ notify() {
   fi
 }
 
+# SwiftBar menu : first line is the menu bar title, the rest the dropdown.
+# Each action line runs a command in the background, then refreshes.
+menu() {
+  local out self="$INSTALL_DIR/studio.sh" uid
+  uid=$(id -u)
+  out=$(WAIT=0 run_checks)
+  if echo "$out" | grep -q '^\[!!\]'; then
+    echo "Ollama | sfimage=exclamationmark.triangle"
+  else
+    echo "Ollama | sfimage=checkmark.circle"
+  fi
+  echo "---"
+  echo "$out" | while IFS= read -r line; do echo "$line | font=Menlo size=12"; done
+  echo "---"
+  echo "Redémarrer Ollama | bash=$self param1=restart terminal=false refresh=true"
+  echo "Arrêter Ollama | bash=/bin/launchctl param1=bootout param2=gui/$uid/$SERVICE terminal=false refresh=true"
+  echo "Démarrer Ollama | bash=/bin/launchctl param1=bootstrap param2=gui/$uid param3=$SERVICE_PLIST terminal=false refresh=true"
+  echo "---"
+  echo "Journal d'Ollama | bash=/usr/bin/open param1=-a param2=Console param3=$SERVE_LOG terminal=false"
+  echo "Dossier des modèles | bash=/usr/bin/open param1=$MODELS_VOL terminal=false"
+  echo "---"
+  echo "Modèles installés"
+  local names
+  names=$(curl -s -m 3 "$OLLAMA_URL/api/tags" 2>/dev/null | grep -o '"name":"[^"]*"' | cut -d'"' -f4)
+  if [ -n "$names" ]; then
+    echo "$names" | while IFS= read -r n; do echo "$n | font=Menlo size=12"; done
+  else
+    echo "(aucun, ou Ollama ne répond pas) | font=Menlo size=12"
+  fi
+  echo "---"
+  echo "Rafraîchir | refresh=true"
+}
+
 install_self() {
   if [ "$0" != "$INSTALL_DIR/studio.sh" ]; then
     mkdir -p "$INSTALL_DIR"
@@ -151,6 +188,10 @@ install_self() {
 </plist>
 EOF
   plutil -lint "$AGENT_PLIST" >/dev/null || { echo "[!!] invalid $AGENT_PLIST"; exit 1; }
+  mkdir -p "$SWIFTBAR_DIR"
+  printf '#!/bin/bash\nexec /bin/bash "%s/studio.sh" menu\n' "$INSTALL_DIR" > "$SWIFTBAR_DIR/studio.1m.sh"
+  chmod +x "$SWIFTBAR_DIR/studio.1m.sh"
+  echo "[ok] menu bar plugin : $SWIFTBAR_DIR/studio.1m.sh (SwiftBar, plugin folder $SWIFTBAR_DIR)"
   launchctl bootout "gui/$(id -u)/$AGENT_LABEL" 2>/dev/null
   echo "[ok] installed : $INSTALL_DIR/studio.sh, checks at every login ($AGENT_PLIST)"
   if ! launchctl bootstrap "gui/$(id -u)" "$AGENT_PLIST" 2>/dev/null; then
@@ -165,11 +206,12 @@ case "${1:-status}" in
   restart) restart_server ;;
   logs)    tail -n "${2:-40}" "$SERVE_LOG"; exit $? ;;
   install) install_self; exit $? ;;
+  menu)    menu; exit 0 ;;
   notify)
     mkdir -p "$(dirname "$CHECK_LOG")"
     { echo "== $(date '+%Y-%m-%d %H:%M:%S')"; run_checks; } >> "$CHECK_LOG" 2>&1
     notify ;;
-  *) echo "usage : studio.sh [status | restart | logs [N] | install | notify]" >&2; exit 2 ;;
+  *) echo "usage : studio.sh [status | restart | logs [N] | install | notify | menu]" >&2; exit 2 ;;
 esac
 
 [ -z "$problems" ]
