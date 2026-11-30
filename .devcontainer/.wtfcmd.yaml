@@ -36,3 +36,67 @@
     fi
     echo "-> docker exec -it -u 0 into $container"
     docker exec -it -u 0 "$container" /usr/local/bin/reload-firewall
+
+# ---- studio — reach the Mac Studio's Ollama from the container ------------
+# Runs on the HOST (the MacBook). The container firewall rejects every private
+# address, the Mac Studio's included, and only lets through the host ports
+# baked in firewall/ports.txt. host:9222 is one of them and is free, so the
+# tunnel lands there : container -> host.docker.internal:9222 -> SSH ->
+# Mac Studio 127.0.0.1:11434 (Ollama). The container never holds an SSH key.
+# Account and address come from STUDIO_USER / STUDIO_IP in .devcontainer/.env
+# (gitignored) or from the flags ; nothing personal is written here.
+
+- group: studio
+  name: tunnel
+  desc: |
+    Open the SSH tunnel to the Mac Studio's Ollama, for claude-ll in the
+    container. Run on the MacBook, leave it open, Ctrl-C to close.
+    Needs Remote Login on the Mac Studio. Reads STUDIO_USER and STUDIO_IP
+    from .devcontainer/.env unless given as flags.
+  cwd: ./
+  flags:
+    - name: [user, u]
+      desc: macOS account on the Mac Studio (default STUDIO_USER from .env)
+      default: ""
+    - name: [ip, i]
+      desc: Mac Studio address (default STUDIO_IP from .env)
+      default: ""
+    - name: [port, p]
+      desc: local port on the MacBook ; must be listed in firewall/ports.txt
+      default: 9222
+    - name: [dry-run, n]
+      desc: print the ssh command without running it
+      test: $bool
+      default: false
+  cmd: |
+    user={{ esc .user }}
+    ip={{ esc .ip }}
+    port={{ esc .port }}
+    if [ -f .env ]; then
+      [ -n "$user" ] || user=$(sed -n 's/^STUDIO_USER=//p' .env | tail -1)
+      [ -n "$ip" ] || ip=$(sed -n 's/^STUDIO_IP=//p' .env | tail -1)
+    fi
+    if [ -z "$user" ] || [ -z "$ip" ]; then
+      echo "wtf studio tunnel: Mac Studio account or address missing." >&2
+      echo "  Add to .devcontainer/.env :  STUDIO_USER=<account>  and  STUDIO_IP=<address>" >&2
+      echo "  or pass them :  wtf studio tunnel --user <account> --ip <address>" >&2
+      exit 1
+    fi
+    set -- ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L "$port:127.0.0.1:11434" "$user@$ip"
+    if {{ .dry_run }}; then
+      echo "$*"
+      exit 0
+    fi
+    if [ -f /.dockerenv ] || [ -n "${REMOTE_CONTAINERS:-}" ]; then
+      echo "wtf studio tunnel: run this on the MacBook, not inside the container." >&2
+      exit 1
+    fi
+    if command -v lsof >/dev/null 2>&1 && lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
+      echo "wtf studio tunnel: port $port is already in use on this Mac :" >&2
+      lsof -nP -iTCP:"$port" -sTCP:LISTEN >&2
+      echo "  A tunnel may already be open, or a debug Chrome holds it." >&2
+      exit 1
+    fi
+    echo "-> $*"
+    echo "   Tunnel open while this runs. In the container : claude-ll-models, then claude-ll. Ctrl-C to close."
+    exec "$@"
