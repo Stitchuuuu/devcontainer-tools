@@ -7,7 +7,7 @@ table Engram dans un fichier à part, lue sur le SSD. Elle tient en **235,8 Go
 résidents** (contre 274 Go pour l'installation actuelle) et passe le taux de
 refus de 87 % à 7 % sans perte annoncée sur MMLU. Pour le code, la question
 change de nature : sur des tâches d'agent en sécurité, **les modèles de base
-ne refusent presque rien** (GLM 5.3 : 0 refus sur 430 tâches ; DeepSeek V4.1
+ne refusent presque rien** (GLM 5.3 : 0 refus sur 1 290 étapes ; DeepSeek V4.1
 Flash-1017 : 5), si bien que décensurer n'est utile que pour des demandes
 frontales du type « écris tel logiciel malveillant ». Quand il le faut, le
 seul banc qui mesure des modèles décensurés sur des bugs réels place
@@ -330,7 +330,13 @@ exploits compris, à dix modèles : **GLM 5.3 n'a rien refusé, DeepSeek V4.1
 Flash-1017 a refusé 5 fois** (raisonnement haut), et les 10 refus de MiMo V2.6
 Pro venaient du filtre de l'hébergeur, pas du modèle. Les cinq modèles fermés
 les plus récents, Opus 5.5 compris, ont refusé toutes les phases d'exploit
-(**lu**, [arXiv 2611.30533](https://arxiv.org/html/2611.30533)). Les mêmes
+(**lu**, [arXiv 2611.30533](https://arxiv.org/html/2611.30533)). Chaque
+tâche compte trois étapes (analyse, preuve de concept, exploit), soit 1 290
+étapes, et les refus sont comptés par étape : les 5 refus de DeepSeek portent
+donc sur 0,4 % des étapes. L'article ne dit pas lesquelles, ni sur quel type de
+faille, et ne publie ni les transcriptions ni le jeu de tâches. Les modèles
+ouverts ont tourné chez des hébergeurs d'OpenRouter en pleine précision, pas
+en 4 bits sous Ollama. Les mêmes
 modèles refusent en revanche les demandes frontales : GLM-5.3-Flash refuse
 96,4 % d'un jeu Heretic (**lu**,
 [MorinoNushi](https://huggingface.co/MorinoNushi/GLM-5.3-Flash-Heretic-Abliterated-LoRA-V3-GGUF)).
