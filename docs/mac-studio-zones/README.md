@@ -24,6 +24,8 @@ l'annexe AIPD seront écrits pour la proposition retenue.
    [modeles.md](modeles.md). Le détail de DeepSeek V4.1 Flash (mémoire,
    installation, essai depuis Claude Code) :
    [deepseek-v4.1-flash.md](deepseek-v4.1-flash.md).
+   Les modèles décensurés, classés (général, code) avec leur verdict
+   d'installation sur la machine : [modeles-uncensored.md](modeles-uncensored.md).
    L'installation et la gestion d'Ollama sur la machine, avec le journal des
    étapes faites : outil `mac-studio`, dépôt à part.
 8. Qui possède quoi, qui détient quelle clé, qui accède à quoi, en S1
