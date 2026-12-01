@@ -376,7 +376,9 @@ grep -i "disabling mmap" /Library/Logs/ollama/serve.log
 3. Le cache des conversations se teste ensuite (section 7, étape 0).
 
 Si les deux premiers points passent, l'installation est faite. La lecture
-d'images n'est pas couverte par cet import.
+d'images n'est pas couverte par cet import. Mise à jour du 1er décembre :
+elle l'est désormais, le fichier `mmproj-F16.gguf` du même dépôt Unsloth
+étant ajouté par une seconde ligne `FROM` ; Ollama l'accepte (mesuré).
 
 ### 5.4 Repli : llama.cpp lancé à la main
 
