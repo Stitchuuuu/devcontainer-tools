@@ -384,6 +384,17 @@ Kimi K2.7 (7/100, refuse 8 fois sur 8) (**lu**). La variante
 Huihui-Qwen3.8-27B-Coder390-EfficientThink est dite « preuve de concept
 grossière » par son auteur (**rapporté**).
 
+**Gemma 4 31B heretic, hors classement.** Aucune version décensurée n'a été
+mesurée en code. Le modèle d'origine est derrière Qwen3.8-27B : LiveCodeBench
+v6 80,0 contre 90,3 (fiches des éditeurs, **rapporté**), 6 sur 12 contre 12 sur
+12 sur un banc indépendant, mais 90 sur 90 appels d'outils simples et 30 sur 30
+en plusieurs étapes, mieux que Qwen (**rapporté**,
+[BetterClaw](https://www.betterclaw.io/blog/gemma-4-vs-qwen-3-8)). Google ne
+publie pas de score SWE-bench ; les chiffres tiers (41,6 à 63) se contredisent.
+Sa décensure est la plus douce mesurée (KL 0,04 à 0,07), il devrait donc
+rester proche de ces chiffres (**estimé**). En GGUF, la lecture des images
+demande le fichier `mmproj` du même dépôt, absent de certains (**rapporté**).
+
 **Ce que ces chiffres ne disent pas.** Aucun banc ne compare un modèle de code
 décensuré à son modèle de base à quantification et outil d'agent identiques,
 et personne n'a mesuré le taux d'appels d'outils mal formés sous Claude Code.
