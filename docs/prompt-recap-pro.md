@@ -17,7 +17,7 @@ toute chose.
 ## 2. Symptems d'abord : ce que je dois lancer
 
 Les transcripts de Symptems sont dans son propre devcontainer. Si
-`notes/historique-symptems-AAAA-MM.md` existe déjà, utilise-le. Sinon, **avant de
+`notes/heures/historique-symptems-AAAA-MM.md` existe déjà, utilise-le. Sinon, **avant de
 calculer quoi que ce soit**, écris-moi un court message :
 
 > Lance `[docs/prompt-recap-symptems.md](docs/prompt-recap-symptems.md)` dans le
@@ -28,7 +28,7 @@ ce qui le rend cliquable dans le chat. Le fichier :
 [prompt-recap-symptems.md](prompt-recap-symptems.md).)
 
 Puis continue l'étape 3 sans attendre. Quand je colle le résultat, enregistre ses
-tableaux dans `notes/historique-symptems-AAAA-MM.md`. S'il n'est pas arrivé à la fin,
+tableaux dans `notes/heures/historique-symptems-AAAA-MM.md`. S'il n'est pas arrivé à la fin,
 termine en me le redemandant, avec le même lien, et laisse Symptems « à compléter ».
 
 ## 3. devtools et Local-LLM, mesurés ici
@@ -37,15 +37,15 @@ Applique la méthode de
 [prompt-recap-heures-mensuel.md](prompt-recap-heures-mensuel.md) — sources
 (transcripts courants et archivés), sessions automatiques écartées, calcul, étiquetage
 de **toutes** les sessions du mois (le partage 1/k en dépend), recoupement git — et
-produis ses fichiers 1 et 2 (`notes/historique-AAAA-MM.md`,
-`notes/historique-devtools-AAAA-MM.md`). Pour le suivi, seuls comptent les chantiers
+produis ses fichiers 1 et 2 (`notes/heures/historique-AAAA-MM.md`,
+`notes/heures/historique-devtools-AAAA-MM.md`). Pour le suivi, seuls comptent les chantiers
 `devtools` et `llm-local` ; les autres (cours, ctr, divers…) restent dans l'historique
 complet.
 
 ## 4. Le suivi « pro »
 
-Écris `notes/suivi-AAAA-MM.md` selon la section « Fichier 3 — suivi » du même prompt :
-trois projets, lignes compactes regroupées par projet jusqu'à environ une journée,
+Écris `notes/heures/suivi-AAAA-MM.md` selon la section « Fichier 3 — suivi » du même prompt :
+trois projets, section « Récap Discord » comprise, lignes compactes regroupées par projet jusqu'à environ une journée,
 retraits (études, bilans d'heures, ragnarok, ce qui sort des trois projets), langage
 courant. Côté Symptems, tout compte sauf ses lignes `meta`.
 
@@ -53,5 +53,6 @@ courant. Côté Symptems, tout compte sauf ses lignes `meta`.
 
 ## 5. Réponse finale
 
-Le tableau « En résumé » (temps et jours par projet), le lien vers le suivi, les choix
+Le tableau « En résumé » (temps et jours par projet), le lien vers le suivi, le récap
+Discord recopié dans un bloc prêt à coller, les choix
 d'étiquetage à faire confirmer, et ce qui manque (Symptems, archive incomplète).

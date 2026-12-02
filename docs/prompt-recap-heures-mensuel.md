@@ -7,16 +7,16 @@ lue mais autant la solliciter le moins possible.
 
 ---
 
-Fais-moi le récap en heures du mois **AAAA-MM**. Trois fichiers dans `notes/` (non
+Fais-moi le récap en heures du mois **AAAA-MM**. Trois fichiers dans `notes/heures/` (non
 versionné, pas de commit) :
 
-1. `notes/historique-AAAA-MM.md` — tous chantiers ;
-2. `notes/historique-devtools-AAAA-MM.md` — l'extrait tooling ;
-3. `notes/suivi-AAAA-MM.md` — l'historique « pro », lisible par n'importe qui
+1. `notes/heures/historique-AAAA-MM.md` — tous chantiers ;
+2. `notes/heures/historique-devtools-AAAA-MM.md` — l'extrait tooling ;
+3. `notes/heures/suivi-AAAA-MM.md` — l'historique « pro », lisible par n'importe qui
    (client, équipe), projets **devtools** (Devcontainer Tools), **Local-LLM** et
    **Symptems**.
 
-Si les fichiers du mois précédent existent dans `notes/`, lis-les d'abord en entier et
+Si les fichiers du mois précédent existent dans `notes/heures/`, lis-les d'abord en entier et
 reproduis exactement leur format ; ce qui suit fait foi s'ils manquent ou divergent.
 
 ## Sources — les deux, toujours
@@ -115,15 +115,48 @@ Règles fixées par Kev :
   « point d'avancement » sans livrable), les bilans d'heures eux-mêmes, et toute ligne
   hors des trois projets.
 - **Symptems** tourne dans son propre devcontainer : ses transcripts ne sont pas ici.
-  Cherche `notes/historique-symptems-AAAA-MM.md` (ou demande à Kev de le coller : il le
+  Cherche `notes/heures/historique-symptems-AAAA-MM.md` (ou demande à Kev de le coller : il le
   produit là-bas avec le prompt générique d'historique) ; s'il manque, laisse la section
   et la ligne du résumé « à compléter » et dis-le, sans rien inventer. Toutes ses lignes
   comptent pour Symptems, y compris son chantier `devcontainer` (l'environnement de
   Symptems) ; seules ses lignes `meta` (bilans d'heures) sont retirées. Les
   environnements sont mesurés séparément : le suivi le précise.
 
+## Fichier 3 — section « Récap Discord »
+
+À la fin du suivi, avant « Comment le temps est compté », un bloc à coller tel quel
+dans un post Discord, **sans heures ni jours** :
+
+`````
+````
+> **Activité <mois en lettres> AAAA**
+> ■■■■■■■■■■■■■■■■■
+```
+30/11          local-llm   DeepSeek V4.1 Flash, Ollama, accès distant
+26/11 → 27/11  local-llm   Mac Studio 2 zones : recherche et
+                           propositions d'isolation, analyse sécurité
+02/11          devtools    Notifications via l'extension VS Code Notify
+```
+````
+`````
+
+- Un `■` par jour actif sur les trois projets.
+- Lignes plus fines que le tableau du suivi : un groupe par sujet, date simple ou
+  période `JJ/MM → JJ/MM`, du plus récent au plus ancien ; projet en minuscules
+  (`devtools`, `local-llm`, `symptems`) ; libellé de ~45 caractères, continué sous la
+  colonne s'il faut. Sous 2 000 caractères (limite d'un message Discord).
+- Chaque libellé dit la nature du travail : **Fix** quand c'en est un, **Update** avec
+  ce que la mise à jour apporte (pas seulement les numéros de version), **recherche et
+  propositions** pour une étude sans livrable, et ce qui est nouveau plutôt qu'une
+  capacité qui existait déjà (« via l'extension VS Code Notify », pas
+  « notifications depuis le container »). Un outil interne se décrit par ce qu'il
+  permet (« chaque projet ses ports, plusieurs en parallèle sans collision »), pas par
+  son nom (« registre des ports »).
+- Mêmes retraits que le tableau du suivi.
+
 ## Réponse finale
 
-Tableau des totaux (réel / compact) par chantier, les trois fichiers en liens, les
+Tableau des totaux (réel / compact) par chantier, les trois fichiers en liens, le récap
+Discord recopié, les
 choix d'étiquetage discutables (sessions limites, nouveaux chantiers) à faire
 confirmer, et ce qui manque (Symptems, archive incomplète).
