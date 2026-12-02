@@ -12,8 +12,9 @@ versionné, pas de commit) :
 
 1. `notes/historique-AAAA-MM.md` — tous chantiers ;
 2. `notes/historique-devtools-AAAA-MM.md` — l'extrait tooling ;
-3. `notes/suivi-AAAA-MM.md` — la version lisible par n'importe qui (client, équipe),
-   projets **Devcontainer Tools**, **LLM Local** et **Symptems**.
+3. `notes/suivi-AAAA-MM.md` — l'historique « pro », lisible par n'importe qui
+   (client, équipe), projets **devtools** (Devcontainer Tools), **Local-LLM** et
+   **Symptems**.
 
 Si les fichiers du mois précédent existent dans `notes/`, lis-les d'abord en entier et
 reproduis exactement leur format ; ce qui suit fait foi s'ils manquent ou divergent.
@@ -68,7 +69,7 @@ Chantiers : `devtools`, `cours`, `ctr`, `pokopia`, `llm-local`, `convmap`, `un-t
   `@meitogi/devcontainer-cli`, patchs de l'extension Claude Code, notifier,
   `vscode-notify`, extensions VS Code, outillage du workspace (`wtf`, registre des
   ports). Sous-chantiers `image-cli`, `notify-ext`, `patchs`, `recherche`.
-- `llm-local` : le Mac Studio à deux zones (médical / code), ses modèles, son
+- `llm-local` (projet **Local-LLM** dans le suivi) : le Mac Studio à deux zones (médical / code), ses modèles, son
   installation, `docs/mac-studio-zones/`, toute question sur les LLM locaux.
 - `meta` : les sessions de récap comme celle-ci, `/login`.
 
@@ -94,8 +95,16 @@ la méthode de calcul.
 Écrit pour quelqu'un qui ne connaît pas les projets : phrase de présentation par projet,
 tableau « En résumé » (temps en `h min`, jours de 8 h en demi-journées), un paragraphe
 par projet sur ce qui a été livré, puis un seul tableau `Date | Projet | Ce qui a été
-fait | Temps` à partir des lignes **compactes**, et « Comment le temps est compté » avec
-le temps mesuré hors arrondis.
+fait | Temps`, et « Comment le temps est compté » avec le temps mesuré hors arrondis.
+
+**Lignes du tableau, regroupées à la journée** : pars des lignes **compactes** des
+trois projets (après les retraits ci-dessous). Par projet, dans l'ordre des dates,
+cumule les lignes tant que le total reste sous 8 h ; la ligne qui fait atteindre ou
+dépasser 8 h ferme le groupe. Le reste en fin de mois forme une dernière ligne. Chaque
+groupe devient **une** ligne : date `JJ/MM → JJ/MM` (premier et dernier jour), libellé
+qui énumère ce qui a été fait, temps `X h (Y j)` avec `Y` en demi-journées au plus
+proche (`floor(h/4 + 0.5)/2`, minimum `0,5 j`). Tableau trié par date de fin. Aucune
+ligne ne reste en minutes ou en une ou deux heures isolées.
 
 Règles fixées par Kev :
 
@@ -106,9 +115,12 @@ Règles fixées par Kev :
   « point d'avancement » sans livrable), les bilans d'heures eux-mêmes, et toute ligne
   hors des trois projets.
 - **Symptems** tourne dans son propre devcontainer : ses transcripts ne sont pas ici.
-  Cherche `notes/historique-symptems-AAAA-MM.md` ; s'il manque, laisse la section et la
-  ligne du résumé « à compléter » et dis-le, sans rien inventer. Les deux environnements
-  sont mesurés séparément : le suivi le précise.
+  Cherche `notes/historique-symptems-AAAA-MM.md` (ou demande à Kev de le coller : il le
+  produit là-bas avec le prompt générique d'historique) ; s'il manque, laisse la section
+  et la ligne du résumé « à compléter » et dis-le, sans rien inventer. Toutes ses lignes
+  comptent pour Symptems, y compris son chantier `devcontainer` (l'environnement de
+  Symptems) ; seules ses lignes `meta` (bilans d'heures) sont retirées. Les
+  environnements sont mesurés séparément : le suivi le précise.
 
 ## Réponse finale
 
