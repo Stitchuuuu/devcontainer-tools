@@ -37,25 +37,33 @@
     echo "-> docker exec -it -u 0 into $container"
     docker exec -it -u 0 "$container" /usr/local/bin/reload-firewall
 
-# ---- studio — reach the Mac Studio's Ollama from the container ------------
+# ---- studio — reach the Mac Studio's gateway from the container ----------
 # Same block as in the mac-studio app's README ("Dans un projet"). Runs on the
 # MacBook : the container firewall rejects every private address and only
 # lets through the host ports baked in firewall/ports.txt ; 9222 is one of
-# them and is free. STUDIO_USER / STUDIO_IP come from .devcontainer/.env.
-# Managing the Mac Studio itself (install, check, restart) lives in that app.
+# them and is free. The tunnel ends on the gateway (11500), not on Ollama :
+# every request needs a usage key. STUDIO_USER / STUDIO_IP come from
+# .devcontainer/.env. Managing the Mac Studio itself (install, check,
+# restart) lives in that app.
 
 - group: studio
   name: tunnel
   desc: |
-    SSH tunnel to the Mac Studio's Ollama (MacBook port 9222 -> Mac Studio
-    11434), for claude-ll in the container. Run on the MacBook, leave open,
-    Ctrl-C to close.
+    SSH tunnel to the Mac Studio's gateway (MacBook port 9222 -> Mac Studio
+    11500, usage key needed), for claude-ll in the container. Run on the
+    MacBook, leave open, Ctrl-C to close.
   cwd: ./
   cmd: |
     user=$(sed -n 's/^STUDIO_USER=//p' .env 2>/dev/null | tail -1)
     ip=$(sed -n 's/^STUDIO_IP=//p' .env 2>/dev/null | tail -1)
     [ -n "$user" ] && [ -n "$ip" ] || { echo "Set STUDIO_USER and STUDIO_IP in .devcontainer/.env" >&2; exit 1; }
     [ ! -f /.dockerenv ] || { echo "Run this on the MacBook, not in the container" >&2; exit 1; }
-    probe="(sleep 1; if curl -s -m 5 -o /dev/null http://127.0.0.1:9222/api/version; then echo '[+] Connected, Ollama answers.'; else echo '[-] Connected, but Ollama does not answer on the Mac Studio.'; fi) &"
-    echo "-> $user@$ip : MacBook 9222 -> Mac Studio 11434. Leave open, Ctrl-C to close."
-    exec ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o PermitLocalCommand=yes -o "LocalCommand=$probe" -L 9222:127.0.0.1:11434 "$user@$ip"
+    port=9222
+    if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
+      echo "Port $port already in use on this Mac :" >&2
+      lsof -nP -iTCP:"$port" -sTCP:LISTEN >&2
+      exit 1
+    fi
+    probe="(sleep 1; echo '[+] Connected, tunnel open on port $port.'; health=\$(curl -s -m 5 http://127.0.0.1:$port/studio/health); case \"\$health\" in *'\"upstream\": \"ok\"'*) echo '[+] Gateway and Ollama answer on the Mac Studio.' ;; '') echo '[-] Tunnel open, but the gateway does not answer on the Mac Studio (studio-check there).' ;; *) echo '[-] Gateway answers, but Ollama behind it does not (studio-check on the Mac Studio).' ;; esac) &"
+    echo "-> $user@$ip : MacBook $port -> Mac Studio gateway 11500. Leave open, Ctrl-C to close."
+    exec ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o PermitLocalCommand=yes -o "LocalCommand=$probe" -L "$port:127.0.0.1:11500" "$user@$ip"
