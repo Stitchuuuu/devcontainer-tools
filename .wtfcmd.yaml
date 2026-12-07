@@ -398,12 +398,15 @@
       desc: On the Mac, also every OTHER running devcontainer. No effect inside one.
       default: ""
       test: "$bool"
+    - name: tmp-hours
+      desc: Hours idle before a temp dir or an ended session's files count as abandoned (default 24). 1 for a disk filling up within the day.
+      default: ""
   # wtf runs cmd in the caller's cwd, which can be any subdirectory: find the
   # helper by walking up instead of trusting a relative path.
   cmd: |
     d="$PWD"; while [ "$d" != / ] && [ ! -f "$d/.devcontainer/host-helpers/cleanup.sh" ]; do d=$(dirname "$d"); done
     [ -f "$d/.devcontainer/host-helpers/cleanup.sh" ] || { echo "wtf cleanup: .devcontainer/host-helpers/cleanup.sh not found above $PWD" >&2; exit 1; }
-    bash "$d/.devcontainer/host-helpers/cleanup.sh"{{ if .apply }} --apply{{ end }}{{ if .all }} --all{{ end }}
+    bash "$d/.devcontainer/host-helpers/cleanup.sh"{{ if .apply }} --apply{{ end }}{{ if .all }} --all{{ end }}{{ if .tmp_hours }} --tmp-hours {{ esc .tmp_hours }}{{ end }}
 
 # ---- session — archived Claude conversations (devc-sweep archives them) -----
 # DEVCONTAINER ONLY. Scope: the project of the directory you run it from.

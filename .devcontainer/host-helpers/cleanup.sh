@@ -7,6 +7,10 @@
 #   cleanup.sh                  report only, nothing removed
 #   cleanup.sh --apply          do it
 #   cleanup.sh --all [--apply]  on the Mac, also every OTHER running devcontainer
+#   cleanup.sh --tmp-hours N    temp dirs and ended sessions' files count as
+#                               abandoned after N hours idle (default 24) —
+#                               for a disk filling up within the day; a dir a
+#                               process uses is still never touched
 #
 # Inside the devcontainer:
 #   devc-sweep for this container — abandoned test temp dirs, scratch dirs of
@@ -31,17 +35,25 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 APPLY=0
 ALL=0
-for a in "$@"; do
-    case "$a" in
+TMP_HOURS=""
+while [ $# -gt 0 ]; do
+    case "$1" in
         --apply) APPLY=1 ;;
         --all)   ALL=1 ;;
-        -h|--help) sed -n '2,28p' "$0" | sed 's/^#\{1,\} \{0,1\}//'; exit 0 ;;
-        *) echo "cleanup: unknown argument: $a (--apply, --all)" >&2; exit 64 ;;
+        --tmp-hours)
+            case "${2:-}" in
+                ''|*[!0-9.]*) echo "cleanup: --tmp-hours needs a number of hours" >&2; exit 64 ;;
+            esac
+            TMP_HOURS=$2; shift ;;
+        -h|--help) sed -n '2,31p' "$0" | sed 's/^#\{1,\} \{0,1\}//'; exit 0 ;;
+        *) echo "cleanup: unknown argument: $1 (--apply, --all, --tmp-hours N)" >&2; exit 64 ;;
     esac
+    shift
 done
 SWEEP_ARGS=""; [ "$APPLY" -eq 1 ] && SWEEP_ARGS="--apply"
+[ -n "$TMP_HOURS" ] && SWEEP_ARGS="$SWEEP_ARGS --tmp-hours $TMP_HOURS"
 # devc-sweep's closing hint names the command to type: here, this one.
-HINT="wtf cleanup --apply$([ "$ALL" -eq 1 ] && echo ' --all')"
+HINT="wtf cleanup --apply$([ "$ALL" -eq 1 ] && echo ' --all')$([ -n "$TMP_HOURS" ] && echo " --tmp-hours $TMP_HOURS")"
 
 # ------------------------------------------------------------ inside a container
 # There `docker` is the nested daemon, not Docker Desktop: only this
