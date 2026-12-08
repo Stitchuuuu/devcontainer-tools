@@ -287,3 +287,14 @@
 # and the @meitogi/signal relay the peer and the phone meet on (wss://).
 stun.l.google.com
 signal.du.ranchchoco.boo
+
+# un-truc (apps/un-truc) : its push server run in the container sends each
+# Web Push as a POST to the browser's push service — FCM for Chrome, autopush
+# for Firefox (web.push.apple.com already passes through apple.com) ; and the
+# app's own hostname on the same @meitogi/signal relay as above.
+[POST] fcm.googleapis.com
+  /fcm/send/*
+  /wp/*
+[POST] updates.push.services.mozilla.com
+  /wpush/*
+signal.suuuper.app
