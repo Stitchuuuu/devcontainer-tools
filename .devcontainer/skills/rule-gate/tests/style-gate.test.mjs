@@ -147,3 +147,16 @@ test('a base that is not a commit stops the run', (t) => {
 	assert.equal(code, 2)
 	assert.match(err, /--base no-such-ref is not a commit of this repository/)
 })
+
+test('a file under tests/ is a test by its name only : a helper there is source, held to the comment ratio', (t) => {
+	const dir = tempCopy(t, 'rules/comment-ratio-red')
+	const chatty = fs.readFileSync(path.join(dir, 'src/chatty.mjs'), 'utf8')
+	fs.mkdirSync(path.join(dir, 'tests'))
+	fs.writeFileSync(path.join(dir, 'tests/helper.mjs'), chatty)
+	fs.writeFileSync(path.join(dir, 'tests/chatty.test.mjs'), chatty)
+	fs.rmSync(path.join(dir, 'src/chatty.mjs'))
+	const { code, out } = run(dir, PROGRAM, ['--all'])
+	assert.equal(code, 1)
+	assert.match(out, /^ts\/comment-ratio — 1 refused\n {2}tests\/helper\.mjs\n/m)
+	assert.doesNotMatch(out, /chatty\.test\.mjs/)
+})

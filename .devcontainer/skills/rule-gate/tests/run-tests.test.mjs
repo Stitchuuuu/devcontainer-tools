@@ -185,3 +185,18 @@ test('deleting a test file alone asks nothing of the others', (t) => {
 	assert.equal(code, 0, out)
 	assert.match(out, /^tests : no source or test changed/)
 })
+
+test('release : a tag of another app is no release of this one once tagPrefix is set', (t) => {
+	const dir = tempRepo(t, 'scoped')
+	git(dir, 'tag', 'other-v1')
+	touch(dir, 'src/model/dates.mjs')
+	assert.match(tests(dir, '--release', 'HEAD').out, /^tests : scoped : /m)
+	const config = fs.readFileSync(path.join(dir, 'rules.config.mjs'), 'utf8')
+	fs.writeFileSync(path.join(dir, 'rules.config.mjs'), config.replace('wide: [', "tagPrefix: 'app-', wide: ["))
+	git(dir, 'commit', '-qam', 'tagPrefix')
+	touch(dir, 'src/model/dates.mjs')
+	const prefixed = tests(dir, '--release', 'HEAD')
+	assert.match(prefixed.out, /^tests : full suite : yes, first release, no tag yet$/m)
+	git(dir, 'tag', 'app-v1')
+	assert.match(tests(dir, '--release', 'HEAD').out, /^tests : scoped : /m)
+})

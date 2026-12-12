@@ -122,3 +122,26 @@ test('skipped folders and the config’s ignore are not read', (t) => {
 	assert.equal(code, 0)
 	assert.match(out, /^doc refs : 0 page\(s\)/m)
 })
+
+test('a reference-style definition is checked like an inline link', (t) => {
+	const dir = app(t, {
+		'README.md': [
+			'# App',
+			'',
+			'[live][a] · [dead][b] · [site][c] · [top][d] · [titled][e]',
+			'',
+			'[a]: ./docs/guide.md',
+			'[b]: ./docs/missing.md',
+			'[c]: https://example.com',
+			'[d]: #app',
+			'[e]: <docs/guide.md> "Guide"',
+			'',
+		].join('\n'),
+		'docs/guide.md': '# Guide\n',
+	})
+	const { code, out } = run(dir, PROGRAM, ['--all'])
+	assert.equal(code, 1)
+	assert.match(out, /^FAIL {2}README\.md:6 -> \.\/docs\/missing\.md — no such file$/m)
+	assert.equal(out.match(/^FAIL/gm).length, 1)
+	assert.match(out, /3 link\(s\)/)
+})

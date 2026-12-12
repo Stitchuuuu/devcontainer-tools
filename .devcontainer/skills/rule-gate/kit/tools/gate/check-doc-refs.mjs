@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The doc references : every `path:NN` still points at a file with at least NN
-// lines, every relative Markdown link at a file that exists, and no link goes
+// lines, every relative Markdown link (inline, or a `[r]: ./x.md` definition) at a file that exists, and no link goes
 // into `plans/` — plans are not shipped with the app, so such a link rots.
 //
 //   check-doc-refs.mjs --all     every page of the config's `docRefs`
@@ -37,6 +37,9 @@ const REF =
 
 // `[text](target)` ; an image `![alt](target)` too.
 const LINK = /\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g
+
+// A reference-style definition `[label]: target`, alone on its line.
+const DEFINITION = /^ {0,3}\[[^\]\n]+\]:[ \t]*<?([^\s>]+)>?(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^)]*\)))?[ \t]*$/gm
 
 // A target with a scheme, or only an anchor, is not a file of the app.
 const EXTERNAL = /^([a-z][a-z0-9+.-]*:|#|\/\/)/i
@@ -174,7 +177,7 @@ function check(config) {
 			if (line > count) failures.push({ ...item, detail: `${target} has only ${count} lines` })
 		}
 		const prose = blankCode(raw, true)
-		for (const m of prose.matchAll(LINK)) {
+		for (const m of [...prose.matchAll(LINK), ...prose.matchAll(DEFINITION)]) {
 			const href = m[1]
 			if (EXTERNAL.test(href)) continue
 			let target = href.split('#')[0].split('?')[0]

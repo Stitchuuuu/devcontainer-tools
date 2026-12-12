@@ -8,5 +8,7 @@ import kit from './kit/tools/gate/rules.config.mjs'
 export default {
 	...kit,
 	ignore: ['tests/fixtures'],
+	// The kit's pages are read for their links ; its code is left to its own tests.
+	docRefs: { ...kit.docRefs, folders: ['kit/docs'] },
 	tests: { ...kit.tests, map: { kit: ['tests'], 'rule-gate.mjs': ['tests'] } },
 }

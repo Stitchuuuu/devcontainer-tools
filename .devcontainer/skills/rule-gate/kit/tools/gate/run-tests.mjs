@@ -17,7 +17,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { run } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { changedFiles, fail, git, kindOf, loadConfig, normalise, parseArgs, saveReport } from './files.mjs'
+import { changedFiles, fail, git, isTest, kindOf, loadConfig, normalise, parseArgs, saveReport } from './files.mjs'
 import { buildGraph, dependantsOf } from './graph.mjs'
 
 const PROGRAM = 'run-tests.mjs'
@@ -37,8 +37,6 @@ const HELP = `run-tests.mjs <--changed <ref> | --staged | --release <ref> | --al
   --config <file>   Another rules config than the rules.config.mjs beside this file.
   --help
 `
-
-const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/
 
 // Names kept from Symptems' runner, so the two read the same.
 const LAYERS = { L1: 'Unit', L2: 'Integration', L3: 'Screens', L4: 'Browser' }
@@ -108,7 +106,7 @@ function scope(suite, graph, changed, deleted, config) {
 	}
 	// A changed source is covered when a test imports it, or a map line names it.
 	const uncovered = judged(changed, config).filter((file) => {
-		if (TEST_FILE.test(file) || Object.keys(mappedFrom).some((from) => covers(from, file))) return false
+		if (isTest(file) || Object.keys(mappedFrom).some((from) => covers(from, file))) return false
 		const reach = dependantsOf(graph, [file])
 		return !suite.some((test) => reach[test] !== undefined)
 	})
@@ -156,7 +154,7 @@ function scopeLine(chosen, total) {
  */
 function select(args, config) {
 	const graph = buildGraph(config)
-	const suite = graph.files.filter((file) => TEST_FILE.test(file))
+	const suite = graph.files.filter((file) => isTest(file))
 	const total = suite.length
 	const all = { files: suite, lines: [`whole suite : ${total} file(s)`], chosen: null, uncovered: [], left: [] }
 	if (args.all) return { ...all, mode: 'all', full: true, reason: '--all' }
@@ -172,7 +170,9 @@ function select(args, config) {
 	if (args.release !== undefined) {
 		let reason = null
 		const wide = [...changed, ...deleted].find((file) => config.tests.wide.some((entry) => covers(entry, file)))
-		if (git(['describe', '--tags', '--abbrev=0', 'HEAD']).length === 0) reason = 'first release, no tag yet'
+		const prefix = config.tests.tagPrefix
+		const match = prefix === undefined ? [] : ['--match', `${prefix}*`]
+		if (git(['describe', '--tags', '--abbrev=0', ...match, 'HEAD']).length === 0) reason = 'first release, no tag yet'
 		else if (wide !== undefined) reason = `\`${wide}\` changed`
 		else if (uncovered.length > 0) reason = `${nameFew(uncovered)} reached by no test`
 		if (reason !== null)
@@ -347,7 +347,7 @@ async function main() {
 
 	// A change with no code in it has nothing for a test to judge.
 	// A deleted test asks nothing of the others ; a deleted source does, through its importers.
-	const asked = (selection.changed ?? []).filter((file) => fs.existsSync(file) || !TEST_FILE.test(file))
+	const asked = (selection.changed ?? []).filter((file) => fs.existsSync(file) || !isTest(file))
 	const quiet = selection.mode !== 'all' && !selection.full && judged(asked, config).length === 0
 	const result = await runFiles(selection.files, config)
 	const present = {}

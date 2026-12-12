@@ -24,7 +24,7 @@ const SKIPPED_DIRS = ['node_modules', 'dist', 'build', 'coverage']
  * @property {{ max: number, floor: number }} commentRatio
  * @property {{ proseLines: number, oneLine: number }} jsdoc
  * @property {string[]} measured Rule ids counted and printed, never failing
- * @property {{ layers: Record<string, string[]>, map: Record<string, string[]>, wide: string[] }} tests
+ * @property {{ layers: Record<string, string[]>, map: Record<string, string[]>, wide: string[], tagPrefix?: string }} tests
  * @property {{ top: boolean, folders: string[], skip: string[] }} docRefs
  */
 
@@ -131,9 +131,12 @@ export const normalise = (value) => value.replace(/^(\.\/)+/, '').replace(/^\/+|
 /** Is `file` inside the folder `dir` ? `.` holds everything */
 export const under = (dir, file) => dir === '.' || file.startsWith(`${normalise(dir)}/`)
 
-/** A test file, by its folder or by its name */
-export const isTest = (file) =>
-	/(^|\/)(tests?|__tests__)\//.test(file) || /\.(test|spec|suite)\.[cm]?[jt]sx?$/.test(file)
+/**
+ * A test file, by its name alone : `*.test.*` or `*.spec.*`. The runner executes
+ * what this accepts, so a helper or a fixture under `tests/` is not one — it is
+ * source, and the style gate reads it as such.
+ */
+export const isTest = (file) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(file)
 
 /**
  * What the gate sees in a file : `source`, `page`, `lessons`, or null when no

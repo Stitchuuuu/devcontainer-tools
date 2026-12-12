@@ -49,7 +49,8 @@ data file nothing maps), which it says.
 
 At a release the gate decides, and prints one line : `full suite : yes,
 \`package-lock.json\` changed` (a `tests.wide` path), `… reached by no test`, or
-`first release, no tag yet` ; else `scoped : 31 of 73 files, no wide path
+`first release, no tag yet` (any tag reachable from HEAD ends it ; in a monorepo
+set `tests.tagPrefix` to count only the app's) ; else `scoped : 31 of 73 files, no wide path
 touched`. Do not override it silently : if you disagree, say so and run
 `--all`.
 

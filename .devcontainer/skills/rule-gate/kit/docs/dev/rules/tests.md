@@ -20,7 +20,8 @@ Tests ship with the feature, on the lowest layer that can reach the concern.
 
 ## How the gate scopes tests
 
-A test file is `*.test.*` or `*.spec.*`, run through `node:test` and sorted into
+A test file is `*.test.*` or `*.spec.*` by its name alone (a helper or fixture
+under `tests/` is source), run through `node:test` and sorted into
 layers L1 to L4 by folder (`layers` in
 [rules.config.mjs](../../../tools/gate/rules.config.mjs)) ; a layer with no file
 prints as absent, never as green.
@@ -31,6 +32,8 @@ prints as absent, never as green.
   `map` line ties to a changed path. The run prints what it chose and what it left out.
 - **The full suite runs** on `--all`, and on `--release <ref>` when the change
   touches a `wide` path : the dependencies, the format file, the gate itself.
+- **The first release** is a release with no tag reachable from `HEAD` ; in a
+  monorepo, set `tests.tagPrefix` (`'app-'`) so only this app's tags count.
 - **A run where no test ran is a failure**, never a pass.
 
 Checked by : [run-tests.mjs](../../../tools/gate/run-tests.mjs), which

@@ -39,6 +39,11 @@ export default {
 		// Paths whose change makes a release run the whole suite : the shared
 		// model, the stored format, the build config, the dependencies, the gate.
 		wide: ['package.json', 'package-lock.json', '.prettierrc', 'tools/gate'],
+
+		// Optional. In a monorepo, only the tags of this app count for « first
+		// release » : a prefix such as 'app-'. Absent, any tag reachable from
+		// HEAD counts. Example : tagPrefix: 'app-'.
+		// tagPrefix: 'app-',
 	},
 
 	// The pages whose `path:NN` references and relative links are checked : the
