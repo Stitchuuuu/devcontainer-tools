@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// The rule kit's CLI : copies the kit into an app, and runs its two checks.
+// The rule kit's CLI : copies the kit into an app, and runs its gate.
 //
-//   rule-gate.mjs install <app-dir>                        copy the kit, once
-//   rule-gate.mjs check <app-dir> [--base <ref> | --all]   format, then style
+//   rule-gate.mjs install <app-dir>      copy the kit and the pre-commit hook, once
+//   rule-gate.mjs check <app-dir> [--base <ref> | --staged | --release <ref> | --all]
+//                                        format, style, doc references, tests
 //
 // Nothing here needs a model : a person, a hook or an orchestrator calls it
 // the same way. Exit 0 green, 1 refused, 2 not measured.
 
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,20 +18,26 @@ const KIT = path.join(HERE, 'kit')
 const MANIFEST = JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8'))
 
 // What install adds to the app's package.json.
-const SCRIPTS = { format: 'node tools/gate/format.mjs --all', style: 'node tools/gate/style-gate.mjs --all' }
+const SCRIPTS = {
+	format: 'node tools/gate/format.mjs --all',
+	style: 'node tools/gate/style-gate.mjs --all',
+	gate: 'node tools/gate/gate.mjs',
+}
 
 const HELP = `rule-gate.mjs <command> <app-dir>
 
   install <app-dir>
       Copies the kit into the app : tools/gate/ (the programs and their config),
       docs/dev/rules/ (the rules, comments first) and .prettierrc. Adds the
-      \`format\` and \`style\` scripts and the pinned prettier to its package.json.
-      An existing file is never overwritten : it is listed, and nothing is written.
+      \`format\`, \`style\` and \`gate\` scripts and the pinned prettier to its
+      package.json, and a git pre-commit hook running \`gate.mjs --staged\`.
+      An existing file or hook is never overwritten : it is listed, and nothing
+      is written.
 
-  check <app-dir> [--base <ref> | --all]
-      Runs the format check, then the style gate, on the files changed since
-      <ref> or on the whole tree (the default). Uses the app's own copy of the
-      kit ; an app without one is judged with this folder's.
+  check <app-dir> [--base <ref> | --staged | --release <ref> | --all]
+      Runs the gate : format, style, doc references, tests. \`--all\` (the
+      default) is the whole tree and the whole suite. Uses the app's own copy
+      of the kit ; an app without one is judged with this folder's.
 `
 
 /**
@@ -60,6 +67,37 @@ function listFiles(dir, prefix = '') {
 }
 
 /**
+ * Where the app's pre-commit hook goes and what it says ; null when the app
+ * is in no git repository.
+ * @param {string} app
+ * @returns {{ file: string, text: string } | null}
+ */
+function hookFor(app) {
+	/** One line of git's answer, from the app's folder */
+	const ask = (args) => {
+		try {
+			return execFileSync('git', args, { cwd: app, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+		} catch {
+			return null
+		}
+	}
+	const prefix = ask(['rev-parse', '--show-prefix'])
+	const hooks = ask(['rev-parse', '--git-path', 'hooks'])
+	if (prefix === null || hooks === null) return null
+	const where = (prefix === '' ? '.' : prefix).replaceAll("'", "'\\''")
+	const text = [
+		'#!/bin/sh',
+		'# The rule gate before every commit : format, style, doc references and the',
+		'# tests the staged change reaches. Installed by rule-gate.',
+		'cd "$(git rev-parse --show-toplevel)" || exit 2',
+		`cd '${where}' || exit 2`,
+		'exec node tools/gate/gate.mjs --staged',
+		'',
+	].join('\n')
+	return { file: path.join(path.resolve(app, hooks), 'pre-commit'), text }
+}
+
+/**
  * Copies the kit into an app. Checks everything first, so a refusal leaves the
  * app untouched.
  * @param {string} app
@@ -77,6 +115,8 @@ function install(app) {
 	const files = listFiles(KIT)
 	const blocking = files.filter((file) => fs.existsSync(path.join(app, file)))
 	if (fs.existsSync(path.join(app, 'tools/gate/KIT'))) blocking.push('tools/gate/KIT')
+	const hook = hookFor(app)
+	if (hook !== null && fs.existsSync(hook.file)) blocking.push(`${hook.file} — a pre-commit hook is already there`)
 	for (const name in SCRIPTS) {
 		const current = scripts[name]
 		if (current !== undefined && current !== SCRIPTS[name])
@@ -101,6 +141,10 @@ function install(app) {
 		path.join(app, 'tools/gate/KIT'),
 		`kit version : ${MANIFEST.version} · rule-gate · installed ${today}\n`,
 	)
+	if (hook !== null) {
+		fs.mkdirSync(path.dirname(hook.file), { recursive: true })
+		fs.writeFileSync(hook.file, hook.text, { mode: 0o755 })
+	}
 	for (const name in SCRIPTS) scripts[name] = SCRIPTS[name]
 	dev.prettier ??= prettier
 	// The app's own indentation is kept : its package.json is not ours to restyle.
@@ -110,7 +154,12 @@ function install(app) {
 	const out = [`rule-gate install : kit ${MANIFEST.version} copied into ${app}`]
 	for (const file of files) out.push(`  ${file}`)
 	out.push('  tools/gate/KIT')
-	out.push(`  package.json — scripts \`format\`, \`style\` ; devDependency prettier ${dev.prettier}`)
+	out.push(`  package.json — scripts \`format\`, \`style\`, \`gate\` ; devDependency prettier ${dev.prettier}`)
+	out.push(
+		hook === null
+			? '  no git repository : no pre-commit hook'
+			: `  ${hook.file} — runs the gate on what a commit holds`,
+	)
 	out.push('Next : `npm install` in the app, then plant a breach and see the gate red once —')
 	out.push('a gate that has never been red has never been tested.')
 	process.stdout.write(`${out.join('\n')}\n`)
@@ -118,31 +167,22 @@ function install(app) {
 }
 
 /**
- * Runs the format check then the style gate in an app, and prints one verdict.
+ * Runs the gate in an app : its own copy of the kit, else this folder's.
  * @param {string} app
- * @param {string[]} mode `--base <ref>` or `--all`
+ * @param {string[]} mode `--base <ref>`, `--staged`, `--release <ref>` or `--all`
  * @returns {number} The exit code
  */
 function check(app, mode) {
-	const own = fs.existsSync(path.join(app, 'tools/gate/style-gate.mjs'))
+	const own = fs.existsSync(path.join(app, 'tools/gate/gate.mjs'))
 	const gate = own ? path.join(app, 'tools/gate') : path.join(KIT, 'tools/gate')
 	const local = path.join(app, 'rules.config.mjs')
 	const config = !own && fs.existsSync(local) ? ['--config', local] : []
 	if (!own) process.stdout.write(`rule-gate check : no kit in ${app} — judged with the skill's copy\n\n`)
-
-	const verdicts = []
-	for (const program of ['format.mjs', 'style-gate.mjs']) {
-		const run = spawnSync(process.execPath, [path.join(gate, program), ...mode, ...config], {
-			cwd: app,
-			stdio: 'inherit',
-		})
-		verdicts.push(run.status ?? 2)
-		process.stdout.write('\n')
-	}
-	const words = verdicts.map((code) => (code === 0 ? 'green' : code === 1 ? 'RED' : 'NOT MEASURED'))
-	process.stdout.write(`rule gate : format ${words[0]} · style ${words[1]}\n`)
-	if (verdicts.includes(1)) return 1
-	return verdicts.includes(2) ? 2 : 0
+	const run = spawnSync(process.execPath, [path.join(gate, 'gate.mjs'), ...mode, ...config], {
+		cwd: app,
+		stdio: 'inherit',
+	})
+	return run.status ?? 2
 }
 
 /** Reads the command line and runs the command */

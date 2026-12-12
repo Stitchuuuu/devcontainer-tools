@@ -1,7 +1,7 @@
 // What the test files share : where things are, how a program is run, and a
 // throw-away copy of a fixture.
 
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -42,4 +42,27 @@ export function tempCopy(t, fixture) {
  */
 export function linkModules(dir) {
 	fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(dir, 'node_modules'), 'dir')
+}
+
+/**
+ * Runs git in a folder, with an identity, and returns what it printed.
+ * @param {string} cwd
+ * @param {...string} args
+ * @returns {string}
+ */
+export const git = (cwd, ...args) =>
+	execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t.t', ...args], { cwd, encoding: 'utf8' })
+
+/**
+ * A temporary copy of a fixture made a git repository, its files committed.
+ * @param {import('node:test').TestContext} t
+ * @param {string} fixture
+ * @returns {string} The copy
+ */
+export function tempRepo(t, fixture) {
+	const dir = tempCopy(t, fixture)
+	git(dir, 'init', '-q')
+	git(dir, 'add', '-A')
+	git(dir, 'commit', '-q', '-m', 'start')
+	return dir
 }

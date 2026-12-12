@@ -26,4 +26,23 @@ export default {
 	// Rule ids counted and printed at every run, never failing : how a rule the
 	// tree already breaks ships before its cleanup. Empty in a new app.
 	measured: [],
+
+	tests: {
+		// A test file sits in the first layer whose folder holds it ; every other
+		// one is L1. A layer with no file prints as absent, never as green.
+		layers: { L2: ['tests/integration'], L3: ['tests/screens'], L4: ['tests/browser'] },
+
+		// Links the import graph cannot see : a change under the key runs every
+		// test under its folders. Example : { 'src/store': ['tests/store'] }.
+		map: {},
+
+		// Paths whose change makes a release run the whole suite : the shared
+		// model, the stored format, the build config, the dependencies, the gate.
+		wide: ['package.json', 'package-lock.json', '.prettierrc', 'tools/gate'],
+	},
+
+	// The pages whose `path:NN` references and relative links are checked : the
+	// app's top-level `.md` files when `top` is true, and every `.md` under
+	// `folders`. `skip` holds frozen pages, never checked again.
+	docRefs: { top: true, folders: ['docs'], skip: [] },
 }

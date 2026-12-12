@@ -14,13 +14,14 @@ import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { fail, kindOf, loadConfig, parseArgs, selectFiles } from './files.mjs'
+import { fail, kindOf, loadConfig, parseArgs, saveReport, selectFiles } from './files.mjs'
 
 const PROGRAM = 'format.mjs'
 
-const HELP = `format.mjs <--base <ref> | --all> [--write] [--json] [--config <file>]
+const HELP = `format.mjs <--base <ref> | --staged | --all> [--write] [--json] [--config <file>]
 
   --base <ref>     Check the source files changed since <ref>.
+  --staged         Check the source files the next commit holds.
   --all            Check every source file under the config's roots.
   --write          Rewrite the files in the app's format instead of refusing them.
   --json           Machine-readable output ; \`totals.errors\` counts the files.
@@ -69,8 +70,9 @@ async function main() {
 	}
 
 	const errors = unformatted.length
+	const report = { totals: { errors, warnings: 0, infos: 0 }, checked, prettier: version, unformatted }
+	saveReport(report)
 	if (args.json) {
-		const report = { totals: { errors, warnings: 0, infos: 0 }, checked, prettier: version, unformatted }
 		process.stdout.write(`${JSON.stringify(report, null, '\t')}\n`)
 	} else if (args.write) {
 		process.stdout.write(`format : ${checked} file(s) written in the app's format (prettier ${version})\n`)

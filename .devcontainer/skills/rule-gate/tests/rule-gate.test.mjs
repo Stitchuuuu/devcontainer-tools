@@ -35,6 +35,7 @@ test('install copies the kit, writes its version, and adds the scripts in the ap
 		start: 'node src/greet.mjs',
 		format: 'node tools/gate/format.mjs --all',
 		style: 'node tools/gate/style-gate.mjs --all',
+		gate: 'node tools/gate/gate.mjs',
 	})
 	assert.match(manifest.devDependencies.prettier, /^\d+\.\d+\.\d+$/)
 	assert.match(raw, /^ {2}"name": "fixture-app",$/m)
@@ -66,7 +67,7 @@ test('check is red once on a planted breach, green after the fix', (t) => {
 	linkModules(app)
 
 	const clean = run(app, CLI, ['check', app, '--all'])
-	assert.match(clean.out, /rule gate : format green · style green\n$/)
+	assert.match(clean.out, /\ngate : green\n$/)
 	assert.equal(clean.code, 0)
 
 	const planted = path.join(app, 'src/planted.mjs')
@@ -75,7 +76,7 @@ test('check is red once on a planted breach, green after the fix', (t) => {
 	assert.equal(red.code, 1)
 	assert.match(red.out, /^format — 1 file\(s\) refused, of \d+ checked .*\n {2}src\/planted\.mjs$/m)
 	assert.match(red.out, /^ts\/jsdoc-form — 1 refused\n {2}src\/planted\.mjs:3\n {4}function `planted` has no JSDoc/m)
-	assert.match(red.out, /rule gate : format RED · style RED\n$/)
+	assert.match(red.out, /\ngate : RED — format, style\n$/)
 
 	fs.writeFileSync(
 		planted,
@@ -83,7 +84,7 @@ test('check is red once on a planted breach, green after the fix', (t) => {
 	)
 	const green = run(app, CLI, ['check', app])
 	assert.equal(green.code, 0)
-	assert.match(green.out, /rule gate : format green · style green\n$/)
+	assert.match(green.out, /\ngate : green\n$/)
 })
 
 test('check without Prettier installed is « not measured », exit 2', (t) => {
@@ -92,7 +93,8 @@ test('check without Prettier installed is « not measured », exit 2', (t) => {
 	const { code, out, err } = run(app, CLI, ['check', app])
 	assert.equal(code, 2)
 	assert.match(err, /format\.mjs : prettier is not installed/)
-	assert.match(out, /rule gate : format NOT MEASURED · style green\n$/)
+	assert.match(out, /^ {2}format {4}NOT MEASURED {2}no report$/m)
+	assert.match(out, /\ngate : NOT MEASURED — format\nNOT MEASURED is not a pass/)
 })
 
 test('the app’s own scripts run the two programs', (t) => {

@@ -1,7 +1,8 @@
 // What a gate program judges : its arguments, the config, the files of a run.
 //
-// Two modes, the same in every program of this folder. `--base <ref>` takes
-// what changed since the ref, `--all` takes the whole tree under the roots.
+// Three modes, the same in every program of this folder. `--base <ref>` takes
+// what changed since the ref, `--staged` what the next commit holds, `--all`
+// the whole tree under the roots.
 
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -23,6 +24,8 @@ const SKIPPED_DIRS = ['node_modules', 'dist', 'build', 'coverage']
  * @property {{ max: number, floor: number }} commentRatio
  * @property {{ proseLines: number, oneLine: number }} jsdoc
  * @property {string[]} measured Rule ids counted and printed, never failing
+ * @property {{ layers: Record<string, string[]>, map: Record<string, string[]>, wide: string[] }} tests
+ * @property {{ top: boolean, folders: string[], skip: string[] }} docRefs
  */
 
 /**
@@ -35,27 +38,31 @@ export function fail(program, message) {
 	process.exit(2)
 }
 
+// Flags followed by a value ; every other flag is a switch.
+const VALUED = ['--base', '--changed', '--release', '--config']
+
 /**
- * Reads the command line shared by the gate programs.
+ * Reads the command line shared by the gate programs. Exactly one of `modes`
+ * is required : a run judges a diff or the tree, never a guess.
  * @param {string} program
  * @param {string} help
- * @param {string[]} extra Boolean flags of this program only
+ * @param {string[]} extra Switches of this program only
+ * @param {string[]} modes The mode flags this program takes
  * @returns {Record<string, string | boolean>}
  */
-export function parseArgs(program, help, extra = []) {
+export function parseArgs(program, help, extra = [], modes = ['--base', '--staged', '--all']) {
 	const argv = process.argv.slice(2)
 	if (argv.includes('--help')) {
 		process.stdout.write(help)
 		process.exit(0)
 	}
-	const valued = ['--base', '--config']
-	const known = [...valued, '--all', '--json', ...extra]
+	const known = [...modes, '--config', '--json', ...extra]
 	const args = {}
 	for (let i = 0; i < argv.length; i++) {
 		const flag = argv[i]
 		if (!known.includes(flag)) fail(program, `unknown argument ${flag} (--help)`)
 		const key = flag.slice(2)
-		if (!valued.includes(flag)) {
+		if (!VALUED.includes(flag)) {
 			args[key] = true
 			continue
 		}
@@ -63,10 +70,13 @@ export function parseArgs(program, help, extra = []) {
 		if (value === undefined || value.startsWith('--')) fail(program, `${flag} needs a value`)
 		args[key] = value
 	}
-	const base = args.base
-	if (base === undefined && !args.all)
-		fail(program, '--base <ref> or --all is required : judge a diff or judge the tree, never a guess')
-	if (base !== undefined && args.all) fail(program, '--base and --all are exclusive')
+	const given = modes.filter((mode) => args[mode.slice(2)] !== undefined)
+	if (given.length === 0) {
+		const names = modes.map((mode) => (VALUED.includes(mode) ? `${mode} <ref>` : mode))
+		const list = `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`
+		fail(program, `${list} is required : judge a diff or judge the tree, never a guess`)
+	}
+	if (given.length > 1) fail(program, `${given.join(' and ')} are exclusive`)
 	return args
 }
 
@@ -80,9 +90,24 @@ export async function loadConfig(program, given) {
 	const here = path.dirname(fileURLToPath(import.meta.url))
 	const file = given === undefined ? path.join(here, 'rules.config.mjs') : path.resolve(given)
 	if (!fs.existsSync(file)) fail(program, `no config at ${file}`)
-	const config = (await import(pathToFileURL(file).href)).default
+	let config = null
+	try {
+		config = (await import(pathToFileURL(file).href)).default
+	} catch (error) {
+		fail(program, `${file} does not load : ${error.message}`)
+	}
 	if (!Array.isArray(config?.roots)) fail(program, `${file} exports no \`roots\` list`)
 	return config
+}
+
+/**
+ * Leaves a program's JSON report in the file `GATE_REPORT` names, whatever
+ * the mode : how `gate.mjs` reads the totals of a run it shows as text.
+ * @param {object} report
+ */
+export function saveReport(report) {
+	const file = process.env.GATE_REPORT
+	if (file) fs.writeFileSync(file, JSON.stringify(report))
 }
 
 /**
@@ -104,7 +129,7 @@ export function git(args) {
 export const normalise = (value) => value.replace(/^(\.\/)+/, '').replace(/^\/+|\/+$/g, '')
 
 /** Is `file` inside the folder `dir` ? `.` holds everything */
-const under = (dir, file) => dir === '.' || file.startsWith(`${normalise(dir)}/`)
+export const under = (dir, file) => dir === '.' || file.startsWith(`${normalise(dir)}/`)
 
 /** A test file, by its folder or by its name */
 export const isTest = (file) =>
@@ -130,28 +155,31 @@ export function kindOf(file, config) {
 }
 
 /**
- * What changed since `base` : committed against it, staged, unstaged and
- * untracked, relative to the current folder and limited to it.
+ * What changed, relative to the current folder and limited to it : since
+ * `base` (committed against it, staged, unstaged and untracked), or what is
+ * staged when `base` is null.
  * @param {string} program
- * @param {string} base
+ * @param {string | null} base
+ * @param {string} filter git's `--diff-filter` : `ACMR` the files on disk, `D` the deleted ones
  * @returns {string[]}
  */
-function changedFiles(program, base) {
+export function changedFiles(program, base, filter = 'ACMR') {
+	const diff = ['diff', '--name-only', '--relative', `--diff-filter=${filter}`]
+	if (base === null) return git([...diff, '--cached'])
 	if (git(['rev-parse', '--verify', '--quiet', `${base}^{commit}`]).length === 0)
 		fail(program, `--base ${base} is not a commit of this repository`)
-	return [
-		...git(['diff', '--name-only', '--relative', '--diff-filter=ACMR', `${base}...HEAD`]),
-		...git(['diff', '--name-only', '--relative', '--diff-filter=ACMR', 'HEAD']),
-		...git(['ls-files', '--others', '--exclude-standard']),
-	]
+	const files = [...git([...diff, `${base}...HEAD`]), ...git([...diff, 'HEAD'])]
+	if (filter.includes('A')) files.push(...git(['ls-files', '--others', '--exclude-standard']))
+	return files
 }
 
 /**
- * Every file under `dirs`, relative to the current folder.
+ * Every file under `dirs`, relative to the current folder ; dot-folders and
+ * what a build or an install writes are left out.
  * @param {string[]} dirs
  * @returns {string[]}
  */
-function walk(dirs) {
+export function walk(dirs) {
 	const files = []
 	/** Lists one folder, then its sub-folders */
 	const visit = (dir) => {
@@ -183,7 +211,7 @@ function walk(dirs) {
 export function selectFiles(program, args, config) {
 	const candidates = args.all
 		? [...walk([...config.roots, ...config.docs]), config.lessons.file]
-		: changedFiles(program, args.base)
+		: changedFiles(program, args.staged ? null : args.base)
 	const seen = {}
 	for (const candidate of candidates) {
 		const file = normalise(candidate)

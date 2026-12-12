@@ -14,15 +14,26 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { checkJsdoc, countComments, scan } from './comments.mjs'
-import { changedHunks, fail, isTest, kindOf, loadConfig, normalise, parseArgs, selectFiles } from './files.mjs'
+import {
+	changedHunks,
+	fail,
+	isTest,
+	kindOf,
+	loadConfig,
+	normalise,
+	parseArgs,
+	saveReport,
+	selectFiles,
+} from './files.mjs'
 
 const PROGRAM = 'style-gate.mjs'
 
-const HELP = `style-gate.mjs <--base <ref> | --all> [--json] [--config <file>]
+const HELP = `style-gate.mjs <--base <ref> | --staged | --all> [--json] [--config <file>]
 
   --base <ref>     Judge the files changed since <ref> : committed against it,
                    plus anything staged, unstaged or untracked. The budget of a
                    file you touched applies to the whole file.
+  --staged         Judge the files the next commit holds.
   --all            Judge the whole tree under the config's roots.
   --json           Machine-readable output ; \`totals\` is what a reader needs.
   --config <file>  Another rules config than the rules.config.mjs beside this file.
@@ -565,7 +576,16 @@ function run(args, config) {
 		}
 	}
 
-	return { mode: args.all ? 'all' : 'base', base, files, breaches, exceptions, stale, stats, armed }
+	return {
+		mode: args.all ? 'all' : args.staged ? 'staged' : 'base',
+		base,
+		files,
+		breaches,
+		exceptions,
+		stale,
+		stats,
+		armed,
+	}
 }
 
 /**
@@ -679,17 +699,17 @@ function render(result, config) {
 }
 
 /**
- * Prints the report a program reads. `totals` follows the lint contract of the
+ * The report a program reads. `totals` follows the lint contract of the
  * commit gate's reader : a refusal is an error, a stale waiver a warning. What
  * a measured rule found is under `measured`, outside the totals.
  * @param {object} result
- * @returns {number} The exit code
+ * @returns {object}
  */
-function renderJson(result) {
+function toReport(result) {
 	const { armed, breaches, stale } = result
 	const failing = breaches.filter((item) => armed[item.rule])
 	const errors = failing.length
-	const report = {
+	return {
 		totals: { errors, warnings: stale.length, infos: 0 },
 		mode: result.mode,
 		base: result.base,
@@ -701,8 +721,6 @@ function renderJson(result) {
 		not_asserted: RULE_ORDER.filter((rule) => !armed[rule]),
 		stats: result.stats,
 	}
-	process.stdout.write(`${JSON.stringify(report, null, '\t')}\n`)
-	return errors > 0 ? 1 : 0
 }
 
 /** Reads the command line, runs, reports */
@@ -710,8 +728,14 @@ async function main() {
 	const args = parseArgs(PROGRAM, HELP)
 	const config = await loadConfig(PROGRAM, args.config)
 	const result = run(args, config)
+	const report = toReport(result)
+	saveReport(report)
 	// exitCode, not exit() : a long --json report must flush through a pipe.
-	process.exitCode = args.json ? renderJson(result) : render(result, config)
+	if (!args.json) process.exitCode = render(result, config)
+	else {
+		process.stdout.write(`${JSON.stringify(report, null, '\t')}\n`)
+		process.exitCode = report.totals.errors > 0 ? 1 : 0
+	}
 }
 
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main()

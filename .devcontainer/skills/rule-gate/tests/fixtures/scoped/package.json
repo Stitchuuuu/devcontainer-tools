@@ -1,0 +1,5 @@
+{
+	"name": "scoped-fixture",
+	"private": true,
+	"type": "module"
+}

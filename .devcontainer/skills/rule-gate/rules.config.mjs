@@ -3,4 +3,10 @@
 
 import kit from './kit/tools/gate/rules.config.mjs'
 
-export default { ...kit, ignore: ['tests/fixtures'] }
+// The programs are run by the tests as processes, not imported : a `map` line
+// ties them to the tests, which the import graph cannot see.
+export default {
+	...kit,
+	ignore: ['tests/fixtures'],
+	tests: { ...kit.tests, map: { kit: ['tests'], 'rule-gate.mjs': ['tests'] } },
+}

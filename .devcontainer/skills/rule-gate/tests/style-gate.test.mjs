@@ -134,10 +134,10 @@ test('--base judges what changed : committed, staged, unstaged and untracked, no
 	)
 })
 
-test('neither --base nor --all is a usage error, never a verdict', () => {
+test('no mode is a usage error, never a verdict', () => {
 	const { code, err } = run(FIXTURES, PROGRAM)
 	assert.equal(code, 2)
-	assert.match(err, /--base <ref> or --all is required/)
+	assert.match(err, /--base <ref>, --staged or --all is required/)
 })
 
 test('a base that is not a commit stops the run', (t) => {
