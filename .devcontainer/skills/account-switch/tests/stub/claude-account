@@ -1,0 +1,16 @@
+#!/bin/bash
+# Stand-in for the baked `claude-account`, for the tests only : it records each
+# call in $STUB_LOG — with the pids of $STUB_PIDS still alive at that moment —
+# and `use` writes $LOCAL_DIR/.active-account as the real one does. No
+# credentials, no guard : $STUB_REFUSE makes `use` exit 1 as the guard would.
+live=""
+for p in $STUB_PIDS; do kill -0 "$p" 2>/dev/null && live="$live$p "; done
+echo "$* | live:${live% }" >> "$STUB_LOG"
+case "$1" in
+  list) printf '%s\n' "$STUB_LIST" ;;
+  use)
+    if [ -n "$STUB_REFUSE" ]; then echo "Aborted (pass --yes to confirm)." >&2; exit 1; fi
+    if [ "$2" = default ]; then rm -f "$LOCAL_DIR/.active-account"; else echo "$2" > "$LOCAL_DIR/.active-account"; fi
+    echo "Switched to account '$2'." ;;
+  *) exit 2 ;;
+esac
