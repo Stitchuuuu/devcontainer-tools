@@ -126,7 +126,7 @@ picture is an HTML / inline SVG page, and `.excalidraw` keeps the plain technica
 
 ## Files
 
-- `catalogue.mjs` — the 26 pieces, the default of each per type, the 13 facts
+- `catalogue.mjs` — the 26 pieces (`name`, and `nameFr` shown on the validation page), the default of each per type, the 13 facts
 - `pick.mjs` — the pick rule ; `check.mjs` — the closing check ; `plan-design.mjs` — the commands
 - `templates/DESIGN.md`, `templates/pieces/NN-<piece>.md` — what `init` writes
 - `validation.mjs` — the page's cards and the reading of the answers ; `templates/validation/` — the page `page` copies

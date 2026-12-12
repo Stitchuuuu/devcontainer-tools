@@ -21,6 +21,16 @@ test('26 pieces, numbered 1 to 26, each with a name, a what, a tool and a slug',
 	)
 })
 
+test('every piece has a French name, all distinct', () => {
+	const names = PIECES.map((p) => p.nameFr)
+	for (const piece of PIECES)
+		assert.ok(piece.nameFr && piece.nameFr.trim().length > 0, `piece ${piece.id} has no nameFr`)
+	assert.deepEqual(
+		names.filter((n, i) => names.indexOf(n) !== i),
+		[],
+	)
+})
+
 test('8 types', () => {
 	assert.deepEqual(TYPES, ['bugfix', 'feature', 'app', 'refactor', 'migration', 'research', 'ops', 'docs'])
 })

@@ -123,7 +123,7 @@ export function buildCards(design) {
 			context: `Plan de type **${escape(kind)}**. Les ${inCount} pièces cochées sont dans le plan ; les autres en sont sorties, chacune avec sa raison. **Coche une pièce sortie si tu la veux** : elle sera faite avant l’approbation. Décoche une pièce dont tu ne veux pas.`,
 			multi: true,
 			options: rows.map(({ id, pick, why }) => {
-				const name = escape(PIECES[id - 1].name)
+				const name = escape(PIECES[id - 1].nameFr)
 				const into = pick === 'in'
 				const label = into ? `**${id} · ${name}**` : `**${id} · ${name}** — hors du plan, coche : je la veux`
 				return { id: `p${id}`, pre: into, label, why: escape(why) }
@@ -139,7 +139,7 @@ export function buildCards(design) {
 		const card = {
 			id: `piece-${id}`,
 			from: 'Les images du plan',
-			title: `${id} · ${escape(PIECES[id - 1].name)}`,
+			title: `${id} · ${escape(PIECES[id - 1].nameFr)}`,
 			context: text || 'Rien d’écrit sous cette pièce.',
 			options: VERDICTS,
 			files,

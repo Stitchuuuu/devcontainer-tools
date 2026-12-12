@@ -102,8 +102,11 @@ test('page writes the cards in order : the pick with 26 pieces, the visual piece
 		pick.options.filter((o) => o.pre).map((o) => o.id),
 		ins,
 	)
-	assert.match(pick.options[3].label, /4 · Proposals compared<\/strong> — hors du plan, coche : je la veux/)
+	assert.match(pick.options[3].label, /4 · Propositions comparées<\/strong> — hors du plan, coche : je la veux/)
 	assert.equal(pick.options[3].why, 'only one viable way')
+	assert.match(pick.options[19].label, /20 · Critères d&#39;acceptation/)
+	assert.equal(cards[1].title, '7 · Modèle de données')
+	assert.equal(cards[2].title, '10 · Maquettes filaires')
 	assert.deepEqual(
 		cards[2].options.map((o) => o.id),
 		['ok', 'change', 'question'],
