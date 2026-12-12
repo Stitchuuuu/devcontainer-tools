@@ -7,8 +7,12 @@
 //   init  <plan-dir> --type … --facts … [--docs <app docs dir>] [--title …] [--force]
 //                                                  writes <plan-dir>/design/DESIGN.md
 //   check <DESIGN.md>                              the closing check
+//   page  <plan-dir> [--pages <dir>]               the validation page of a checked DESIGN.md
+//   approved <plan-dir>                            exit 0 when Kev's answers approve the plan
+//   done  <plan-dir> <card-id> "<what changed>"    the card's « Fait », for Kev to re-validate
 //
-// Exit 0 done, 1 the check found breaches, 2 a bad call or a bad facts file.
+// Exit 0 done, 1 the check found breaches or the plan is not approved, 2 a bad
+// call or a bad facts file.
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -16,7 +20,8 @@ import { parseArgs } from 'node:util'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { PIECES, PROMOTED } from './catalogue.mjs'
 import { parseTypes, readFacts, pick, renderTable, factsTemplate } from './pick.mjs'
-import { check, formatBreach } from './check.mjs'
+import { check, formatBreach, parseDesign } from './check.mjs'
+import { BASE_URL, PAGES, addToPlanPages, blockers, buildCards, cardsModule, planSlug } from './validation.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const TEMPLATES = path.join(HERE, 'templates')
@@ -24,7 +29,10 @@ const USAGE = `usage :
   plan-design.mjs facts [--type t[,t]]
   plan-design.mjs pick  --type t[,t] --facts facts.json [--json]
   plan-design.mjs init  <plan-dir> --type t[,t] --facts facts.json [--docs <app docs dir>] [--title <title>] [--force]
-  plan-design.mjs check <DESIGN.md>`
+  plan-design.mjs check <DESIGN.md>
+  plan-design.mjs page <plan-dir> [--pages <review drafts dir>]
+  plan-design.mjs approved <plan-dir>
+  plan-design.mjs done <plan-dir> <card-id> "<what changed>"`
 
 /**
  * Replace every {{key}} of a template ; an unknown key is a bug of the template
@@ -84,6 +92,68 @@ export function renderDesign(result, options) {
 }
 
 /**
+ * A plan's DESIGN.md, read and parsed, with the title of its first line
+ * @param {string} planDir
+ * @returns {{file: string, text: string, title: string, design: import('./check.mjs').Design}}
+ */
+function readDesign(planDir) {
+	const file = path.resolve(planDir, 'design', 'DESIGN.md')
+	if (!fs.existsSync(file)) throw new Error(`${file} does not exist — run init first`)
+	const text = fs.readFileSync(file, 'utf8')
+	const head = /^#\s+Design\s+—\s+(.+)$/m.exec(text)
+	return { file, text, title: head ? head[1].trim() : planSlug(planDir), design: parseDesign(text) }
+}
+
+/**
+ * Write the validation page of a checked plan, its stub on the review server
+ * and its address in `wtf plan pages`
+ * @param {string} planDir
+ * @param {string} pages  The review server's drafts folder
+ * @returns {number}  The exit code
+ */
+function writePage(planDir, pages) {
+	const { file, text, title, design } = readDesign(planDir)
+	const breaches = check(text)
+	if (breaches.length) {
+		for (const breach of breaches) console.log(formatBreach(file, breach))
+		console.error(`${breaches.length} breach${breaches.length > 1 ? 'es' : ''} — the plan is not shown`)
+		return 1
+	}
+	const dir = path.join(path.dirname(file), 'validation')
+	const slug = `${planSlug(planDir)}-design`
+	const url = `${BASE_URL}${slug}/`
+	const cards = buildCards(design)
+	const html = title.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+	fs.mkdirSync(dir, { recursive: true })
+	fs.writeFileSync(path.join(dir, 'cards.mjs'), cardsModule(title, cards))
+	fs.writeFileSync(
+		path.join(dir, 'page.html'),
+		fill(fs.readFileSync(path.join(TEMPLATES, 'validation', 'page.html'), 'utf8'), { title: html }),
+	)
+	fs.copyFileSync(path.join(TEMPLATES, 'validation', 'draft.mjs'), path.join(dir, 'draft.mjs'))
+	const stub = path.join(pages, slug)
+	fs.mkdirSync(stub, { recursive: true })
+	const target = path.join(dir, 'draft.mjs')
+	fs.writeFileSync(
+		path.join(stub, 'draft.mjs'),
+		`// The validation page of the plan « ${title.replace(/\n/g, ' ')} » : ${dir}.
+import { statSync } from 'node:fs'
+const PAGE = ${JSON.stringify(target)}
+export async function handle(req, res, path) {
+	const mod = await import(\`file://\${PAGE}?t=\${statSync(PAGE).mtimeMs}\`)
+	return mod.handle(req, res, path)
+}
+`,
+	)
+	const wtf = addToPlanPages(planDir, url, title)
+	// Piece 26 of DESIGN.md gets the address it was waiting for.
+	if (/^- Page : TBD$/m.test(text)) fs.writeFileSync(file, text.replace(/^- Page : TBD$/m, `- Page : \`${url}\``))
+	console.log(`${url}  ${cards.length} cards — ${dir}`)
+	console.log(`wtf plan pages : ${wtf}`)
+	return 0
+}
+
+/**
  * Run one command line
  * @param {string[]} argv  Without node and the script
  * @returns {number}  The exit code
@@ -99,6 +169,7 @@ export function main(argv) {
 			title: { type: 'string' },
 			json: { type: 'boolean' },
 			force: { type: 'boolean' },
+			pages: { type: 'string' },
 		},
 	})
 	const [command, target] = positionals
@@ -134,6 +205,35 @@ export function main(argv) {
 		if (breaches.length)
 			console.error(`${breaches.length} breach${breaches.length > 1 ? 'es' : ''} — the plan is not shown`)
 		return breaches.length ? 1 : 0
+	}
+	if (command === 'page') {
+		if (!target) throw new Error('page needs the plan directory')
+		return writePage(target, values.pages ? path.resolve(values.pages) : PAGES)
+	}
+	if (command === 'approved') {
+		if (!target) throw new Error('approved needs the plan directory')
+		const { file, design } = readDesign(target)
+		const saved = path.join(path.dirname(file), 'validation', 'answers.json')
+		const answers = fs.existsSync(saved) ? JSON.parse(fs.readFileSync(saved, 'utf8')) : {}
+		if (!fs.existsSync(saved)) console.log('no answer saved yet')
+		const lines = blockers(design, answers)
+		for (const line of lines) console.log(line)
+		if (!lines.length) console.log('approved')
+		return lines.length ? 1 : 0
+	}
+	if (command === 'done') {
+		const [, , card, what] = positionals
+		if (!target || !card || !what) throw new Error('done needs the plan directory, a card id and what changed')
+		const { file, design } = readDesign(target)
+		const ids = buildCards(design).map((c) => c.id)
+		if (!ids.includes(card)) throw new Error(`no card « ${card} » — the cards : ${ids.join(', ')}`)
+		const saved = path.join(path.dirname(file), 'validation', 'done.json')
+		const done = fs.existsSync(saved) ? JSON.parse(fs.readFileSync(saved, 'utf8')) : {}
+		done[card] = what
+		fs.mkdirSync(path.dirname(saved), { recursive: true })
+		fs.writeFileSync(saved, JSON.stringify(done, null, '\t'))
+		console.log(`${card} : Fait — Kev re-validates it on the page`)
+		return 0
 	}
 	throw new Error(command ? `unknown command « ${command} »` : 'a command is needed')
 }

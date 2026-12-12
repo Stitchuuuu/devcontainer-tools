@@ -124,7 +124,11 @@ test('init for an app : the five pieces that outlive the plan each ask for their
 	for (const page of ['ARCHITECTURE.md', 'DATA.md', 'FLOWS.md', 'STACK.md', 'WHERE.md']) {
 		assert.ok(text.includes(`- Page : TBD — the link to the app's committed \`docs/${page}\``), page)
 	}
-	assert.match(text, /<!-- maintainability-defaults:start -->\n<!-- maintainability-defaults:end -->/)
+	// The maintainability defaults fill the slot, as plain lines the check reads.
+	assert.match(
+		text,
+		/<!-- maintainability-defaults:start -->\n### Documentation of this app\n[\s\S]*\n### Layout of this app\n[\s\S]*\n### Web pages of this app\n[\s\S]*\n<!-- maintainability-defaults:end -->/,
+	)
 })
 
 test('init for a research plan writes the short form under the heading', () => {

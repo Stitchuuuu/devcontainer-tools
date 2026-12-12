@@ -1,0 +1,194 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Validation — {{title}}</title>
+<style>
+	:root {
+		--bg: #0e1020; --card: #171a33; --line: #2a2f5c; --text: #e6e8ff; --dim: #9aa0d0;
+		--accent: #ffcc40; --ok: #5aeb96;
+		color-scheme: dark;
+	}
+	* { box-sizing: border-box }
+	body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 system-ui, sans-serif; padding: 24px 16px 80px }
+	main { max-width: 880px; margin: 0 auto }
+	h1 { font-size: 22px; margin: 0 0 6px }
+	.intro { color: var(--dim); margin: 0 0 24px }
+	.card { scroll-margin-top: 96px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin: 0 0 22px }
+	.from { color: var(--dim); font-size: 13px }
+	.card h2 { font-size: 18px; margin: 4px 0 10px }
+	.picture { margin: 12px 0 }
+	.picture iframe, .picture img { width: 100%; height: 560px; border: 1px solid var(--line); border-radius: 6px; background: #fff }
+	.picture figcaption { color: var(--dim); font-size: 13px; margin-top: 4px }
+	a { color: var(--accent) }
+	label.option { display: grid; grid-template-columns: 22px 1fr; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; margin: 8px 0; cursor: pointer }
+	label.option:has(input:checked) { border-color: var(--accent); background: #22264a }
+	.why { color: var(--dim); font-size: 14px; display: block; margin-top: 2px }
+	.rec { color: var(--accent); font-weight: 600; font-size: 13px; margin-left: 6px }
+	.applied { font-size: 14px; color: var(--dim); margin: 10px 0 }
+	.applied b { color: var(--text) }
+	.done { border-left: 3px solid var(--ok); padding-left: 10px; margin: 10px 0 }
+	textarea { width: 100%; min-height: 64px; background: #0f1229; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px; font: inherit }
+	code { background: #0f1229; padding: 1px 5px; border-radius: 4px; font-size: 0.92em }
+	header { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 2; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: -24px -16px 20px; padding: 10px 16px; background: #1d2142; border-bottom: 1px solid var(--line); font-size: 14px }
+	header b { font-weight: 600 }
+	#saved { margin-left: auto; color: var(--dim); font-size: 13px }
+	.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden }
+	.seg button, #fresh { font: inherit; color: inherit; background: none; border: 0; padding: 4px 10px; cursor: pointer }
+	.seg button[aria-pressed=true] { background: var(--text); color: var(--bg) }
+	#fresh { border: 1px solid var(--accent); color: var(--accent); border-radius: 9px }
+	body.todo .card.answered { display: none }
+	.ok { font: inherit; font-weight: 600; color: var(--bg); background: var(--accent); border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer }
+	.card.answered .ok { background: none; color: var(--accent); border: 1px solid var(--accent) }
+	.card.answered { border-color: var(--ok) }
+	.ok-said { margin-left: 10px; color: var(--ok); font-weight: 600 }
+</style>
+<header>
+	<b id="count">Chargement…</b>
+	<span class="seg" role="group" aria-label="Filtre"><button data-filter="all" aria-pressed="true">Toutes</button><button data-filter="todo" aria-pressed="false">Sans réponse</button></span>
+	<button id="fresh" hidden></button>
+	<span id="saved">Chargement…</span>
+</header>
+<main>
+	<h1>Validation du plan — {{title}}</h1>
+	<p class="intro">Le plan avant qu'il démarre : ses pièces, ses images, son périmètre, puis « go ». Mets « à changer » ou « question » avec une note sur ce qui ne te va pas : la carte revient avec « Fait » et tu revalides ici. Tout s'enregistre tout seul.</p>
+	<div id="cards"></div>
+	<section class="card">
+		<h2>Autre chose ?</h2>
+		<textarea data-note="all" placeholder="Une remarque qui ne rentre dans aucune carte"></textarea>
+	</section>
+</main>
+<script>
+	const box = document.getElementById('cards')
+	const saved = document.getElementById('saved')
+	let state = { choices: {}, notes: {} }
+	let timer = null
+	let known = []
+	let pending = null
+	const count = document.getElementById('count')
+	const fresh = document.getElementById('fresh')
+	const answered = (id) => Boolean(state.choices[id] || state.notes[id]?.trim())
+
+	function tally() {
+		let yes = 0
+		for (const id of known) {
+			const on = answered(id)
+			if (on) yes++
+			document.getElementById(id)?.classList.toggle('answered', on)
+			const ok = document.querySelector(`[data-ok="${id}"]`)
+			if (ok) ok.textContent = on ? 'Validé — cliquer pour revalider' : 'Valider la sélection'
+		}
+		const total = known.length
+		count.textContent = `${yes} réponse${yes > 1 ? 's' : ''} sur ${total} · ${total - yes} à répondre`
+	}
+
+	// Zero answers lost : every change is kept in this browser first, then sent ; whatever the server
+	// did not take is sent again as soon as it answers (server not started yet, stopped, restarted).
+	const KEY = 'orch-questions:' + location.pathname
+	const readLocal = () => { try { return JSON.parse(localStorage.getItem(KEY)) } catch { return null } }
+	const writeLocal = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)) } catch {} }
+
+	async function push() {
+		const kept = readLocal()
+		try {
+			const r = await fetch('save', { method: 'POST', body: JSON.stringify(state) })
+			if (!r.ok) throw new Error(r.status)
+			if (kept) writeLocal({ ...kept, pending: false })
+			saved.textContent = 'Enregistré ' + new Date().toLocaleTimeString()
+		} catch {
+			saved.textContent = 'Gardé sur cet appareil — envoyé dès que le serveur répond'
+		}
+	}
+
+	function save() {
+		clearTimeout(timer)
+		writeLocal({ choices: state.choices, notes: state.notes, cards: readLocal()?.cards, pending: true })
+		saved.textContent = 'Enregistrement…'
+		timer = setTimeout(push, 400)
+	}
+	setInterval(() => { if (readLocal()?.pending) push() }, 5000)
+
+	function render(cards) {
+		known = cards.map((c) => c.id)
+		box.innerHTML = cards.map((c) => `
+			<section class="card" id="${c.id}">
+				<div class="from">${c.from}</div>
+				<h2>${c.title}</h2>
+				<p>${c.context}</p>
+				${c.picture ? `<figure class="picture"><iframe src="file/${c.picture.src}" loading="lazy"></iframe><figcaption>${c.picture.caption} · <a href="file/${c.picture.src}" target="_blank">ouvrir en grand</a></figcaption></figure>` : ''}
+				${c.options.map((o) => `
+					<label class="option">
+						${c.multi
+							? `<input type="checkbox" name="${c.id}" value="${o.id}" ${(state.choices[c.id] ?? (c.options.some((x) => x.pre) ? c.options.filter((x) => x.pre) : c.options).map((x) => x.id)).includes(o.id) ? 'checked' : ''}>`
+							: `<input type="radio" name="${c.id}" value="${o.id}" ${state.choices[c.id] === o.id ? 'checked' : ''}>`}
+						<span>${o.label}${o.rec ? '<span class="rec">recommandé</span>' : ''}<span class="why">${o.why}</span></span>
+					</label>`).join('')}
+				${c.multi ? `<button type="button" class="ok" data-ok="${c.id}">Valider la sélection</button>` : ''}
+				<p class="applied"><b>Sans réponse de ta part</b> : ${c.applied}</p>
+				${c.done ? `<p class="done"><b>Fait</b> : ${c.done}</p>` : ''}
+				<textarea data-note="${c.id}" placeholder="Une précision, une autre idée…"></textarea>
+			</section>`).join('')
+		for (const t of document.querySelectorAll('textarea[data-note]')) t.value = state.notes[t.dataset.note] ?? ''
+		tally()
+	}
+
+	// New cards come in while the page is open : say how many, render only on a click (never under a note being typed).
+	setInterval(async () => {
+		const cards = await fetch('data').then((r) => r.json()).catch(() => null)
+		if (!cards) return
+		const added = cards.filter((c) => !known.includes(c.id))
+		if (!added.length) return
+		pending = { cards, first: added[0].id }
+		fresh.textContent = added.length > 1 ? added.length + ' nouvelles questions — y aller' : 'Une nouvelle question — y aller'
+		fresh.hidden = false
+	}, 15000)
+	fresh.addEventListener('click', () => {
+		if (!pending) return
+		render(pending.cards)
+		document.getElementById(pending.first)?.scrollIntoView({ behavior: 'smooth' })
+		pending = null
+		fresh.hidden = true
+	})
+	document.querySelector('.seg').addEventListener('click', (e) => {
+		const f = e.target.dataset?.filter
+		if (!f) return
+		for (const b of document.querySelectorAll('.seg button')) b.setAttribute('aria-pressed', String(b === e.target))
+		document.body.classList.toggle('todo', f === 'todo')
+	})
+
+	document.addEventListener('change', (e) => {
+		if (e.target.type === 'radio') { state.choices[e.target.name] = e.target.value; tally(); save() }
+		// A multi card : every box starts ticked ; the first change records the whole set kept.
+		if (e.target.type === 'checkbox') {
+			state.choices[e.target.name] = [...document.querySelectorAll(`input[name="${e.target.name}"]:checked`)].map((i) => i.value)
+			tally(); save()
+		}
+	})
+	// A multi card whose pre-ticked set already suits : « Valider la sélection » records it as is.
+	document.addEventListener('click', (e) => {
+		const id = e.target.dataset?.ok
+		if (!id) return
+		state.choices[id] = [...document.querySelectorAll(`input[name="${id}"]:checked`)].map((i) => i.value)
+		tally(); save()
+		const said = e.target.nextElementSibling?.classList.contains('ok-said') ? e.target.nextElementSibling : e.target.insertAdjacentElement('afterend', Object.assign(document.createElement('span'), { className: 'ok-said' }))
+		said.textContent = `Choix enregistré (${state.choices[id].length} coché${state.choices[id].length > 1 ? 's' : ''}) à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+	})
+	document.addEventListener('input', (e) => {
+		if (e.target.dataset.note) { state.notes[e.target.dataset.note] = e.target.value; tally(); save() }
+	})
+
+	Promise.all([fetch('state').then((r) => r.json()), fetch('data').then((r) => r.json())]).then(([s, cards]) => {
+		const kept = readLocal()
+		// Answers given while the server was away win over the server's older copy.
+		state = kept?.pending ? { choices: kept.choices ?? {}, notes: kept.notes ?? {} } : { choices: s.choices ?? {}, notes: s.notes ?? {} }
+		writeLocal({ ...state, cards, pending: Boolean(kept?.pending) })
+		render(cards)
+		saved.textContent = 'Prêt'
+		if (kept?.pending) push()
+	}).catch(() => {
+		const kept = readLocal()
+		if (!kept?.cards) { saved.textContent = 'Serveur arrêté, rien en mémoire sur cet appareil'; return }
+		state = { choices: kept.choices ?? {}, notes: kept.notes ?? {} }
+		render(kept.cards)
+		saved.textContent = 'Hors ligne : tes réponses restent ici et partiront toutes seules'
+	})
+</script>

@@ -1,0 +1,235 @@
+// The validation page and its reading : page, approved and done through the
+// command line, on the clean fixture copied into a temp plan ; the page's own
+// draft.mjs is called as the review server calls it, with no server.
+
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { parseDesign } from '../check.mjs'
+import { addToPlanPages, planSlug } from '../validation.mjs'
+
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+const CLI = path.join(HERE, '..', 'plan-design.mjs')
+const CLEAN = fs.readFileSync(path.join(HERE, 'fixtures', 'clean.md'), 'utf8')
+const ANSWERS = path.join(HERE, 'fixtures', 'answers')
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'plan-design-page-'))
+const PAGES = path.join(TMP, 'pages')
+const URL = 'http://localhost:25100/drafts/prets-photo-design/'
+test.after(() => fs.rmSync(TMP, { recursive: true, force: true }))
+
+/**
+ * Run the program
+ * @param {...string} args
+ * @returns {{status: number, stdout: string, stderr: string}}
+ */
+function run(...args) {
+	const { status, stdout, stderr } = spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8' })
+	return { status, stdout, stderr }
+}
+
+/**
+ * A plan folder under TMP/<name>/plans/prets-photo holding `design`, its page written
+ * @param {string} name
+ * @param {string} [design]  The DESIGN.md text, the clean fixture by default
+ * @returns {string}  The plan folder
+ */
+function plan(name, design = CLEAN) {
+	const dir = path.join(TMP, name, 'plans', 'prets-photo')
+	fs.mkdirSync(path.join(dir, 'design', 'wireframes'), { recursive: true })
+	fs.writeFileSync(path.join(dir, 'design', 'DESIGN.md'), design)
+	fs.writeFileSync(path.join(dir, 'design', 'wireframes', 'add-phone.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+	const { status, stderr } = run('page', dir, '--pages', PAGES)
+	assert.equal(status, 0, stderr)
+	return dir
+}
+
+/**
+ * One request to the plan's draft.mjs, answered into a plain object
+ * @param {string} dir  The plan folder
+ * @param {string} url  The path under the page's prefix
+ * @param {string} [body]  Sent as a POST when given
+ * @returns {Promise<{code: number, body: string}>}
+ */
+async function request(dir, url, body) {
+	const draft = path.join(dir, 'design', 'validation', 'draft.mjs')
+	const { handle } = await import(`${pathToFileURL(draft).href}?t=${Date.now()}`)
+	const req = {
+		method: body === undefined ? 'GET' : 'POST',
+		[Symbol.asyncIterator]: async function* () {
+			if (body !== undefined) yield body
+		},
+	}
+	const out = { code: 0, body: '' }
+	const res = { writeHead: (code) => (out.code = code), end: (text) => (out.body = String(text)) }
+	await handle(req, res, url)
+	return out
+}
+
+/**
+ * `approved` on a plan whose answers file is one of the fixtures
+ * @param {string} dir
+ * @param {string} fixture  File name under fixtures/answers/
+ * @returns {{status: number, lines: string[]}}
+ */
+function approved(dir, fixture) {
+	fs.copyFileSync(path.join(ANSWERS, fixture), path.join(dir, 'design', 'validation', 'answers.json'))
+	const { status, stdout } = run('approved', dir)
+	return { status, lines: stdout.trim().split('\n') }
+}
+
+test('page writes the cards in order : the pick with 26 pieces, the visual pieces, scope, go', async () => {
+	const dir = plan('order')
+	const { stdout } = run('page', dir, '--pages', PAGES)
+	assert.match(stdout, new RegExp(`^${URL}  5 cards`))
+	const { body, code } = await request(dir, '/data')
+	assert.equal(code, 200)
+	const cards = JSON.parse(body)
+	assert.deepEqual(
+		cards.map((c) => c.id),
+		['pick', 'piece-7', 'piece-10', 'scope', 'go'],
+	)
+	const pick = cards[0]
+	assert.equal(pick.multi, true)
+	assert.equal(pick.options.length, 26)
+	const ins = parseDesign(CLEAN)
+		.rows.filter((r) => r.pick === 'in')
+		.map((r) => `p${r.id}`)
+	assert.deepEqual(
+		pick.options.filter((o) => o.pre).map((o) => o.id),
+		ins,
+	)
+	assert.match(pick.options[3].label, /4 · Proposals compared<\/strong> — hors du plan, coche : je la veux/)
+	assert.equal(pick.options[3].why, 'only one viable way')
+	assert.deepEqual(
+		cards[2].options.map((o) => o.id),
+		['ok', 'change', 'question'],
+	)
+	assert.deepEqual(cards[2].picture, { src: 'wireframes%2Fadd-phone.svg', caption: 'phone' })
+	assert.match(cards[3].context, /Several photos per loan → backlog/)
+	assert.match(cards[3].context, /the gate passes — check/)
+	assert.deepEqual(
+		cards[3].options.map((o) => o.id),
+		['ok', 'move-in'],
+	)
+	assert.deepEqual(
+		cards[4].options.map((o) => o.id),
+		['go', 'wait'],
+	)
+})
+
+test('page writes the stub, the address in wtf plan pages once, and the one of piece 26', () => {
+	const dir = plan('stub')
+	run('page', dir, '--pages', PAGES)
+	const stub = fs.readFileSync(path.join(PAGES, 'prets-photo-design', 'draft.mjs'), 'utf8')
+	assert.ok(stub.includes(JSON.stringify(path.join(dir, 'design', 'validation', 'draft.mjs'))))
+	const wtf = fs.readFileSync(path.join(dir, '.wtfcmd.yaml'), 'utf8')
+	assert.match(wtf, /^- group: plan\n {2}name: pages\n/m)
+	assert.equal(wtf.split(URL).length, 2, 'the address is written once, even on a second run')
+	assert.match(
+		fs.readFileSync(path.join(dir, 'design', 'DESIGN.md'), 'utf8'),
+		/^- Page : `http:\/\/localhost:25100\/drafts\/prets-photo-design\/`$/m,
+	)
+})
+
+test('a stray quote, a <tag> or a code span in DESIGN.md never breaks the page', async () => {
+	const design = CLEAN.replace(
+		'# Design — Prêts — a photo on a loan',
+		"# Design — Prêts — l'objet d'un « prêt »",
+	).replace('only one viable way', 'only one <i>viable</i> way, Kev\'s "call" `<b>`')
+	const dir = plan('quote', design)
+	const { code, body } = await request(dir, '/data')
+	assert.equal(code, 200)
+	assert.equal(
+		JSON.parse(body)[0].options[3].why,
+		'only one &lt;i&gt;viable&lt;/i&gt; way, Kev&#39;s &quot;call&quot; <code>&lt;b&gt;</code>',
+	)
+	assert.match((await request(dir, '/')).body, /<title>Validation — Prêts — l'objet d'un « prêt »<\/title>/)
+})
+
+test('the page serves the files its cards link, and nothing else', async () => {
+	const dir = plan('files')
+	assert.equal((await request(dir, '/file/wireframes/add-phone.svg')).code, 200)
+	assert.equal((await request(dir, '/file/DESIGN.md')).code, 404)
+	assert.equal((await request(dir, '/file/../../../../../etc/passwd')).code, 404)
+})
+
+test('page refuses a DESIGN.md the closing check refuses', () => {
+	const dir = path.join(TMP, 'tbd', 'plans', 'prets-photo')
+	fs.mkdirSync(path.join(dir, 'design'), { recursive: true })
+	fs.writeFileSync(path.join(dir, 'design', 'DESIGN.md'), CLEAN.replace('only one viable way', 'TBD'))
+	const { status, stderr } = run('page', dir, '--pages', PAGES)
+	assert.equal(status, 1)
+	assert.match(stderr, /the plan is not shown/)
+	assert.equal(fs.existsSync(path.join(dir, 'design', 'validation')), false)
+})
+
+test('approved : every card ok and go ticked → 0', () => {
+	const { status, lines } = approved(plan('ok'), 'all-ok.json')
+	assert.equal(status, 0)
+	assert.deepEqual(lines, ['approved'])
+})
+
+test('approved : one card on « à changer » → 1, naming it with its note', () => {
+	const { status, lines } = approved(plan('change'), 'one-change.json')
+	assert.equal(status, 1)
+	assert.deepEqual(lines, ['piece-10 : à changer — « Le bouton photo plus haut »'])
+})
+
+test('approved : an out piece ticked → listed as to produce before approval', () => {
+	const { status, lines } = approved(plan('ticked'), 'out-ticked.json')
+	assert.equal(status, 1)
+	assert.deepEqual(lines, ['pick : piece 4 Proposals compared — wanted by Kev, to produce before approval'])
+})
+
+test('approved : a question, a scope to widen and no go → one line each', () => {
+	const { status, lines } = approved(plan('nogo'), 'no-go.json')
+	assert.equal(status, 1)
+	assert.deepEqual(lines, [
+		'piece-7 : question — « Pourquoi une data URL ? »',
+		'scope : en rentrer une',
+		'go : not ticked',
+	])
+})
+
+test('approved reads what the page saved', async () => {
+	const dir = plan('saved')
+	assert.equal(run('approved', dir).status, 1, 'nothing saved yet')
+	const state = JSON.parse(fs.readFileSync(path.join(ANSWERS, 'all-ok.json'), 'utf8'))
+	assert.equal((await request(dir, '/save', JSON.stringify(state))).code, 200)
+	assert.equal(run('approved', dir).status, 0)
+	assert.match(
+		fs.readFileSync(path.join(dir, 'design', 'validation', 'ANSWERS.md'), 'utf8'),
+		/\*\*Ton choix\*\* : \*\*Go\*\*/,
+	)
+})
+
+test('done fills the card « Fait » on the page ; an unknown card is a bad call', async () => {
+	const dir = plan('done')
+	assert.equal(run('done', dir, 'piece-10', 'Le bouton est en haut').status, 0)
+	const cards = JSON.parse((await request(dir, '/data')).body)
+	assert.equal(cards[2].done, 'Le bouton est en haut')
+	assert.equal(cards[1].done, '')
+	const bad = run('done', dir, 'nope', 'x')
+	assert.equal(bad.status, 2)
+	assert.match(bad.stderr, /no card « nope » — the cards : pick, piece-7, piece-10, scope, go/)
+})
+
+test('the address goes into the nearest wtf plan pages, after « À répondre : »', () => {
+	const root = path.join(TMP, 'parent')
+	const dir = path.join(root, 'plans', 'x', 'release')
+	fs.mkdirSync(dir, { recursive: true })
+	const yaml =
+		'- group: plan\n  name: pages\n  cmd: |\n    cd somewhere\n    echo "À répondre :"\n    echo "  http://a/"\n'
+	fs.writeFileSync(path.join(root, 'plans', 'x', '.wtfcmd.yaml'), yaml)
+	assert.equal(addToPlanPages(dir, 'http://b/', 'B'), path.join(root, 'plans', 'x', '.wtfcmd.yaml'))
+	assert.equal(
+		fs.readFileSync(path.join(root, 'plans', 'x', '.wtfcmd.yaml'), 'utf8'),
+		yaml.replace('"À répondre :"\n', '"À répondre :"\n    echo "  http://b/  validation du plan B"\n'),
+	)
+	assert.equal(fs.existsSync(path.join(dir, '.wtfcmd.yaml')), false)
+	assert.equal(planSlug(dir), 'x-release')
+})

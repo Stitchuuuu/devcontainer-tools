@@ -89,7 +89,25 @@ Exit 0, or 1 with one line per breach (`file:line piece N Name : what`) :
 - an open question that is neither `→ card : <id>` nor `→ spike : session <id>` (no question :
   `- none` under `### Open questions`).
 
-**A plan that fails the check is not shown.** Then hand over to `/prepare-plan`.
+**A plan that fails the check is not shown.**
+
+**6. Show it to Kev, read his answer.** A plan with a picture or a choice for Kev gets its
+validation page ; a text-only plan (bugfix, ops) skips it.
+
+```bash
+node $PD page <plan-dir>                      # writes design/validation/, prints the address
+node $PD approved <plan-dir>                  # exit 0 only when Kev approved
+node $PD done <plan-dir> <card-id> "<what>"   # after a change : the card shows « Fait »
+```
+
+`page` refuses a plan the check refuses. It writes the cards in order — the pick (every `out`
+line tickable « je la veux »), one card per visual piece with its picture (`ok` / `à changer` /
+`question`), the scope (`ok` / `en rentrer une`), « go » — the server stub under
+`apps/cours-kevledev/.tmp/<plan>-design/` and the address in the plan's `wtf plan pages`.
+`approved` prints one line per blocking card : a card on « à changer » or « question », a scope
+to widen, a piece ticked in or out that is not settled in `DESIGN.md`, « go » not ticked. After a
+change, `done` fills the card's « Fait » and Kev re-validates on the same page. Then hand over to
+`/prepare-plan`.
 
 ## Who draws what
 
@@ -111,4 +129,5 @@ picture is an HTML / inline SVG page, and `.excalidraw` keeps the plain technica
 - `catalogue.mjs` — the 26 pieces, the default of each per type, the 13 facts
 - `pick.mjs` — the pick rule ; `check.mjs` — the closing check ; `plan-design.mjs` — the commands
 - `templates/DESIGN.md`, `templates/pieces/NN-<piece>.md` — what `init` writes
+- `validation.mjs` — the page's cards and the reading of the answers ; `templates/validation/` — the page `page` copies
 - `test/` — `node --test` from this folder
