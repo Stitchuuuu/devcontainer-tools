@@ -1,0 +1,45 @@
+// What the test files share : where things are, how a program is run, and a
+// throw-away copy of a fixture.
+
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+export const FIXTURES = path.join(ROOT, 'tests/fixtures')
+export const GATE = path.join(ROOT, 'kit/tools/gate')
+
+/**
+ * Runs a program with node and returns what it printed and its exit code.
+ * @param {string} cwd
+ * @param {string} program
+ * @param {string[]} args
+ * @returns {{ code: number | null, out: string, err: string }}
+ */
+export function run(cwd, program, args = []) {
+	const result = spawnSync(process.execPath, [program, ...args], { cwd, encoding: 'utf8' })
+	return { code: result.status, out: result.stdout, err: result.stderr }
+}
+
+/**
+ * Copies a fixture into a fresh temporary folder, removed when the test ends.
+ * @param {import('node:test').TestContext} t
+ * @param {string} fixture Path under tests/fixtures
+ * @returns {string} The copy
+ */
+export function tempCopy(t, fixture) {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rule-gate-'))
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+	fs.cpSync(path.join(FIXTURES, fixture), dir, { recursive: true })
+	return dir
+}
+
+/**
+ * Gives a temporary app the skill's node_modules, as `npm install` would.
+ * @param {string} dir
+ */
+export function linkModules(dir) {
+	fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(dir, 'node_modules'), 'dir')
+}

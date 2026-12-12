@@ -1,0 +1,13 @@
+{
+	"name": "rule-gate",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"description": "The rule kit copied into each new app, and the CLI that installs and runs it.",
+	"scripts": {
+		"test": "node --test"
+	},
+	"devDependencies": {
+		"prettier": "3.10.2"
+	}
+}
