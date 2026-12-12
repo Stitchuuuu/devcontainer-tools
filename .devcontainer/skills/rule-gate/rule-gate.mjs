@@ -28,7 +28,8 @@ const HELP = `rule-gate.mjs <command> <app-dir>
 
   install <app-dir>
       Copies the kit into the app : tools/gate/ (the programs and their config),
-      docs/dev/rules/ (the rules, comments first) and .prettierrc. Adds the
+      docs/dev/rules/ (the five rules : comments, code style,
+      structure, tests, dependencies) and .prettierrc. Adds the
       \`format\`, \`style\` and \`gate\` scripts and the pinned prettier to its
       package.json, and a git pre-commit hook running \`gate.mjs --staged\`.
       An existing file or hook is never overwritten : it is listed, and nothing
