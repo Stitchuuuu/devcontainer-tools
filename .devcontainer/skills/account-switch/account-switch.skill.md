@@ -34,8 +34,8 @@ program does it, once, when nothing is live any more.
 
 `run` in order : it appends `stop account:<active>` to `<plan-dir>/CONTROL` ; waits — one line
 every 30 s naming who still runs — until the session registry is empty ; calls
-`claude-account use <slot>`, whose own guard still refuses if something is live ; removes its
-line and no other ; prints the newest `sessions/orchestrator-N.md` and what was written during
+`claude-account use <slot>`, whose own guard still refuses if something is live ; removes that
+line — whoever wrote it — and no other ; prints the newest `sessions/orchestrator-N.md` and what was written during
 the stop. A detached run logs to `<plan-dir>/account-switch.log`.
 
 Options, each one Kev's call :

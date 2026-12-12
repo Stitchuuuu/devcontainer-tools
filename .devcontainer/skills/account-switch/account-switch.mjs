@@ -45,7 +45,7 @@ const say = (msg) => console.log(`${new Date().toISOString().slice(11, 19)} ${ms
  * @param {string} dir the CLI's state folder
  * @returns {string} the slot ; `default` when the file is absent or not a name
  */
-export function activeSlot(dir) {
+function activeSlot(dir) {
 	let name = ''
 	try {
 		name = fs.readFileSync(path.join(dir, '.active-account'), 'utf8').trim().split(/\s+/)[0]
@@ -57,7 +57,7 @@ export function activeSlot(dir) {
  * The accounts `claude-account list` knows ; the e-mail column is never kept
  * @returns {Object<string, {signedIn: boolean}>|null} null when the tool cannot be run
  */
-export function knownSlots() {
+function knownSlots() {
 	const r = spawnSync('claude-account', ['list'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
 	if (r.error || r.status !== 0) return null
 	const slots = {}
@@ -102,7 +102,7 @@ function alive(pid) {
  * @param {string} dir the CLI's state folder
  * @returns {{pid: number, status: string, idleMin: number, id: string, name: string}[]}
  */
-export function liveSessions(dir) {
+function liveSessions(dir) {
 	const folder = path.join(dir, 'sessions')
 	let files = []
 	try {
@@ -146,7 +146,7 @@ function sessionLine(s) {
  * @param {{pid: number}[]} sessions
  * @returns {{pid: number}|null}
  */
-export function ownSession(sessions) {
+function ownSession(sessions) {
 	for (let pid = process.ppid; pid > 1; pid = +(procStat(pid, 1) ?? 0)) {
 		const hit = sessions.find((s) => s.pid === pid)
 		if (hit) return hit
@@ -160,7 +160,7 @@ export function ownSession(sessions) {
  * @param {string} line
  * @returns {boolean} true when the file did not exist before
  */
-export function addStop(file, line) {
+function addStop(file, line) {
 	const created = !fs.existsSync(file)
 	const lines = created ? [] : fs.readFileSync(file, 'utf8').split('\n')
 	if (lines.some((l) => l.trim() === line)) return created
@@ -178,7 +178,7 @@ export function addStop(file, line) {
  * @param {boolean} created
  * @returns {void}
  */
-export function removeStop(file, line, created) {
+function removeStop(file, line, created) {
 	if (!fs.existsSync(file)) return
 	const kept = fs
 		.readFileSync(file, 'utf8')
@@ -195,7 +195,7 @@ export function removeStop(file, line, created) {
  * @param {number} since ms ; files older than this are not handoffs of this stop
  * @returns {{next: string|null, written: string[]}}
  */
-export function relaunchList(planDir, since) {
+function relaunchList(planDir, since) {
 	let next = null
 	let best = -1
 	const written = []
@@ -226,7 +226,7 @@ export function relaunchList(planDir, since) {
  * @param {{dir: string, endIdle: boolean, timeoutMs: number, heartbeatMs: number}} o
  * @returns {Promise<{pid: number, status: string}[]>} the sessions still live at the timeout, or none
  */
-export function waitHandover(o) {
+function waitHandover(o) {
 	const { dir, endIdle, timeoutMs, heartbeatMs } = o
 	const started = Date.now()
 	const told = {}
@@ -263,6 +263,7 @@ export function waitHandover(o) {
 		}, heartbeatMs)
 		try {
 			watcher = fs.watch(path.join(dir, 'sessions'), check)
+			watcher.on('error', () => {})
 		} catch {}
 		check()
 	})
@@ -290,7 +291,8 @@ function context(v, needPlan) {
 	const plans = (v.plan || []).map((p) => path.resolve(p))
 	if (needPlan && !plans.length)
 		bad('--plan <plan-dir> is required : the CONTROL file that tells the orchestration to stop')
-	for (const p of plans) if (!fs.existsSync(p)) bad(`no such plan folder : ${p}`)
+	for (const p of plans)
+		if (!fs.statSync(p, { throwIfNoEntry: false })?.isDirectory()) bad(`no such plan folder : ${p}`)
 	const slots = knownSlots()
 	if (!slots) bad('`claude-account list` cannot be run here — nothing was touched')
 	const dir = localDir()
@@ -357,10 +359,12 @@ function detach(logFile) {
 async function cmdRun(v) {
 	const timeoutMs = Number(v.timeout ?? 1800) * 1000
 	const heartbeatMs = Number(v.heartbeat ?? 30) * 1000
-	if (!(timeoutMs > 0) || !(heartbeatMs > 0)) bad('--timeout and --heartbeat are seconds, above 0')
+	if (!(timeoutMs > 0) || !(heartbeatMs >= 50 && heartbeatMs <= 3600e3))
+		bad('--timeout is seconds above 0 ; --heartbeat is seconds, 0.05 to 3600')
 	const { dir, active, target, plans, sessions } = context(v, true)
 	if (target === active) return say(`already on « ${active} » : nothing to do`) ?? 0
 	const detached = process.env.ACCOUNT_SWITCH_DETACHED === '1'
+	delete process.env.ACCOUNT_SWITCH_DETACHED
 	if (v.detach && !detached) return detach(path.join(plans[0], 'account-switch.log'))
 	const own = detached ? null : ownSession(sessions)
 	if (own)
@@ -375,6 +379,12 @@ async function cmdRun(v) {
 		const file = c.file
 		c.created = addStop(file, stop)
 		say(`CONTROL <- \`${stop}\` (${file})`)
+	}
+	for (const sig of ['SIGINT', 'SIGTERM']) {
+		process.on(sig, () => {
+			say(`interrupted (${sig}) : nothing was switched ; CONTROL keeps \`${stop}\` — remove the line to resume`)
+			process.exit(1)
+		})
 	}
 	say(`waiting for ${sessions.length} live session(s) to end, at most ${timeoutMs / 1000} s`)
 	const left = await waitHandover({ dir, endIdle: Boolean(v['end-idle']), timeoutMs, heartbeatMs })
@@ -397,6 +407,7 @@ async function cmdRun(v) {
 	}
 	for (const c of controls) removeStop(c.file, stop, c.created)
 	say(`switched : « ${active} » -> « ${target} » ; \`${stop}\` removed from CONTROL`)
+	say('VS Code : no « Reload Window » needed — the extension follows the account by itself')
 	let next = ''
 	for (const p of plans) {
 		const list = relaunchList(p, since)

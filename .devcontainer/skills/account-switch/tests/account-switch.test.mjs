@@ -46,6 +46,7 @@ function world() {
 	const old = new Date(Date.now() - 3600e3)
 	for (const n of [9, 10, 11]) fs.utimesSync(path.join(plan, 'sessions', `orchestrator-${n}.md`), old, old)
 	const log = path.join(root, 'stub.log')
+	fs.accessSync(path.join(HERE, 'stub', 'claude-account'), fs.constants.X_OK)
 	const env = {
 		...process.env,
 		PATH: `${path.join(HERE, 'stub')}:${process.env.PATH}`,
@@ -78,7 +79,7 @@ function session(w, status, name) {
  * Start the program ; `seen(text)` resolves once its output holds the text
  * @param {string[]} args
  * @param {Object<string, string>} env
- * @returns {{done: Promise<{code: number, out: string}>, seen: (text: string) => Promise<void>}}
+ * @returns {{done: Promise<{code: number, out: string}>, seen: (text: string) => Promise<void>, child: import('node:child_process').ChildProcess}}
  */
 function start(args, env) {
 	const child = spawn(process.execPath, [CLI, ...args], { env, stdio: ['ignore', 'pipe', 'pipe'] })
@@ -107,7 +108,7 @@ function start(args, env) {
 			waiters.push({ text, resolve })
 			done.then(() => (out.includes(text) ? resolve() : reject(new Error(`ended without « ${text} » :\n${out}`))))
 		})
-	return { done, seen }
+	return { done, seen, child }
 }
 
 /**
@@ -230,7 +231,12 @@ test('inside a live session, run refuses without --detach', async () => {
 test('--detach returns at once and the switch happens when the session ends', async () => {
 	const w = world()
 	const s = session(w, 'busy', 'orch')
-	const r = await start(['run', '--to', 'default', '--plan', w.plan, '--detach', '--timeout', '5'], w.env).done
+	const marker = path.join(w.plan, 'then-ran')
+	const then = `echo "then[$ACCOUNT_SWITCH_DETACHED]" > ${marker}`
+	const r = await start(
+		['run', '--to', 'default', '--plan', w.plan, '--detach', '--timeout', '5', '--then', then],
+		w.env,
+	).done
 	assert.equal(r.code, 0)
 	assert.match(r.out, /detached, pid \d+ — log : .*account-switch\.log/)
 	const log = path.join(w.plan, 'account-switch.log')
@@ -243,6 +249,7 @@ test('--detach returns at once and the switch happens when the session ends', as
 		['use default | live:'],
 	)
 	assert.ok(!fs.existsSync(path.join(w.plan, 'CONTROL')))
+	assert.equal(await fileHolds(marker, 'then'), 'then[]\n', 'the detached marker leaked into --then')
 })
 
 test('--end-idle ends an idle session and never a busy one', async () => {
@@ -292,4 +299,47 @@ test('already on the target : nothing is written or called', async () => {
 	assert.match(r.out, /already on « meitogi »/)
 	assert.ok(!fs.existsSync(path.join(w.plan, 'CONTROL')))
 	assert.deepEqual(calls(w), ['list | live:'])
+})
+
+test('two plans both get the line and both lose it ; a line already there goes too', async () => {
+	const w = world()
+	const other = path.join(path.dirname(w.plan), 'other')
+	fs.mkdirSync(other)
+	fs.writeFileSync(path.join(other, 'CONTROL'), 'stop account:meitogi\nstop-at week 85\n')
+	const s = session(w, 'busy', 'orch')
+	const run = start(['run', '--to', 'default', '--plan', w.plan, '--plan', other], w.env)
+	await run.seen('waiting for 1 live session')
+	assert.equal(fs.readFileSync(path.join(w.plan, 'CONTROL'), 'utf8'), 'stop account:meitogi\n')
+	assert.equal(fs.readFileSync(path.join(other, 'CONTROL'), 'utf8'), 'stop account:meitogi\nstop-at week 85\n')
+	s.kill()
+	const r = await run.done
+	assert.equal(r.code, 0, r.out)
+	assert.ok(!fs.existsSync(path.join(w.plan, 'CONTROL')))
+	assert.equal(fs.readFileSync(path.join(other, 'CONTROL'), 'utf8'), 'stop-at week 85\n')
+})
+
+test('a plan that is not a folder, or a heartbeat out of range, is a bad call', async () => {
+	const w = world()
+	const file = path.join(w.plan, 'sessions', 'orchestrator-9.md')
+	const a = await start(['run', '--to', 'default', '--plan', w.plan, '--plan', file], w.env).done
+	assert.equal(a.code, 2)
+	assert.match(a.out, /no such plan folder : .*orchestrator-9\.md/)
+	const b = await start(['run', '--to', 'default', '--plan', w.plan, '--heartbeat', '9999999'], w.env).done
+	assert.equal(b.code, 2)
+	assert.match(b.out, /--heartbeat is seconds, 0\.05 to 3600/)
+	assert.ok(!fs.existsSync(path.join(w.plan, 'CONTROL')))
+	assert.equal(calls(w).filter((c) => c.startsWith('use')).length, 0)
+})
+
+test('interrupted while waiting, the run says the stop line stays', async () => {
+	const w = world()
+	session(w, 'busy', 'orch')
+	const run = start(['run', '--to', 'default', '--plan', w.plan], w.env)
+	await run.seen('waiting for 1 live session')
+	run.child.kill('SIGTERM')
+	const r = await run.done
+	assert.equal(r.code, 1)
+	assert.match(r.out, /interrupted \(SIGTERM\) : nothing was switched/)
+	assert.equal(fs.readFileSync(path.join(w.plan, 'CONTROL'), 'utf8'), 'stop account:meitogi\n')
+	assert.equal(calls(w).filter((c) => c.startsWith('use')).length, 0)
 })
