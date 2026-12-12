@@ -120,7 +120,8 @@ export function main(argv) {
 		const result = pickOf(values)
 		const docs = values.docs ? path.resolve(values.docs) : undefined
 		const text = renderDesign(result, { title: values.title || path.basename(path.resolve(target)), docs, designDir })
-		for (const dir of ['diagrams', 'wireframes', 'mockups']) fs.mkdirSync(path.join(designDir, dir), { recursive: true })
+		for (const dir of ['diagrams', 'wireframes', 'mockups'])
+			fs.mkdirSync(path.join(designDir, dir), { recursive: true })
 		fs.writeFileSync(file, text)
 		console.log(file)
 		for (const note of result.notes) console.error(`note : ${note}`)
@@ -130,7 +131,8 @@ export function main(argv) {
 		if (!target) throw new Error('check needs the path of a DESIGN.md')
 		const breaches = check(fs.readFileSync(target, 'utf8'))
 		for (const breach of breaches) console.log(formatBreach(target, breach))
-		if (breaches.length) console.error(`${breaches.length} breach${breaches.length > 1 ? 'es' : ''} — the plan is not shown`)
+		if (breaches.length)
+			console.error(`${breaches.length} breach${breaches.length > 1 ? 'es' : ''} — the plan is not shown`)
 		return breaches.length ? 1 : 0
 	}
 	throw new Error(command ? `unknown command « ${command} »` : 'a command is needed')

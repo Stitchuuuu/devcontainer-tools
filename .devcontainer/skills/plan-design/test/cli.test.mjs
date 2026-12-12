@@ -50,7 +50,13 @@ test('pick prints the table, and --json the same pick for a program', () => {
 	assert.match(table.stdout, /\n\| 7 Data model \| in \| adds the `Loan\.photo` field to the stored document \|\n/)
 	const json = JSON.parse(run('pick', '--type', 'feature', '--facts', FACTS, '--json').stdout)
 	assert.equal(json.pieces.length, 26)
-	assert.deepEqual(json.pieces[6], { id: 7, name: 'Data model', pick: 'in', why: 'adds the `Loan.photo` field to the stored document', cell: 'if' })
+	assert.deepEqual(json.pieces[6], {
+		id: 7,
+		name: 'Data model',
+		pick: 'in',
+		why: 'adds the `Loan.photo` field to the stored document',
+		cell: 'if',
+	})
 })
 
 test('a call that cannot be answered exits 2 and names what is missing', () => {
@@ -84,11 +90,12 @@ test('init writes design/DESIGN.md with the table, a section per piece picked in
 	const design = parseDesign(text)
 	assert.equal(design.rows.length, 26)
 	assert.deepEqual(design.types, ['feature'])
-	const ins = design.rows.filter(r => r.pick === 'in').map(r => r.id)
+	const ins = design.rows.filter((r) => r.pick === 'in').map((r) => r.id)
 	assert.deepEqual(Object.keys(design.sections).map(Number), ins)
 	// The data model is a committed page of the app : the plan links it, by a relative path.
 	assert.ok(text.includes('- Page : [DATA.md](../../../apps/prets/docs/DATA.md)'))
-	for (const dir of ['diagrams', 'wireframes', 'mockups']) assert.ok(fs.statSync(path.join(plan, 'design', dir)).isDirectory())
+	for (const dir of ['diagrams', 'wireframes', 'mockups'])
+		assert.ok(fs.statSync(path.join(plan, 'design', dir)).isDirectory())
 	// Fresh from the templates, nothing is designed yet : the check refuses it, piece by piece.
 	const fresh = run('check', file)
 	assert.equal(fresh.status, 1)
@@ -101,7 +108,16 @@ test('init writes design/DESIGN.md with the table, a section per piece picked in
 test('init for an app : the five pieces that outlive the plan each ask for their committed page, and layout keeps its slot', () => {
 	const plan = path.join(TMP, 'plans', 'new-app')
 	const facts = path.join(TMP, 'app-facts.json')
-	fs.writeFileSync(facts, JSON.stringify({ screen: 'yes', 'new-look': 'yes', 'number-decides': 'no', 'kev-only': 'no', 'personal-data': 'no' }))
+	fs.writeFileSync(
+		facts,
+		JSON.stringify({
+			screen: 'yes',
+			'new-look': 'yes',
+			'number-decides': 'no',
+			'kev-only': 'no',
+			'personal-data': 'no',
+		}),
+	)
 	assert.equal(run('init', plan, '--type', 'app', '--facts', facts, '--title', 'A new app').status, 0)
 	const text = fs.readFileSync(path.join(plan, 'design', 'DESIGN.md'), 'utf8')
 	assert.ok(!text.includes('{{'))
@@ -116,7 +132,10 @@ test('init for a research plan writes the short form under the heading', () => {
 	const facts = path.join(TMP, 'study-facts.json')
 	fs.writeFileSync(facts, JSON.stringify({ 'number-decides': 'no', 'multi-session': 'no' }))
 	assert.equal(run('init', plan, '--type', 'research', '--facts', facts).status, 0)
-	assert.match(fs.readFileSync(path.join(plan, 'design', 'DESIGN.md'), 'utf8'), /## 5 · Technical solution, simply\n\nShort form : the question\.\n/)
+	assert.match(
+		fs.readFileSync(path.join(plan, 'design', 'DESIGN.md'), 'utf8'),
+		/## 5 · Technical solution, simply\n\nShort form : the question\.\n/,
+	)
 })
 
 test('every piece has its template, named after its number and slug, starting with its heading', async () => {
@@ -136,7 +155,11 @@ test('the clean fixture passes', () => {
 })
 
 test('breach : a piece is missing from the pick table', () => {
-	const { status, lines } = broken('missing-piece.md', '| 13 Graph of numbers | out | no measurement decides anything here |\n', '')
+	const { status, lines } = broken(
+		'missing-piece.md',
+		'| 13 Graph of numbers | out | no measurement decides anything here |\n',
+		'',
+	)
 	assert.equal(status, 1)
 	assert.equal(lines.length, 1)
 	assert.match(lines[0], /missing-piece\.md:6 piece 13 Graph of numbers : missing from the pick table$/)
@@ -153,45 +176,95 @@ test('breach : « TBD », « to be designed » or « first session will design i
 	assert.equal(tbd.status, 1)
 	assert.equal(tbd.lines.length, 1)
 	assert.equal(tbd.lines[0], `${path.join(TMP, 'tbd.md')}:${tbd.line} piece 17 Rule gate : « TBD » inside an in piece`)
-	const later = broken('to-be-designed.md', '- the store : unchanged, the document only grows', '- the store : to be designed')
-	assert.match(later.lines[0], new RegExp(`:${later.line} piece 5 Technical solution, simply : « to be designed » inside an in piece$`))
+	const later = broken(
+		'to-be-designed.md',
+		'- the store : unchanged, the document only grows',
+		'- the store : to be designed',
+	)
+	assert.match(
+		later.lines[0],
+		new RegExp(`:${later.line} piece 5 Technical solution, simply : « to be designed » inside an in piece$`),
+	)
 	const first = broken('first-session.md', '- JPEG only, quality 0.8.', '- The format : first session will design it.')
-	assert.match(first.lines[0], new RegExp(`:${first.line} piece 21 Open questions and assumptions : « first session will design it » inside an in piece$`))
+	assert.match(
+		first.lines[0],
+		new RegExp(
+			`:${first.line} piece 21 Open questions and assumptions : « first session will design it » inside an in piece$`,
+		),
+	)
 })
 
 test('breach : a piece picked in has no section, or an empty one', () => {
 	const none = broken('no-section.md', '## 19 · Out of scope', '## Out of scope')
 	assert.equal(none.status, 1)
-	assert.match(none.lines[0], /no-section\.md:28 piece 19 Out of scope : picked in, and no « ## 19 · Out of scope » section$/)
+	assert.match(
+		none.lines[0],
+		/no-section\.md:28 piece 19 Out of scope : picked in, and no « ## 19 · Out of scope » section$/,
+	)
 	const empty = broken('empty-section.md', '- Take a photo from the installed app on the iPhone.\n', '')
-	assert.match(empty.lines[0], new RegExp(`:${empty.line - 5} piece 24 Host steps and Kev-only checks : picked in, and its section is empty$`))
+	assert.match(
+		empty.lines[0],
+		new RegExp(`:${empty.line - 5} piece 24 Host steps and Kev-only checks : picked in, and its section is empty$`),
+	)
 })
 
 test('breach : an out why that cites no fact', () => {
-	const { status, lines, line } = broken('not-needed.md', '| 14 Stack and stack doc | out | no new dependency, no new runtime |', '| 14 Stack and stack doc | out | not needed here at all |')
+	const { status, lines, line } = broken(
+		'not-needed.md',
+		'| 14 Stack and stack doc | out | no new dependency, no new runtime |',
+		'| 14 Stack and stack doc | out | not needed here at all |',
+	)
 	assert.equal(status, 1)
 	assert.equal(lines.length, 1)
-	assert.match(lines[0], new RegExp(`:${line} piece 14 Stack and stack doc : the out why cites no fact about the request \\(« not needed here at all »\\)$`))
-	const blank = broken('blank-why.md', '| 23 Sessions, models, cost | out | a single session |', '| 23 Sessions, models, cost | out | |')
+	assert.match(
+		lines[0],
+		new RegExp(
+			`:${line} piece 14 Stack and stack doc : the out why cites no fact about the request \\(« not needed here at all »\\)$`,
+		),
+	)
+	const blank = broken(
+		'blank-why.md',
+		'| 23 Sessions, models, cost | out | a single session |',
+		'| 23 Sessions, models, cost | out | |',
+	)
 	assert.match(blank.lines[0], /piece 23 Sessions, models, cost : the out why cites no fact/)
-	const neither = broken('maybe.md', '| 25 Security and privacy note | out |', '| 25 Security and privacy note | later |')
+	const neither = broken(
+		'maybe.md',
+		'| 25 Security and privacy note | out |',
+		'| 25 Security and privacy note | later |',
+	)
 	assert.match(neither.lines[0], /piece 25 Security and privacy note : « in » or « out » expected, got « later »$/)
 })
 
-test('breach : an acceptance line that names no check, or Kev\'s eyes with no reason', () => {
-	const bare = broken('acceptance.md', '- the gate passes — check : `node tools/gate/gate.mjs --base main`', '- the gate passes')
+test("breach : an acceptance line that names no check, or Kev's eyes with no reason", () => {
+	const bare = broken(
+		'acceptance.md',
+		'- the gate passes — check : `node tools/gate/gate.mjs --base main`',
+		'- the gate passes',
+	)
 	assert.equal(bare.status, 1)
 	assert.equal(bare.lines.length, 1)
 	assert.match(bare.lines[0], new RegExp(`:${bare.line} piece 20 Acceptance : acceptance line names neither its check`))
-	const eyes = broken('eyes.md', ' — Kev\'s eyes : a machine cannot judge whether the object is recognisable', ' — Kev\'s eyes')
+	const eyes = broken(
+		'eyes.md',
+		" — Kev's eyes : a machine cannot judge whether the object is recognisable",
+		" — Kev's eyes",
+	)
 	assert.match(eyes.lines[0], /piece 20 Acceptance : « Kev's eyes » without its reason/)
 })
 
 test('breach : an open question that is neither a card nor owned by a named spike session', () => {
-	const loose = broken('question.md', '- Keep the original picture as well → card : photo-original', '- Keep the original picture as well ?')
+	const loose = broken(
+		'question.md',
+		'- Keep the original picture as well → card : photo-original',
+		'- Keep the original picture as well ?',
+	)
 	assert.equal(loose.status, 1)
 	assert.equal(loose.lines.length, 1)
-	assert.match(loose.lines[0], new RegExp(`:${loose.line} piece 21 Open questions and assumptions : open question is neither a card`))
+	assert.match(
+		loose.lines[0],
+		new RegExp(`:${loose.line} piece 21 Open questions and assumptions : open question is neither a card`),
+	)
 	const unnamed = broken('spike.md', 'an installed page → spike : session 1', 'an installed page → spike : later')
 	assert.match(unnamed.lines[0], /piece 21 .* open question is neither a card/)
 	const absent = broken('no-list.md', '### Open questions', '### Questions')
@@ -203,7 +276,10 @@ test('no open question is said, not left blank', () => {
 	assert.notEqual(said, CLEAN)
 	assert.deepEqual(check(said), [])
 	const blank = CLEAN.replace(/### Open questions\n\n[\s\S]*?\n\n## 24/, '### Open questions\n\n## 24')
-	assert.deepEqual(check(blank).map(b => b.message), ['« ### Open questions » is empty (« - none » when there is none)'])
+	assert.deepEqual(
+		check(blank).map((b) => b.message),
+		['« ### Open questions » is empty (« - none » when there is none)'],
+	)
 })
 
 test('guidance in an HTML comment is not plan text, and a pick row may carry the name alone', () => {

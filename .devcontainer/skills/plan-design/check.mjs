@@ -53,7 +53,7 @@ const OWNED = /(?:→|->)\s*(?:card\s*:\s*\S|spike\s*:\s*session\s+\S)/i
  * @returns {Design}
  */
 export function parseDesign(text) {
-	const lines = text.replace(/<!--[\s\S]*?-->/g, m => m.replace(/[^\n]/g, ' ')).split(/\r?\n/)
+	const lines = text.replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, ' ')).split(/\r?\n/)
 	const design = { tableLine: 0, types: [], rows: [], sections: {} }
 	let inTable = false
 	let section
@@ -67,18 +67,18 @@ export function parseDesign(text) {
 			section = undefined
 			if (inTable) {
 				design.tableLine = line
-				if (title[1]) design.types = title[1].split('+').map(t => t.trim())
+				if (title[1]) design.types = title[1].split('+').map((t) => t.trim())
 			} else if (head) {
 				section = design.sections[Number(head[1])] = { line, body: [] }
 			}
 			continue
 		}
 		if (inTable && text.startsWith('|')) {
-			const cells = text.split(/(?<!\\)\|/).map(c => c.trim())
+			const cells = text.split(/(?<!\\)\|/).map((c) => c.trim())
 			const name = cells[1] || ''
 			const first = /^(\d+)\b/.exec(name)
 			// A row written by hand may carry the name alone.
-			const known = first ? null : PIECES.find(p => p.name === name)
+			const known = first ? null : PIECES.find((p) => p.name === name)
 			const id = first ? Number(first[1]) : known ? known.id : 0
 			if (id) design.rows.push({ line, id, pick: cells[2] || '', why: (cells[3] || '').replace(/\\\|/g, '|') })
 		} else if (section && text.trim()) {
@@ -101,9 +101,19 @@ function checkAcceptance(section) {
 		if (!item) continue
 		items++
 		if (EYES.test(text)) {
-			if (!EYES_REASON.test(text)) breaches.push({ line, piece: 20, message: '« Kev\'s eyes » without its reason (« Kev\'s eyes : <why a machine cannot> »)' })
+			if (!EYES_REASON.test(text))
+				breaches.push({
+					line,
+					piece: 20,
+					message: "« Kev's eyes » without its reason (« Kev's eyes : <why a machine cannot> »)",
+				})
 		} else if (!CHECK.test(text)) {
-			breaches.push({ line, piece: 20, message: 'acceptance line names neither its check (« — check : <command or test> ») nor « Kev\'s eyes : <reason> »' })
+			breaches.push({
+				line,
+				piece: 20,
+				message:
+					"acceptance line names neither its check (« — check : <command or test> ») nor « Kev's eyes : <reason> »",
+			})
 		}
 	}
 	if (!items) breaches.push({ line: section.line, piece: 20, message: 'no acceptance line (a « - » item per check)' })
@@ -130,10 +140,25 @@ function checkQuestions(section) {
 		if (!item) continue
 		items++
 		if (/^none\b/i.test(item[1]) || OWNED.test(text)) continue
-		breaches.push({ line, piece: 21, message: 'open question is neither a card (« → card : <id> ») nor owned by a spike session (« → spike : session <id> »)' })
+		breaches.push({
+			line,
+			piece: 21,
+			message:
+				'open question is neither a card (« → card : <id> ») nor owned by a spike session (« → spike : session <id> »)',
+		})
 	}
-	if (!found) breaches.push({ line: section.line, piece: 21, message: 'no « ### Open questions » list (« - none » when there is none)' })
-	else if (!items) breaches.push({ line: section.line, piece: 21, message: '« ### Open questions » is empty (« - none » when there is none)' })
+	if (!found)
+		breaches.push({
+			line: section.line,
+			piece: 21,
+			message: 'no « ### Open questions » list (« - none » when there is none)',
+		})
+	else if (!items)
+		breaches.push({
+			line: section.line,
+			piece: 21,
+			message: '« ### Open questions » is empty (« - none » when there is none)',
+		})
 	return breaches
 }
 
@@ -148,7 +173,8 @@ export function check(text) {
 	if (!tableLine) return [{ line: 1, piece: 0, message: 'no « ## Pieces of this plan » table' }]
 	const breaches = []
 	for (const { id } of PIECES) {
-		if (!rows.some(r => r.id === id)) breaches.push({ line: tableLine, piece: id, message: 'missing from the pick table' })
+		if (!rows.some((r) => r.id === id))
+			breaches.push({ line: tableLine, piece: id, message: 'missing from the pick table' })
 	}
 	for (const row of rows) {
 		const { line, id, pick, why } = row
@@ -156,7 +182,8 @@ export function check(text) {
 		if (id < 1 || id > PIECES.length) {
 			breaches.push({ line, piece: 0, message: `piece ${id} is not in the catalogue (1 to ${PIECES.length})` })
 		} else if (pick === 'out') {
-			if (!citesFact(why)) breaches.push({ line, piece: id, message: `the out why cites no fact about the request (« ${why} »)` })
+			if (!citesFact(why))
+				breaches.push({ line, piece: id, message: `the out why cites no fact about the request (« ${why} »)` })
 		} else if (pick !== 'in') {
 			breaches.push({ line, piece: id, message: `« in » or « out » expected, got « ${pick} »` })
 		} else if (!section) {
@@ -165,7 +192,7 @@ export function check(text) {
 			breaches.push({ line: section.line, piece: id, message: 'picked in, and its section is empty' })
 		} else {
 			for (const { line, text } of section.body) {
-				const found = UNDESIGNED.map(re => re.exec(text)).find(Boolean)
+				const found = UNDESIGNED.map((re) => re.exec(text)).find(Boolean)
 				if (found) breaches.push({ line, piece: id, message: `« ${found[0]} » inside an in piece` })
 			}
 			if (id === 20) breaches.push(...checkAcceptance(section))

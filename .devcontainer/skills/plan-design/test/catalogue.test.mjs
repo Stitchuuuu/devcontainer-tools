@@ -11,10 +11,14 @@ test('26 pieces, numbered 1 to 26, each with a name, a what, a tool and a slug',
 	for (let i = 0; i < PIECES.length; i++) {
 		const piece = PIECES[i]
 		assert.equal(piece.id, i + 1)
-		for (const key of ['name', 'what', 'tool', 'slug']) assert.ok(piece[key].length > 0, `piece ${piece.id} has no ${key}`)
+		for (const key of ['name', 'what', 'tool', 'slug'])
+			assert.ok(piece[key].length > 0, `piece ${piece.id} has no ${key}`)
 	}
-	const slugs = PIECES.map(p => p.slug)
-	assert.deepEqual(slugs.filter((slug, i) => slugs.indexOf(slug) !== i), [])
+	const slugs = PIECES.map((p) => p.slug)
+	assert.deepEqual(
+		slugs.filter((slug, i) => slugs.indexOf(slug) !== i),
+		[],
+	)
 })
 
 test('8 types', () => {
@@ -36,24 +40,57 @@ test('every cell of the default table is present and is a known value', () => {
 
 test('cells, spot-checked against the table by id and value', () => {
 	const expected = [
-		[1, 'docs', 'in'], [2, 'bugfix', 'in'], [2, 'feature', '—'], [3, 'bugfix', '1 line'], [3, 'app', '—'],
-		[4, 'refactor', 'if'], [5, 'bugfix', '2 lines'], [5, 'research', 'the question'], [5, 'docs', '—'],
-		[7, 'migration', 'in'], [10, 'feature', 'if'], [11, 'app', 'in'], [13, 'docs', '—'], [15, 'docs', 'in'],
-		[16, 'bugfix', 'the one test'], [17, 'research', '—'], [22, 'migration', 'in'], [22, 'app', '—'],
-		[23, 'research', 'if'], [24, 'ops', 'in'], [25, 'app', 'if'], [26, 'refactor', 'if'], [26, 'bugfix', '—'],
+		[1, 'docs', 'in'],
+		[2, 'bugfix', 'in'],
+		[2, 'feature', '—'],
+		[3, 'bugfix', '1 line'],
+		[3, 'app', '—'],
+		[4, 'refactor', 'if'],
+		[5, 'bugfix', '2 lines'],
+		[5, 'research', 'the question'],
+		[5, 'docs', '—'],
+		[7, 'migration', 'in'],
+		[10, 'feature', 'if'],
+		[11, 'app', 'in'],
+		[13, 'docs', '—'],
+		[15, 'docs', 'in'],
+		[16, 'bugfix', 'the one test'],
+		[17, 'research', '—'],
+		[22, 'migration', 'in'],
+		[22, 'app', '—'],
+		[23, 'research', 'if'],
+		[24, 'ops', 'in'],
+		[25, 'app', 'if'],
+		[26, 'refactor', 'if'],
+		[26, 'bugfix', '—'],
 	]
 	for (const [id, type, value] of expected) assert.equal(cell(id, type), value, `piece ${id}, ${type}`)
 })
 
 test('how many pieces each type takes in by default', () => {
 	const count = {}
-	for (const type of TYPES) count[type] = PIECES.filter(p => cell(p.id, type) === 'in').length
-	assert.deepEqual(count, { bugfix: 6, feature: 11, app: 20, refactor: 11, migration: 15, research: 6, ops: 10, docs: 7 })
+	for (const type of TYPES) count[type] = PIECES.filter((p) => cell(p.id, type) === 'in').length
+	assert.deepEqual(count, {
+		bugfix: 6,
+		feature: 11,
+		app: 20,
+		refactor: 11,
+		migration: 15,
+		research: 6,
+		ops: 10,
+		docs: 7,
+	})
 })
 
 test('13 triggers, two of them with a second fact, every piece they name in the catalogue', () => {
 	assert.equal(TRIGGERS.length, 13)
-	assert.deepEqual(TRIGGERS.filter(t => t.and).map(t => [t.id, t.and.id]), [['stored-data', 'data-converted'], ['screen', 'new-look']])
+	assert.deepEqual(
+		TRIGGERS.filter((t) => t.and).map((t) => [t.id, t.and.id]),
+		[
+			['stored-data', 'data-converted'],
+			['screen', 'new-look'],
+		],
+	)
 	const byId = {}
 	for (const t of TRIGGERS) {
 		byId[t.id] = t.pieces
@@ -61,16 +98,26 @@ test('13 triggers, two of them with a second fact, every piece they name in the 
 		assert.ok(t.yes && t.no)
 	}
 	assert.deepEqual(byId, {
-		'stored-data': [7], screen: [10], exchange: [8], 'part-moved': [6], interface: [9], 'several-ways': [4],
-		'number-decides': [13], 'new-dependency': [14], 'new-folder': [15], irreversible: [22], 'kev-only': [24],
-		'personal-data': [25], 'multi-session': [23],
+		'stored-data': [7],
+		screen: [10],
+		exchange: [8],
+		'part-moved': [6],
+		interface: [9],
+		'several-ways': [4],
+		'number-decides': [13],
+		'new-dependency': [14],
+		'new-folder': [15],
+		irreversible: [22],
+		'kev-only': [24],
+		'personal-data': [25],
+		'multi-session': [23],
 	})
 	assert.deepEqual(TRIGGERS[0].and.pieces, [22])
 	assert.deepEqual(TRIGGERS[1].and.pieces, [12])
 })
 
 test('a piece left out by a type with no trigger to speak carries the fact to cite', () => {
-	const triggered = TRIGGERS.flatMap(t => [...t.pieces, ...(t.and ? t.and.pieces : [])])
+	const triggered = TRIGGERS.flatMap((t) => [...t.pieces, ...(t.and ? t.and.pieces : [])])
 	for (const piece of PIECES) {
 		if (triggered.includes(piece.id) || !piece.cells.includes('—')) continue
 		assert.ok(piece.out, `piece ${piece.id} ${piece.name}`)

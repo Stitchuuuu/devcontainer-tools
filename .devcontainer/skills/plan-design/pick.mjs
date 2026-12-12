@@ -49,7 +49,10 @@ const EMPTY_WHY = /not needed|no need|unnecessary|not necessary|not required|not
 // From the weakest cell to the strongest : the union of two types keeps the strongest.
 const RANK = { '—': 0, if: 1, short: 2, in: 3 }
 
-/** @type {Fact[]} The 13 triggers and their second facts, flat */
+/**
+ * The 13 triggers and their second facts, flat.
+ * @type {Fact[]}
+ */
 export const FACTS = []
 for (const t of TRIGGERS) {
 	const and = t.and
@@ -90,7 +93,7 @@ export function parseTypes(value) {
 export function readFacts(raw) {
 	const facts = {}
 	for (const id in raw) {
-		const fact = FACTS.find(f => f.id === id)
+		const fact = FACTS.find((f) => f.id === id)
 		if (!fact) throw new Error(`unknown fact « ${id} » — \`plan-design.mjs facts\` lists them`)
 		const value = raw[id]
 		// An unanswered entry of the template stays unanswered.
@@ -101,7 +104,8 @@ export function readFacts(raw) {
 		if (given === true || given === 'yes') answer = true
 		else if (given === false || given === 'no') answer = false
 		else throw new Error(`fact « ${id} » : answer must be yes or no, got ${JSON.stringify(given)}`)
-		if (why && !citesFact(why)) throw new Error(`fact « ${id} » : the why must cite a fact about the request, got « ${why} »`)
+		if (why && !citesFact(why))
+			throw new Error(`fact « ${id} » : the why must cite a fact about the request, got « ${why} »`)
 		facts[id] = { answer, why }
 	}
 	return facts
@@ -116,7 +120,10 @@ export function readFacts(raw) {
 function answerOf(fact, facts) {
 	const parent = fact.parent
 	if (parent) {
-		const above = answerOf(FACTS.find(f => f.id === parent), facts)
+		const above = answerOf(
+			FACTS.find((f) => f.id === parent),
+			facts,
+		)
 		if (above && !above.answer) return above
 	}
 	const given = facts[fact.id]
@@ -149,7 +156,8 @@ function unionCell(id, types) {
  * @returns {Fact[]}
  */
 export function missingFacts(types, facts) {
-	const waits = fact => fact.pieces.some(id => unionCell(id, types).cell === 'if')
+	/** True when an `if` cell of these types waits for this fact */
+	const waits = (fact) => fact.pieces.some((id) => unionCell(id, types).cell === 'if')
 	const missing = []
 	for (const fact of FACTS) {
 		if (facts[fact.id]) continue
@@ -159,7 +167,7 @@ export function missingFacts(types, facts) {
 			continue
 		}
 		// A first fact is also needed when its second one decides an `if`.
-		const second = FACTS.find(f => f.parent === fact.id)
+		const second = FACTS.find((f) => f.parent === fact.id)
 		if (waits(fact) || (second && waits(second))) missing.push(fact)
 	}
 	return missing
@@ -189,18 +197,23 @@ function resolve(piece, types, facts, notes) {
 		if (on) about.push(a)
 		else if (!a.answer) gate = a
 	}
-	const yes = about.find(a => a.answer)
+	const yes = about.find((a) => a.answer)
 	// Two facts answered by the same parent cite it once.
 	const whys = []
 	for (const a of about) if (!a.answer && !whys.includes(a.why)) whys.push(a.why)
 	const noWhy = whys.join(' ; ')
-	const out = why => ({ id, name, pick: 'out', why, cell: c })
-	const into = why => (short ? { id, name, pick: 'in', why, cell: c, form: c } : { id, name, pick: 'in', why, cell: c })
+	/** This piece, out, with its why */
+	const out = (why) => ({ id, name, pick: 'out', why, cell: c })
+	/** This piece, in, with its why and its short form if any */
+	const into = (why) =>
+		short ? { id, name, pick: 'in', why, cell: c, form: c } : { id, name, pick: 'in', why, cell: c }
 
 	// The scale guard : a bugfix alone stays on its six pieces.
 	if (guard && short) return out(`a bugfix : ${c}, written inside « ${PIECES[BUGFIX_HOME - 1].name} »`)
 	if (guard && c === '—' && yes) {
-		notes.push(`fact « ${yes.id} » is yes, and a bugfix alone does not carry piece ${id} ${name} : add a second type (--type bugfix,<type>) if the plan needs it`)
+		notes.push(
+			`fact « ${yes.id} » is yes, and a bugfix alone does not carry piece ${id} ${name} : add a second type (--type bugfix,<type>) if the plan needs it`,
+		)
 		return out(`a bugfix alone stays on one screen : « ${yes.why} » calls for a second type`)
 	}
 	if (gate) return out(gate.why)
@@ -211,10 +224,11 @@ function resolve(piece, types, facts, notes) {
 		throw new Error(`piece ${id} ${name} waits for a fact that is not answered`)
 	}
 	if (c === '—' && noWhy) return out(noWhy)
-	if (c === '—' && asked > 0) return out(`type ${types.join(' + ')}, by default : ${FACTS.find(f => f.pieces.includes(id)).no}`)
+	if (c === '—' && asked > 0)
+		return out(`type ${types.join(' + ')}, by default : ${FACTS.find((f) => f.pieces.includes(id)).no}`)
 	if (c === '—') return out((piece.outFor && piece.outFor[type]) || piece.out)
 	if (short) return into(`short form for type ${type} : ${c}`)
-	return into(piece.cells.every(x => x === 'in') ? 'always' : `in the default set of type ${type}`)
+	return into(piece.cells.every((x) => x === 'in') ? 'always' : `in the default set of type ${type}`)
 }
 
 /**
@@ -226,12 +240,14 @@ function resolve(piece, types, facts, notes) {
 export function pick(types, facts) {
 	const missing = missingFacts(types, facts)
 	if (missing.length) {
-		throw new Error('fact needed, answer yes or no in the facts file :\n' + missing.map(f => `  ${f.id} — ${f.yes} ?`).join('\n'))
+		throw new Error(
+			'fact needed, answer yes or no in the facts file :\n' + missing.map((f) => `  ${f.id} — ${f.yes} ?`).join('\n'),
+		)
 	}
 	const notes = []
-	const pieces = PIECES.map(piece => resolve(piece, types, facts, notes))
+	const pieces = PIECES.map((piece) => resolve(piece, types, facts, notes))
 	// An `if` no fact answers is the validation page : it follows the pictures.
-	const pictures = pieces.filter(p => p && p.pick === 'in' && VISUAL.includes(p.id)).map(p => p.name)
+	const pictures = pieces.filter((p) => p && p.pick === 'in' && VISUAL.includes(p.id)).map((p) => p.name)
 	for (let i = 0; i < pieces.length; i++) {
 		if (pieces[i]) continue
 		const { id, name } = PIECES[i]
@@ -248,7 +264,12 @@ export function pick(types, facts) {
  * @returns {string}
  */
 export function renderTable(result) {
-	const lines = [`## Pieces of this plan  (type : ${result.types.join(' + ')})`, '', '| Piece | In / out | Why |', '|---|---|---|']
+	const lines = [
+		`## Pieces of this plan  (type : ${result.types.join(' + ')})`,
+		'',
+		'| Piece | In / out | Why |',
+		'|---|---|---|',
+	]
 	for (const p of result.pieces) lines.push(`| ${p.id} ${p.name} | ${p.pick} | ${p.why.replace(/\|/g, '\\|')} |`)
 	return lines.join('\n') + '\n'
 }
@@ -259,7 +280,7 @@ export function renderTable(result) {
  * @returns {object}
  */
 export function factsTemplate(types) {
-	const needed = types ? missingFacts(types, {}).map(f => f.id) : null
+	const needed = types ? missingFacts(types, {}).map((f) => f.id) : null
 	const template = {}
 	for (const fact of FACTS) {
 		const parent = fact.parent
