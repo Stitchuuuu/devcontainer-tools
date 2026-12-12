@@ -1,0 +1,26 @@
+{
+	"stored-data": {
+		"answer": "yes",
+		"why": "adds the `Loan.photo` field to the stored document"
+	},
+	"data-converted": "no",
+	"screen": {
+		"answer": "yes",
+		"why": "the add sheet gains a field"
+	},
+	"new-look": {
+		"answer": "no",
+		"why": "the look does not change, the field reuses the existing input"
+	},
+	"exchange": "no",
+	"part-moved": "no",
+	"interface": "yes",
+	"several-ways": "no",
+	"number-decides": "no",
+	"new-dependency": "no",
+	"new-folder": "no",
+	"irreversible": "no",
+	"kev-only": "yes",
+	"personal-data": "no",
+	"multi-session": "no"
+}
