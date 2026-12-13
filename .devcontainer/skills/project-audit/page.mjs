@@ -5,7 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { isCode, isTest, isTestSide, read, seeded } from './tree.mjs'
+import { isCode, isKept, isTest, isTestSide, read, seeded } from './tree.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 export const PAGES = '/workspace/apps/cours-kevledev/.tmp'
@@ -107,7 +107,7 @@ function excerpt(app, rel) {
  * @returns {{ file: string, why: string }[]}
  */
 export function pickFiles(facts, seed) {
-	const code = facts.files.filter(isCode)
+	const code = facts.files.filter((f) => isCode(f) && !isKept(f))
 	const sources = code.filter((f) => !isTestSide(f))
 	const tests = code.filter(isTest)
 	const picked = []
@@ -213,7 +213,7 @@ export function buildCards({ app, facts }, questions, seed) {
 	const layerLines = run
 		? Object.keys(run.layers).map((id) => {
 				const l = run.layers[id]
-				return `${id} ${l.title.padEnd(12)} ${l.absent ? 'absent' : `${l.files.length} fichiers · ${l.pass} ok · ${l.fail} échec · ${l.skip} sautés · ${(l.ms / 1000).toFixed(1)} s`}`
+				return `${id} ${l.title.padEnd(12)} ${l.absent ? 'absent' : `${l.files.length} fichiers · ${l.pass} ok · ${l.fail} échec · ${l.skip} sautés · ${(l.ms / 1000).toFixed(1)} s cumulés`}`
 			})
 		: ['non mesuré']
 	const failures = (run?.failures ?? []).map((f) => `${f.file} — ${f.message.split('\n')[0].slice(0, 140)}`)
@@ -221,7 +221,7 @@ export function buildCards({ app, facts }, questions, seed) {
 		card(
 			'tests',
 			'Les tests',
-			`${run ? `${run.totals.pass} ok · ${run.totals.fail} échec · ${run.totals.skip} sautés` : 'Tests non mesurés'}. **${unreached.length}** fichiers de code qu’aucun test n’atteint par ses imports. « Pas testé » écrit dans les docs : ${files.includes('docs/TESTING.md') ? '`docs/TESTING.md` présent' : 'aucun `docs/TESTING.md`'}.`,
+			`${run ? `${run.totals.pass} ok · ${run.totals.fail} échec · ${run.totals.skip} sautés${run.totals.ms === undefined ? '' : `, ${(run.totals.ms / 1000).toFixed(1)} s au chrono`}` : 'Tests non mesurés'}. **${unreached.length}** fichiers de code qu’aucun test n’atteint par ses imports. « Pas testé » écrit dans les docs : ${files.includes('docs/TESTING.md') ? '`docs/TESTING.md` présent' : 'aucun `docs/TESTING.md`'}.`,
 			[
 				{
 					caption: 'Couches',

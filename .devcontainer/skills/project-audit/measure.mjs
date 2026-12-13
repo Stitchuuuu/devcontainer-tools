@@ -10,6 +10,8 @@ import {
 	git,
 	importGraph,
 	isCode,
+	isKept,
+	KEPT,
 	isTest,
 	isTestSide,
 	lastChanged,
@@ -29,6 +31,9 @@ const KIND_NAMES = ['utils', 'util', 'helpers', 'helper', 'common', 'shared', 'm
 const AGREED_TOP = ['src', 'tests', 'docs', 'tools', 'public', 'assets']
 const NOT_TESTED = /not tested|non test[ée]|pas test[ée]/i
 const SMALL = 30
+const COPY = /^backup|snapshot$/i
+const RUNNER_FLAGS =
+	/(?:^|\s)(--(?:import|require|loader|env-file)(?:[= ]\S+)?|--experimental-[\w-]+(?:=\S+)?|-r\s+\S+)/g
 const DOC_SET = [
 	['README.md', 'what the app is, how to run and test it'],
 	['docs/STACK.md', 'the stack, exempt from the cap'],
@@ -147,7 +152,7 @@ function semiLine(files, stats) {
  * @param {object} ctx
  * @returns {Axis}
  */
-function rulesAxis({ files, code, stats, prompts, plans }) {
+function rulesAxis({ files, code, live, stats, prompts, plans }) {
 	const style = files.filter((f) => STYLE_FILES.test(f))
 	const agent = files.filter((f) => AGENT_RULES.test(f))
 	const rulesDir = files.filter((f) => f.startsWith('docs/dev/rules/'))
@@ -180,14 +185,28 @@ function rulesAxis({ files, code, stats, prompts, plans }) {
 		value: semiLine(code, stats),
 		source: '`/;\\s*$/` over every code file (`.js .mjs .cjs .ts .svelte .vue …`)',
 	})
-	for (const g of Object.keys(groups).sort())
+	rows.push({
+		what: `Code style in use, live code (${KEPT.join(', ')} out)`,
+		value: semiLine(live, stats),
+		source: 'same count, the kept folders out',
+	})
+	const sorted = Object.keys(groups).sort()
+	for (const g of sorted)
 		rows.push({ what: `  … in \`${g}/\``, value: semiLine(groups[g], stats), source: 'same count, this folder' })
-	const tab = code.reduce((n, f) => n + stats[f].tab, 0)
-	const spaces = code.reduce((n, f) => n + stats[f].spaces, 0)
+	/** Indented lines of a group of files, tab / two spaces */
+	const indent = (fs) => `${fs.reduce((n, f) => n + stats[f].tab, 0)} / ${fs.reduce((n, f) => n + stats[f].spaces, 0)}`
 	rows.push({
 		what: 'Indented lines : tab / two spaces',
-		value: `${tab} / ${spaces}`,
+		value: indent(code),
 		source: 'line starts over every code file',
+	})
+	rows.push({
+		what: 'Indented lines by folder : tab / two spaces',
+		value: sorted
+			.filter((g) => !g.endsWith('/src'))
+			.map((g) => `${g} ${indent(groups[g])}`)
+			.join(' · '),
+		source: 'same count, by top-level folder',
 	})
 	const named = prompts.filter((p) => RULE_NAMED.test(read('/', p)))
 	rows.push({
@@ -210,21 +229,26 @@ function gateAxis({ gate, code }) {
 	const rows = [
 		{ what: 'Verdict', value: `${verdict} — ${totals.errors} errors · ${totals.warnings} warnings`, source },
 	]
+	/** How many entries of a list of files sit in kept folders, as a suffix */
+	const kept = (fs, unit) => {
+		const n = fs.filter(isKept).length
+		return n ? `, ${n} ${unit} in kept folders` : ''
+	}
 	const format = steps.format
 	if (format)
 		rows.push({
 			what: 'Format (Prettier, check mode)',
-			value: `${format.unformatted?.length ?? 0} of ${format.checked ?? 0} files not in the kit's format (prettier ${format.prettier ?? '?'})`,
+			value: `${format.unformatted?.length ?? 0} of ${format.checked ?? 0} files not in the kit's format (prettier ${format.prettier ?? '?'})${kept(format.unformatted ?? [], 'files')}`,
 			source: 'steps.format of the run above — `format.mjs --all`, no `--write`',
 		})
 	const style = steps.style
 	if (style) {
 		const byRule = tally((style.breaches ?? []).map((b) => b.rule))
 		for (const rule of Object.keys(byRule).sort((a, b) => byRule[b] - byRule[a])) {
-			const inFiles = new Set(style.breaches.filter((b) => b.rule === rule).map((b) => b.file)).size
+			const hits = style.breaches.filter((b) => b.rule === rule).map((b) => b.file)
 			rows.push({
 				what: `Style \`${rule}\``,
-				value: `${byRule[rule]} breaches in ${inFiles} files`,
+				value: `${byRule[rule]} breaches in ${new Set(hits).size} files${kept(hits, 'breaches')}${kept([...new Set(hits)], 'files')}`,
 				source: 'steps.style.breaches',
 			})
 		}
@@ -245,7 +269,7 @@ function gateAxis({ gate, code }) {
 	if (tests)
 		rows.push({
 			what: 'Tests (node:test, whole suite)',
-			value: `${tests.totals.pass} pass · ${tests.totals.fail} fail · ${tests.totals.skip} skip`,
+			value: `${tests.totals.pass} pass · ${tests.totals.fail} fail · ${tests.totals.skip} skip${tests.totals.ms === undefined ? '' : ` · ${(tests.totals.ms / 1000).toFixed(1)} s wall`}`,
 			source: 'steps.tests.totals',
 		})
 	const unjudged = code.filter((f) => /\.(svelte|vue)$/.test(f)).length
@@ -276,10 +300,21 @@ function docsAxis({ app, files, gate }) {
 		}
 		rows.push({ what: `\`${doc}\` — ${role}`, value, source: isFile ? doc : "the app's files" })
 	}
-	const pages = files.filter((f) => f.endsWith('.md') && (f.startsWith('docs/') || !f.includes('/')))
+	const packages = files.filter((f) => path.posix.basename(f) === 'package.json').map((f) => path.posix.dirname(f))
+	const pages = files.filter(
+		(f) =>
+			f.endsWith('.md') &&
+			(f.startsWith('docs/') ||
+				!f.includes('/') ||
+				(path.posix.basename(f) === 'README.md' && packages.includes(path.posix.dirname(f)))),
+	)
 	const over = pages.filter((f) => !/STACK(\.fr)?\.md$/.test(f) && lineCount(read(app, f)) > 200)
 	const withFiles = pages.filter((f) => /^## Files\s*$/m.test(read(app, f)))
-	rows.push({ what: 'Pages (top level and `docs/`)', value: String(pages.length), source: "the app's `.md` files" })
+	rows.push({
+		what: 'Pages (top level, `docs/`, each package README)',
+		value: String(pages.length),
+		source: "the app's `.md` files",
+	})
 	rows.push({
 		what: 'Pages over 200 lines (STACK exempt)',
 		value: over.length ? `${over.length} : ${over.join(', ')}` : '0',
@@ -304,7 +339,7 @@ function docsAxis({ app, files, gate }) {
  * @param {object} ctx
  * @returns {Axis}
  */
-function layoutAxis({ files, code, stats, graph }) {
+function layoutAxis({ files, code, live, stats, graph }) {
 	const rows = []
 	const perTop = tally(files.map(top))
 	const tops = Object.keys(perTop).sort((a, b) => perTop[b] - perTop[a])
@@ -322,11 +357,25 @@ function layoutAxis({ files, code, stats, graph }) {
 		value: busiest.map((d) => `${d}/ ${folders[d]}`).join(' · '),
 		source: 'same list, by folder',
 	})
-	const largest = [...code].sort((a, b) => stats[b].lines - stats[a].lines).slice(0, 5)
+	const keptCode = code.filter(isKept)
+	if (keptCode.length) {
+		const roots = []
+		for (const f of keptCode) {
+			const parts = f.split('/')
+			const root = parts.slice(0, parts.findIndex((p) => KEPT.includes(p)) + 1).join('/')
+			if (!roots.includes(root)) roots.push(root)
+		}
+		rows.push({
+			what: 'Kept code (archive, vendored) — out of the live counts',
+			value: `${keptCode.length} files, ${keptCode.reduce((n, f) => n + stats[f].lines, 0)} lines : ${roots.join(', ')}`,
+			source: `code files under a folder named ${KEPT.join(', ')}`,
+		})
+	}
+	const largest = [...live].sort((a, b) => stats[b].lines - stats[a].lines).slice(0, 5)
 	rows.push({
 		what: 'Largest code files (lines)',
 		value: largest.map((f) => `${f} ${stats[f].lines}`).join(' · '),
-		source: 'line count of each code file',
+		source: 'line count of each live code file',
 	})
 	const kind = Object.keys(folders).filter((d) => d.split('/').some((p) => KIND_NAMES.includes(p)))
 	rows.push({
@@ -340,7 +389,7 @@ function layoutAxis({ files, code, stats, graph }) {
 		value: outside.length ? `${outside.length} : ${outside.join(', ')}` : '0',
 		source: `default tree ${AGREED_TOP.join(', ')}`,
 	})
-	const single = code.filter((f) => {
+	const single = live.filter((f) => {
 		const users = graph.importers[f].filter((u) => !isTestSide(u))
 		return !isTestSide(f) && users.length === 1 && stats[f].lines <= SMALL
 	})
@@ -357,9 +406,9 @@ function layoutAxis({ files, code, stats, graph }) {
  * @param {object} ctx
  * @returns {Axis}
  */
-function testsAxis({ app, files, code, gate, packages, byImport, unreached }) {
+function testsAxis({ app, files, code, live, gate, packages, byImport, unreached }) {
 	const rows = []
-	const tests = code.filter(isTest)
+	const tests = live.filter(isTest)
 	const perTop = tally(tests.map(top))
 	rows.push({
 		what: 'Test files (`*.test.*`, `*.spec.*`)',
@@ -368,10 +417,26 @@ function testsAxis({ app, files, code, gate, packages, byImport, unreached }) {
 			.join(' · ')}`,
 		source: "the app's code files",
 	})
+	const skips = []
 	for (const pkg of packages) {
-		const script = JSON.parse(read(app, pkg)).scripts?.test
+		let scripts = {}
+		try {
+			scripts = JSON.parse(read(app, pkg)).scripts ?? {}
+		} catch {
+			scripts = {}
+		}
+		const script = scripts.test
 		rows.push({ what: `\`test\` script of ${pkg}`, value: script ? `\`${script}\`` : 'none', source: pkg })
+		const said = [...(script ?? '').matchAll(RUNNER_FLAGS)].map((m) => m[1].trim())
+		if (scripts.pretest) said.unshift(`pretest \`${scripts.pretest}\``)
+		if (said.length) skips.push(`${pkg} (${said.join(' ; ')})`)
 	}
+	rows.push({
+		what: "Test setup the kit's runner skips (pretest, node flags)",
+		value: skips.length ? `${skips.length} : ${skips.join(' · ')}` : '0',
+		source:
+			"each package's `scripts.test` and `scripts.pretest` ; the kit runs the files with `node:test` `run()`, no flag",
+	})
 	const run = gate.json?.steps?.tests
 	if (run) {
 		for (const id of Object.keys(run.layers)) {
@@ -380,7 +445,7 @@ function testsAxis({ app, files, code, gate, packages, byImport, unreached }) {
 				what: `Layer ${id} ${l.title}`,
 				value: l.absent
 					? 'absent'
-					: `${l.files.length} files · ${l.pass} pass · ${l.fail} fail · ${l.skip} skip · ${(l.ms / 1000).toFixed(1)} s in tests`,
+					: `${l.files.length} files · ${l.pass} pass · ${l.fail} fail · ${l.skip} skip · ${(l.ms / 1000).toFixed(1)} s summed over test files`,
 				source: 'Gate axis, steps.tests.layers',
 			})
 		}
@@ -391,7 +456,7 @@ function testsAxis({ app, files, code, gate, packages, byImport, unreached }) {
 				source: 'steps.tests.failures',
 			})
 	}
-	const sources = code.filter((f) => !isTestSide(f))
+	const sources = live.filter((f) => !isTestSide(f))
 	const byTop = tally(unreached.map(top))
 	rows.push({
 		what: 'Code files no test imports (transitively)',
@@ -431,7 +496,14 @@ function plansAxis({ plans, recaps }) {
 	const skip = read(recaps, 'skip.txt')
 		.split('\n')
 		.map((l) => l.trim())
-	for (const status of all.filter((f) => path.posix.basename(f) === 'STATUS.md')) {
+	const statuses = all.filter((f) => path.posix.basename(f) === 'STATUS.md')
+	const copies = statuses.filter((f) =>
+		path.posix
+			.dirname(f)
+			.split('/')
+			.some((p) => COPY.test(p)),
+	)
+	for (const status of statuses.filter((f) => !copies.includes(f))) {
 		const dir = path.posix.dirname(status)
 		const cells = statusCells(read(plans, status))
 		/** The rows whose status holds one mark */
@@ -451,7 +523,28 @@ function plansAxis({ plans, recaps }) {
 			source: `${status} (status column) ; ${recaps}/${name}`,
 		})
 	}
-	for (const host of all.filter((f) => /(^|\/)(HOST-STEPS|HOST-CHECKS|POST-REBOOT)\.md$/.test(f))) {
+	if (copies.length)
+		rows.push({
+			what: 'Copies not counted (a folder named backup… or …snapshot)',
+			value: `${copies.length} : ${copies.join(', ')}`,
+			source: `STATUS.md under a folder matching \`${COPY.source}\``,
+		})
+	const firsts = []
+	for (const f of all) if (f.includes('/') && !firsts.includes(f.split('/')[0])) firsts.push(f.split('/')[0])
+	const untracked = firsts.filter((d) => !statuses.some((s) => s.startsWith(`${d}/`)))
+	rows.push({
+		what: 'Plan folders with no STATUS.md',
+		value: untracked.length ? `${untracked.length} : ${untracked.join(', ')}` : '0',
+		source: 'first-level folders of the plans folder holding files, none of them a STATUS.md',
+	})
+	const hosts = all.filter((f) => /(^|\/)(HOST-STEPS|HOST-CHECKS|POST-REBOOT)\.md$/.test(f))
+	if (!hosts.length)
+		rows.push({
+			what: 'Host step files',
+			value: '0',
+			source: 'HOST-STEPS.md, HOST-CHECKS.md, POST-REBOOT.md in the plans folder',
+		})
+	for (const host of hosts) {
 		const text = read(plans, host)
 		const rowsOf = text.split('\n').filter((l) => /^\|\s*\d+\s*\|/.test(l))
 		const pending = rowsOf.filter((l) => !/✅|\bdone\b/i.test(l))
@@ -478,30 +571,52 @@ export function measure(app, options = {}) {
 	const recaps = options.recaps ?? RECAPS
 	const files = listFiles(root)
 	const code = files.filter(isCode)
+	const live = code.filter((f) => !isKept(f))
 	const stats = codeStats(root, code)
 	const graph = importGraph(root, code)
 	const gate = options.gate ?? runGate(root)
 	const prompts = plans
 		? listFiles(plans, false)
 				.filter((f) => /(^|\/)sessions\/[^/]+\.md$/.test(f))
+				.filter(
+					(f) =>
+						!path.posix
+							.dirname(f)
+							.split('/')
+							.some((p) => COPY.test(p)),
+				)
 				.map((f) => path.join(plans, f))
 		: []
 	const packages = files.filter((f) => path.posix.basename(f) === 'package.json')
-	const tests = code.filter(isTest)
-	const sources = code.filter((f) => !isTestSide(f))
+	const tests = live.filter(isTest)
+	const sources = live.filter((f) => !isTestSide(f))
 	const byImport = sources.filter((f) => !reached(graph.imports, tests)[f])
 	const testText = tests.map((f) => read(root, f)).join('\n')
 	const named = sources.filter((f) => testText.includes(path.posix.basename(f)))
 	const seen = reached(graph.imports, [...tests, ...named])
 	const unreached = sources.filter((f) => !seen[f])
-	const ctx = { app: root, files, code, stats, graph, gate, prompts, plans, recaps, packages, byImport, unreached }
+	const ctx = {
+		app: root,
+		files,
+		code,
+		live,
+		stats,
+		graph,
+		gate,
+		prompts,
+		plans,
+		recaps,
+		packages,
+		byImport,
+		unreached,
+	}
 	const axes = [rulesAxis(ctx), gateAxis(ctx), docsAxis(ctx), layoutAxis(ctx), testsAxis(ctx), plansAxis(ctx)]
 	const head = git(root, ['rev-parse', 'HEAD'])?.trim() ?? null
 	const changed = lastChanged(root)
 	const lines = {}
-	for (const f of code) lines[f] = stats[f].lines
+	for (const f of live) lines[f] = stats[f].lines
 	const importers = {}
-	for (const f of code) importers[f] = graph.importers[f].length
+	for (const f of live) importers[f] = graph.importers[f].length
 	return {
 		app: root,
 		head,

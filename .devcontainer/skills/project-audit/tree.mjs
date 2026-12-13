@@ -7,6 +7,7 @@ import path from 'node:path'
 
 export const CODE_EXT = ['.js', '.mjs', '.cjs', '.jsx', '.ts', '.mts', '.tsx', '.svelte', '.vue']
 const SKIPPED = ['node_modules', 'dist', 'build', 'coverage', '.git', '.claude', '.svelte-kit', '.vite']
+export const KEPT = ['archive', 'archives', 'vendor', 'third_party']
 const SPEC =
 	/(?:^|[\s;}])(?:import|export)\s[^'"`;]*?from\s*['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)|(?:^|[\s;])import\s+['"]([^'"]+)['"]/g
 
@@ -72,6 +73,15 @@ export function listFiles(app, useGit = true) {
  */
 export function isCode(rel) {
 	return CODE_EXT.includes(path.extname(rel))
+}
+
+/**
+ * Whether a file is kept but not live code : under an archive or vendored folder
+ * @param {string} rel
+ * @returns {boolean}
+ */
+export function isKept(rel) {
+	return rel.split('/').some((part) => KEPT.includes(part))
 }
 
 /**

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // A read-only audit of a running app, and its code-check page.
 //
-//   project-audit.mjs measure <app-dir> [--plans <dir>] [--json]
+//   project-audit.mjs measure <app-dir> [--plans <dir>] [--json] [--measures <file.json>]
 //   project-audit.mjs page <app-dir> --out <dir> --questions <file.json> [--measures <file.json>] [--seed <n>] [--pages <dir>]
 //
 // Nothing is written inside <app-dir> : no install, no formatter with --write,
@@ -15,11 +15,12 @@ import { PAGES, writePage } from './page.mjs'
 
 const HELP = `project-audit — a read-only audit of an app, and its code-check page
 
-  measure <app-dir> [--plans <dir>] [--json]
+  measure <app-dir> [--plans <dir>] [--json] [--measures <file.json>]
       The six axes — Rules, Gate, Docs, Layout, Tests, Plans — each line a
       number with its source, as Markdown tables (or JSON). The Gate axis runs
       rule-gate's \`check --all --json\` from outside, with the skill's kit.
       --plans : the app's plans folder (default /workspace/plans/<app name>).
+      --measures : a saved \`measure --json\` output, rendered without a second run.
 
   page <app-dir> --out <dir> --questions <file.json> [--measures <file.json>] [--seed <n>] [--pages <dir>]
       The code-check page : five cards (tree, where is what, files picked by
@@ -66,7 +67,10 @@ function main() {
 	if (!dir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) usage(`${dir ?? 'the app'} is not a folder`)
 	const app = path.resolve(dir)
 	if (command === 'measure') {
-		const result = measure(app, values.plans ? { plans: path.resolve(values.plans) } : {})
+		const result = values.measures
+			? JSON.parse(fs.readFileSync(values.measures, 'utf8'))
+			: measure(app, values.plans ? { plans: path.resolve(values.plans) } : {})
+		if (result.app !== app) usage(`--measures is of ${result.app}, not ${app}`)
 		process.stdout.write(values.json ? `${JSON.stringify(result, null, '\t')}\n` : `${toMarkdown(result)}\n`)
 		return 0
 	}

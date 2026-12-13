@@ -72,7 +72,7 @@ test('Gate : the kit run from outside, red on format and naming the `;` file', (
 	assert.match(value('Gate', /^Verdict/), /^RED/)
 	assert.equal(value('Gate', /^Format/), "1 of 4 files not in the kit's format (prettier 3.10.2)")
 	assert.deepEqual(result.facts.gate.json.steps.format.unformatted, ['src/model/sum.mjs'])
-	assert.equal(value('Gate', /^Tests/), '1 pass · 0 fail · 0 skip')
+	assert.match(value('Gate', /^Tests/), /^1 pass · 0 fail · 0 skip · \d+\.\d s wall$/)
 })
 
 test('Docs : the doc set present and absent, no dead reference', () => {

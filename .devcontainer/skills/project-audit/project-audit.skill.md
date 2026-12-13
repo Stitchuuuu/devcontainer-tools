@@ -32,13 +32,18 @@ plans folder before and after the session anyway, and quote both.
 | When | Command | What it gives |
 |---|---|---|
 | First, once | `node $PA measure <app> --json > <work>/measures.json` | every axis, and the facts the page needs ; runs the kit's gate once (`--all`, from outside — the tests of the app included, about a minute for a large app) |
-| The measures page | `node $PA measure <app> > <audit>/MEASURES.md` | the six tables — Rules, Gate, Docs, Layout, Tests, Plans — each row What · Value · Source |
+| The measures page | `node $PA measure <app> --measures <work>/measures.json > <audit>/MEASURES.md` | the six tables — Rules, Gate, Docs, Layout, Tests, Plans — each row What · Value · Source ; `--measures` renders the saved run, no second gate run |
 | After the findings | `node $PA page <app> --out <audit>/page --questions <audit>/where.json --measures <work>/measures.json` | the code-check page and its stub ; prints the address and the seed |
 
 `--plans <dir>` when the app's plans are not in `/workspace/plans/<app name>`.
 `--seed <n>` to draw the same random file again. `--pages <dir>` only in tests.
 
 ## The six axes
+
+Code under a folder named `archive`, `archives`, `vendor` or `third_party` is
+**kept, not live** : it is counted once on its own (Layout « Kept code »), its
+share named in the Gate counts, and left out of the live style, the largest
+files, the files picked for the page and what no test reaches.
 
 - **Rules** — format or lint config shipped, rule pages, agent rule files ;
   the style actually in use (lines ending with `;`, tabs against spaces) ;
@@ -49,15 +54,19 @@ plans folder before and after the session anyway, and quote both.
   files the core does not judge. Exit 2 of the gate is « not measured », never
   a pass.
 - **Docs** — the doc set of the maintainability defaults, present, absent or
-  over the 200-line cap (STACK exempt) ; pages opening with `## Files` ; dead
+  over the 200-line cap (STACK exempt ; each package's README is a page) ; pages opening with `## Files` ; dead
   references.
 - **Layout** — files per folder, the largest code files, folders named for a
   kind of code, top-level folders outside the default tree, small files with
   one consumer.
-- **Tests** — test files, each package's `test` script, the layers with their
-  counts and time, failures, code files no test reaches, « not tested » stated.
-- **Plans** — each `STATUS.md` of the plans folder by status mark, whether a
-  finished plan has its recap, host steps still pending.
+- **Tests** — test files, each package's `test` script and the setup the kit's
+  runner skips (`pretest`, `--import` and other node flags), the layers with
+  their counts, the run's wall time beside the per-file sum, failures, code
+  files no test reaches, « not tested » stated.
+- **Plans** — each `STATUS.md` of the plans folder by status mark (a copy under
+  a `backup…` / `…snapshot` folder named, not counted), plan folders with no
+  `STATUS.md`, whether a finished plan has its recap, host steps still pending
+  (0 host files is a reading too).
 
 ## The findings
 
