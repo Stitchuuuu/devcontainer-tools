@@ -6,8 +6,25 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 export const CODE_EXT = ['.js', '.mjs', '.cjs', '.jsx', '.ts', '.mts', '.tsx', '.svelte', '.vue']
-const SKIPPED = ['node_modules', 'dist', 'build', 'coverage', '.git', '.claude', '.svelte-kit', '.vite']
+// Code the kit does not judge, by language
+export const OTHER_LANG = {
+	'.py': 'Python',
+	'.sh': 'shell',
+	'.bash': 'shell',
+	'.zsh': 'shell',
+	'.swift': 'Swift',
+	'.go': 'Go',
+	'.rb': 'Ruby',
+	'.rs': 'Rust',
+	'.php': 'PHP',
+	'.lua': 'Lua',
+	'.kt': 'Kotlin',
+	'.java': 'Java',
+}
+const SKIPPED = ['node_modules', 'dist', 'build', 'coverage', '.git', '.svelte-kit', '.vite']
+const WORKTREES = /(^|\/)\.claude\/worktrees(\/|$)/
 export const KEPT = ['archive', 'archives', 'vendor', 'third_party']
+export const FIXTURES = ['fixtures', '__fixtures__', 'testdata']
 const SPEC =
 	/(?:^|[\s;}])(?:import|export)\s[^'"`;]*?from\s*['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)|(?:^|[\s;])import\s+['"]([^'"]+)['"]/g
 
@@ -35,7 +52,7 @@ export function git(app, args) {
  * @returns {boolean}
  */
 function skipped(rel) {
-	return rel.split('/').some((part) => SKIPPED.includes(part))
+	return WORKTREES.test(rel) || rel.split('/').some((part) => SKIPPED.includes(part))
 }
 
 /**
@@ -76,12 +93,36 @@ export function isCode(rel) {
 }
 
 /**
- * Whether a file is kept but not live code : under an archive or vendored folder
+ * Whether a file is code in a language the kit does not judge
  * @param {string} rel
  * @returns {boolean}
  */
-export function isKept(rel) {
-	return rel.split('/').some((part) => KEPT.includes(part))
+export function isOther(rel) {
+	return OTHER_LANG[path.extname(rel)] !== undefined
+}
+
+/**
+ * Why a file is kept but not live code : `kept` under an archive or vendored
+ * folder, `fixture` under a fixtures folder or one of the app's own `dirs`
+ * @param {string} rel
+ * @param {string[]} [dirs]  Folders of the app given with `--kept`
+ * @returns {'kept' | 'fixture' | null}
+ */
+export function keptBy(rel, dirs = []) {
+	const parts = rel.split('/')
+	if (parts.some((part) => KEPT.includes(part))) return 'kept'
+	if (parts.some((part) => FIXTURES.includes(part)) || dirs.some((d) => rel.startsWith(`${d}/`))) return 'fixture'
+	return null
+}
+
+/**
+ * Whether a file is kept but not live code : archived, vendored or a fixture
+ * @param {string} rel
+ * @param {string[]} [dirs]  Folders of the app given with `--kept`
+ * @returns {boolean}
+ */
+export function isKept(rel, dirs = []) {
+	return keptBy(rel, dirs) !== null
 }
 
 /**
@@ -99,7 +140,11 @@ export function isTest(rel) {
  * @returns {boolean}
  */
 export function isTestSide(rel) {
-	return isTest(rel) || rel.split('/').some((part) => part === 'test' || part === 'tests')
+	return (
+		isTest(rel) ||
+		/(^|\/)test_[^/]*\.py$|_test\.(py|go)$|\.test\.\w+$/.test(rel) ||
+		rel.split('/').some((part) => part === 'test' || part === 'tests')
+	)
 }
 
 /**

@@ -216,7 +216,10 @@ function check(app, mode) {
 	const gate = own ? path.join(app, 'tools/gate') : path.join(KIT, 'tools/gate')
 	const local = path.join(app, 'rules.config.mjs')
 	const config = !own && fs.existsSync(local) ? ['--config', local] : []
-	if (!own) process.stdout.write(`rule-gate check : no kit in ${app} — judged with the skill's copy\n\n`)
+	if (!own)
+		(mode.includes('--json') ? process.stderr : process.stdout).write(
+			`rule-gate check : no kit in ${app} — judged with the skill's copy\n\n`,
+		)
 	const run = spawnSync(process.execPath, [path.join(gate, 'gate.mjs'), ...mode, ...config], {
 		cwd: app,
 		stdio: 'inherit',

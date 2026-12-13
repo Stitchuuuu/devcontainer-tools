@@ -101,13 +101,15 @@ function excerpt(app, rel) {
 }
 
 /**
- * The three to five files of card 3, chosen by rule so the pick is not flattering
- * @param {{ files: string[], lines: Object<string, number>, importers: Object<string, number>, changed: Object<string, number> }} facts
+ * The three to five files of card 3, chosen by rule so the pick is not flattering :
+ * the largest, most imported, most recent and random among source files, one test
+ * @param {{ files: string[], live?: string[], lines: Object<string, number>, importers: Object<string, number>, changed: Object<string, number> }} facts
  * @param {number} seed
  * @returns {{ file: string, why: string }[]}
  */
 export function pickFiles(facts, seed) {
-	const code = facts.files.filter((f) => isCode(f) && !isKept(f))
+	// `live` is the live code, other languages included ; a run saved before it lists `files` only.
+	const code = facts.live ?? facts.files.filter((f) => isCode(f) && !isKept(f))
 	const sources = code.filter((f) => !isTestSide(f))
 	const tests = code.filter(isTest)
 	const picked = []
@@ -120,9 +122,9 @@ export function pickFiles(facts, seed) {
 	const by = (key) => (a, b) => (facts[key][b] ?? 0) - (facts[key][a] ?? 0) || a.localeCompare(b)
 	take([...sources].sort(by('lines')), 'le plus gros fichier source')
 	take([...sources].sort(by('importers')), 'le plus importé')
-	take([...code].sort(by('changed')), 'le plus récemment changé')
+	take([...sources].sort(by('changed')), 'le plus récemment changé')
 	take([...tests].sort(by('changed')), 'un test (le plus récemment changé)')
-	const rest = code.filter((f) => !picked.some((p) => p.file === f))
+	const rest = sources.filter((f) => !picked.some((p) => p.file === f))
 	if (rest.length) take([rest[Math.floor(seeded(seed)() * rest.length)]], `tiré au hasard, graine ${seed}`)
 	return picked
 }

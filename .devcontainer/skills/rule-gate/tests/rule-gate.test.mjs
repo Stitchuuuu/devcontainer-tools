@@ -136,3 +136,10 @@ test('install adds the pinned Svelte plugin only to an app that uses Svelte', (t
 	})
 	assert.equal(byManifest['prettier-plugin-svelte'], pinned['prettier-plugin-svelte'])
 })
+
+test('check --json on an app with no kit : the notice on stderr, stdout JSON alone', (t) => {
+	const app = tempCopy(t, 'app')
+	const { out, err } = run(app, CLI, ['check', app, '--all', '--json'])
+	assert.match(err, /^rule-gate check : no kit in .* — judged with the skill's copy$/m)
+	assert.ok(JSON.parse(out).steps, 'stdout parses whole')
+})

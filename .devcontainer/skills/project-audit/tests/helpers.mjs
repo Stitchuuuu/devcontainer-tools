@@ -47,6 +47,35 @@ export function tempDir(t) {
 }
 
 /**
+ * The environment with no `GIT_` variable : a hook's `GIT_DIR` never sends a
+ * fixture's git to another repository
+ * @returns {NodeJS.ProcessEnv}
+ */
+export function gitEnv() {
+	const env = {}
+	for (const k in process.env) if (!k.startsWith('GIT_')) env[k] = process.env[k]
+	return env
+}
+
+/**
+ * Makes a folder a git repository holding all its files in one commit
+ * @param {string} app
+ * @returns {string} The folder
+ */
+export function commitAll(app) {
+	/** One git command in the folder, as the test identity */
+	const git = (...args) =>
+		execFileSync('git', ['-C', app, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
+			stdio: 'ignore',
+			env: gitEnv(),
+		})
+	git('init', '-q')
+	git('add', '-A')
+	git('commit', '-q', '-m', 'fixture')
+	return app
+}
+
+/**
  * The fixture app in a fresh git repository, one commit
  * @param {import('node:test').TestContext | { after: Function }} t
  * @returns {string}
@@ -54,13 +83,7 @@ export function tempDir(t) {
 export function fixtureApp(t) {
 	const app = path.join(tempDir(t), 'fixture')
 	writeTree(app, APP)
-	/** One git command in the fixture, as the test identity */
-	const git = (...args) =>
-		execFileSync('git', ['-C', app, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { stdio: 'ignore' })
-	git('init', '-q')
-	git('add', '-A')
-	git('commit', '-q', '-m', 'fixture')
-	return app
+	return commitAll(app)
 }
 
 /**
@@ -81,7 +104,10 @@ export function snapshot(dir) {
 		}
 	}
 	walk('')
-	const status = execFileSync('git', ['-C', dir, 'status', '--porcelain', '--ignored'], { encoding: 'utf8' })
+	const status = execFileSync('git', ['-C', dir, 'status', '--porcelain', '--ignored'], {
+		encoding: 'utf8',
+		env: gitEnv(),
+	})
 	return `${status}\n${lines.sort().join('\n')}`
 }
 
@@ -91,6 +117,6 @@ export function snapshot(dir) {
  * @returns {{ code: number | null, out: string, err: string }}
  */
 export function cli(args) {
-	const r = spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8' })
+	const r = spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', env: gitEnv() })
 	return { code: r.status, out: r.stdout, err: r.stderr }
 }
