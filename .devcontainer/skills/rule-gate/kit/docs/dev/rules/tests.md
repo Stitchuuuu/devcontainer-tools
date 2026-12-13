@@ -1,3 +1,5 @@
+> Français : [tests.fr.md](tests.fr.md)
+
 # Tests — what to write, and what the gate runs
 
 Tests ship with the feature, on the lowest layer that can reach the concern.

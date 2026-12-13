@@ -84,8 +84,8 @@ Copies into the app, which then owns its copy :
   measured, test layers, `map` and `wide`, the pages whose refs are checked) ;
 - `docs/dev/rules/` — the rules : `comments.md` (the eight kinds of comment),
   `code-style.md` (format, names, idioms), `structure.md`, `tests.md` (and how
-  the gate scopes them), `dependencies.md` ; each ends with the program that
-  checks it, or « read, not checked » ;
+  the gate scopes them), `dependencies.md` ; each has a French twin `<name>.fr.md` beside it, and ends
+  with the program that checks it, or « read, not checked » ;
 - `.prettierrc` ;
 - `tools/gate/KIT` — the `kit version` line, to diff against a later kit ;
 - in `package.json` : the scripts `format`, `style` and `gate`, and prettier pinned ;

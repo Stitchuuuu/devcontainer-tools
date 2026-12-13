@@ -20,10 +20,15 @@ test('install copies the kit, writes its version, and adds the scripts in the ap
 	for (const file of [
 		'.prettierrc',
 		'docs/dev/rules/comments.md',
+		'docs/dev/rules/comments.fr.md',
 		'docs/dev/rules/code-style.md',
+		'docs/dev/rules/code-style.fr.md',
 		'docs/dev/rules/structure.md',
+		'docs/dev/rules/structure.fr.md',
 		'docs/dev/rules/tests.md',
+		'docs/dev/rules/tests.fr.md',
 		'docs/dev/rules/dependencies.md',
+		'docs/dev/rules/dependencies.fr.md',
 		'tools/gate/style-gate.mjs',
 		'tools/gate/format.mjs',
 	])

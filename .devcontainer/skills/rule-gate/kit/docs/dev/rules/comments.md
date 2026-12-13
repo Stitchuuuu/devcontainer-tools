@@ -1,3 +1,5 @@
+> Français : [comments.fr.md](comments.fr.md)
+
 # Comments — the eight kinds
 
 The one rule behind all of it : **a comment earns its line by saving the reader

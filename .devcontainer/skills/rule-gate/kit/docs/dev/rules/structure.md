@@ -1,3 +1,5 @@
+> Français : [structure.fr.md](structure.fr.md)
+
 # Structure — where a file lives
 
 What goes in which folder, and when a file earns its own. A new app has no tree to

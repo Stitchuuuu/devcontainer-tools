@@ -1,3 +1,5 @@
+> Français : [dependencies.fr.md](dependencies.fr.md)
+
 # Dependencies — before adding one
 
 Three conditions hold before `npm install` (or composer, pip and the rest).

@@ -1,3 +1,5 @@
+> Français : [code-style.fr.md](code-style.fr.md)
+
 # Code style — names, idioms, format
 
 How code you write reads and runs : clear names, no hidden cost, one format. On
