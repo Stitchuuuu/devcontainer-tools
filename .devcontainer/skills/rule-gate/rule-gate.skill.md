@@ -45,7 +45,10 @@ line of `tools/gate/rules.config.mjs` ties to a changed path. The runner prints
 « 14 of 73 files : 3 changed, 9 import `model/dates.js`, 2 mapped from `data` »,
 then each file and why, what it left out, and a changed source no test reaches.
 No test run is a failure — unless the change holds no code at all (a page, a
-data file nothing maps), which it says.
+data file nothing maps), which it says. A test file that fails to load under a
+`package.json` with a `pretest` is named with it (`--json` : `pretest: { dir,
+script }`) : the runner never runs that script — run it once yourself, then
+rerun ; the file counts as failed meanwhile.
 
 At a release the gate decides, and prints one line : `full suite : yes,
 \`package-lock.json\` changed` (a `tests.wide` path), `… reached by no test`, or

@@ -37,6 +37,9 @@ prints as absent, never as green.
 - **The first release** is a release with no tag reachable from `HEAD` ; in a
   monorepo, set `tests.tagPrefix` (`'app-'`) so only this app's tags count.
 - **A run where no test ran is a failure**, never a pass.
+- **A file that fails to load under a `package.json` with a `pretest`** is named
+  with it (`--json` adds `pretest: { dir, script }`) : the runner never runs the
+  script, the file still counts as failed.
 
 Checked by : [run-tests.mjs](../../../tools/gate/run-tests.mjs), which
 [gate.mjs](../../../tools/gate/gate.mjs) calls last ; the first four bullets are

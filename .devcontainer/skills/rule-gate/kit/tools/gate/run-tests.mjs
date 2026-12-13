@@ -204,6 +204,51 @@ function loadError(stderr) {
 }
 
 /**
+ * The `pretest` of the nearest `package.json` above a file, up to the app root :
+ * the folder and the script, or null. A folder is read once per run.
+ * @param {string} file
+ * @param {Record<string, { dir: string, script: string } | null>} cache By folder
+ * @returns {{ dir: string, script: string } | null}
+ */
+function pretestOf(file, cache) {
+	let dir = normalise(path.dirname(file))
+	const climbed = []
+	let found = null
+	for (;;) {
+		if (cache[dir] !== undefined) {
+			found = cache[dir]
+			break
+		}
+		climbed.push(dir)
+		const at = path.resolve(dir, 'package.json')
+		if (fs.existsSync(at)) {
+			let script
+			try {
+				script = JSON.parse(fs.readFileSync(at, 'utf8')).scripts?.pretest
+			} catch {
+				// An unreadable package.json names nothing.
+			}
+			found = typeof script === 'string' ? { dir, script } : null
+			break
+		}
+		if (dir === '.') break
+		dir = normalise(path.dirname(dir))
+	}
+	for (const folder of climbed) cache[folder] = found
+	return found
+}
+
+/**
+ * The line that names a `pretest` the runner does not run.
+ * @param {{ dir: string, script: string }} pretest
+ * @returns {string}
+ */
+function pretestLine({ dir, script }) {
+	const prefix = dir === '.' ? '' : ` --prefix ${dir}`
+	return `\`${dir === '.' ? '' : `${dir}/`}package.json\` has a \`pretest\` (\`${script}\`) that the runner does not run : run \`npm run pretest${prefix}\` once, then rerun the gate`
+}
+
+/**
  * The first frame of a stack that sits in the app, as `file:line`.
  * @param {string | undefined} stack
  * @returns {string | null}
@@ -232,6 +277,7 @@ async function runFiles(files, config) {
 	for (const layer in LAYERS) layers[layer] = { short: layer, title: LAYERS[layer], pass: 0, fail: 0, skip: 0, ms: 0 }
 	const failures = []
 	const stderr = {}
+	const pretests = {}
 	if (files.length === 0) return { layers, failures, wall: 0 }
 	const start = Date.now()
 	// Set when this program runs inside a test : its own run would report to that
@@ -267,12 +313,14 @@ async function runFiles(files, config) {
 		counts.fail++
 		const cause = error?.cause
 		if (wholeFile) {
+			const pretest = pretestOf(file, pretests)
 			failures.push({
 				layer: counts.short,
 				file,
 				name: '(the file failed to load or exited non-zero)',
-				message: loadError(stderr[file] ?? ''),
+				message: pretest === null ? loadError(stderr[file] ?? '') : pretestLine(pretest),
 				location: null,
+				...(pretest === null ? {} : { pretest }),
 			})
 			continue
 		}

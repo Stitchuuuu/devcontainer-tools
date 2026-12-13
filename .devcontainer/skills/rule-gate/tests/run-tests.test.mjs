@@ -200,3 +200,40 @@ test('release : a tag of another app is no release of this one once tagPrefix is
 	git(dir, 'tag', 'app-v1')
 	assert.match(tests(dir, '--release', 'HEAD').out, /^tests : scoped : /m)
 })
+
+test('a file that fails to load under a package with a `pretest` names it, and still counts as failed', (t) => {
+	const dir = tempRepo(t, 'pretest')
+	const { code, out } = tests(dir, '--all')
+	assert.equal(code, 1)
+	assert.match(
+		out,
+		/^ {2}L1 · tools\/tests\/linked\.spec\.mjs\n {4}› \(the file failed to load or exited non-zero\)\n {6}`tools\/package\.json` has a `pretest` \(`sh setup\.sh`\) that the runner does not run : run `npm run pretest --prefix tools` once, then rerun the gate$/m,
+	)
+
+	const report = JSON.parse(tests(dir, '--all', '--json').out)
+	const named = report.failures.find((item) => item.file === 'tools/tests/linked.spec.mjs')
+	assert.deepEqual(named.pretest, { dir: 'tools', script: 'sh setup.sh' })
+	const orphan = report.failures.find((item) => item.file === 'tests/orphan.spec.mjs')
+	assert.equal(orphan.pretest, undefined)
+	assert.equal(report.failures.length, 2)
+	assert.equal(report.totals.fail, 2)
+	assert.equal(report.totals.pass, 1)
+})
+
+test('a file that fails to load with no `pretest` above it keeps the plain message', (t) => {
+	const dir = tempRepo(t, 'pretest')
+	const { out } = tests(dir, '--all')
+	assert.match(
+		out,
+		/^ {2}L1 · tests\/orphan\.spec\.mjs\n {4}› \(the file failed to load or exited non-zero\)\n {6}Error \[ERR_MODULE_NOT_FOUND\]: Cannot find module .*gone\.mjs/m,
+	)
+	fs.writeFileSync(path.join(dir, 'tools/package.json'), '{ "name": "tools", "type": "module" }\n')
+	const plain = tests(dir, '--all', '--json')
+	assert.equal(plain.code, 1)
+	const report = JSON.parse(plain.out)
+	for (const item of report.failures) {
+		assert.equal(item.pretest, undefined)
+		assert.doesNotMatch(item.message, /pretest/)
+	}
+	assert.equal(report.totals.fail, 2)
+})

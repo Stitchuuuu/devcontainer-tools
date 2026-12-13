@@ -1,0 +1,9 @@
+{
+	"name": "pretest-fixture-tools",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"pretest": "sh setup.sh",
+		"test": "node --test"
+	}
+}

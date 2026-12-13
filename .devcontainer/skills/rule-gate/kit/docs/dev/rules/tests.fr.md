@@ -43,6 +43,9 @@ fichier s'affiche comme absente, jamais comme verte.
   dans un monorepo, régler `tests.tagPrefix` (`'app-'`) pour que seuls les tags de
   cette app comptent.
 - **Un lancement où aucun test n'a tourné est un échec**, jamais un succès.
+- **Un fichier qui ne charge pas sous un `package.json` avec un `pretest`** est
+  nommé avec lui (`--json` ajoute `pretest: { dir, script }`) : le lanceur ne
+  lance jamais le script, le fichier compte quand même comme échoué.
 
 Vérifié par : [run-tests.mjs](../../../tools/gate/run-tests.mjs), que
 [gate.mjs](../../../tools/gate/gate.mjs) appelle en dernier ; les quatre premières
