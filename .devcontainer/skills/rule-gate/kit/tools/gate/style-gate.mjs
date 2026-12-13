@@ -8,22 +8,29 @@
 // Every rule can be waived with `gate-ignore <rule-id> — <reason>`. The reason
 // is mandatory, and every active waiver is printed at every run.
 //
-// Exit 0 nothing refused, 1 a rule refused something, 2 the run could not start.
+// A component (`.svelte`) is judged on its `<script>` blocks, at its own line
+// numbers ; each rule can be switched off for components in the config.
+//
+// Exit 0 nothing refused, 1 a rule refused something, 2 the run could not
+// start or a file of a stack the kit does not judge is in it.
 
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { checkJsdoc, countComments, scan } from './comments.mjs'
+import { checkJsdoc, countComments, scan, scriptOf } from './comments.mjs'
 import {
 	changedHunks,
+	componentRules,
 	fail,
 	isTest,
 	kindOf,
 	loadConfig,
 	normalise,
+	notMeasuredLines,
 	parseArgs,
 	saveReport,
 	selectFiles,
+	unjudgedWhy,
 } from './files.mjs'
 
 const PROGRAM = 'style-gate.mjs'
@@ -97,6 +104,9 @@ const RULES = {
 }
 
 const RULE_ORDER = Object.keys(RULES)
+
+// The rules a component's script gets, each with its switch in the config.
+const COMPONENT_STYLE = ['ts/comment-ratio', 'ts/jsdoc-form', 'comments/colour-glyph', 'docs/see-anchor']
 
 // Worst-N per rule in --all mode ; --json carries all of them.
 const ALL_MODE_CAP = 20
@@ -512,22 +522,30 @@ function run(args, config) {
 		armed[rule] = false
 	}
 
+	const switches = componentRules(PROGRAM, config)
 	const breaches = []
 	const exceptions = []
 	const stale = []
-	const stats = { sources: 0, ratio: 0, see: 0, pages: 0, lessons: null }
+	const notMeasured = []
+	const stats = { sources: 0, components: 0, ratio: 0, see: 0, pages: 0, lessons: null }
 
 	for (const file of files) {
-		const text = read(file)
-		if (text === null) continue
 		const kind = kindOf(file, config)
-		const given = kind === 'source' ? scan(text) : null
+		if (kind === 'unjudged') {
+			notMeasured.push({ file, why: unjudgedWhy(file) })
+			continue
+		}
+		const raw = read(file)
+		if (raw === null) continue
+		const text = kind === 'component' ? scriptOf(raw) : raw
+		const given = kind === 'source' || kind === 'component' ? scan(text) : null
 		const markers = scanMarkers(file, text, given)
-		const found = []
+		let found = []
 
 		if (given !== null) {
 			const comments = given.comments
-			stats.sources++
+			if (kind === 'component') stats.components++
+			else stats.sources++
 			found.push(
 				...checkJsdoc(given, config.jsdoc).map((item) => breach('ts/jsdoc-form', file, item.line, item.detail)),
 			)
@@ -546,6 +564,7 @@ function run(args, config) {
 					exceptions.push({ ...marker, rule: marker.ruleId })
 				}
 			}
+			if (kind === 'component') found = found.filter((item) => switches[item.rule])
 		} else if (kind === 'page') {
 			stats.pages++
 			found.push(...checkPageBudget(file, text, config.pageBudget))
@@ -576,6 +595,7 @@ function run(args, config) {
 		}
 	}
 
+	const off = COMPONENT_STYLE.filter((rule) => !switches[rule])
 	return {
 		mode: args.all ? 'all' : args.staged ? 'staged' : 'base',
 		base,
@@ -585,6 +605,8 @@ function run(args, config) {
 		stale,
 		stats,
 		armed,
+		notMeasured,
+		off: off.length > 0 && stats.components > 0 ? { rules: off, components: stats.components } : null,
 	}
 }
 
@@ -611,13 +633,14 @@ function summaryLine(rule, result, config) {
 	const s = result.stats
 	const lessons = s.lessons
 	const tag = result.armed[rule] ? '' : '  (measured, NOT asserted)'
+	const scanned = `${s.sources} file(s)${s.components === 0 ? '' : ` and ${s.components} component(s)`}`
 	switch (rule) {
 		case 'ts/comment-ratio':
 			return `${s.ratio} file(s) measured, ${config.commentRatio.max} max, header and JSDoc exempt, tests out${tag}`
 		case 'ts/jsdoc-form':
-			return `${s.sources} file(s) scanned, tests included${tag}`
+			return `${scanned} scanned, tests included${tag}`
 		case 'comments/colour-glyph':
-			return `${s.sources} file(s) scanned, comments only${tag}`
+			return `${scanned} scanned, comments only${tag}`
 		case 'docs/see-anchor':
 			return `${s.see} @see reference(s) in scope${tag}`
 		case 'docs/page-budget':
@@ -666,8 +689,12 @@ function render(result, config) {
 	out.push('')
 	out.push('  not judged :')
 	out.push('    · test files (comment ratio only — a test carries its scenario lines)')
-	out.push('    · .vue, .svelte and other stack files (a stack pack, not the core)')
+	out.push('    · the markup and `<style>` of a component (its `<script>` is judged)')
 	if (config.ignore.length > 0) out.push(`    · ${config.ignore.join(', ')} (config \`ignore\`)`)
+	out.push(...notMeasuredLines(result.notMeasured))
+	const off = result.off
+	if (off !== null)
+		out.push(`  off by config : ${off.rules.join(', ')} on ${off.components} component(s) (config \`components\`)`)
 
 	out.push('')
 	if (exceptions.length === 0) out.push('gate-ignore : no active exception')
@@ -695,8 +722,16 @@ function render(result, config) {
 	}
 
 	process.stdout.write(`${out.join('\n')}\n`)
-	return refusals > 0 ? 1 : 0
+	return exitOf(refusals, result.notMeasured)
 }
+
+/**
+ * A refusal is 1 ; else a file the kit could not judge is 2, never a pass.
+ * @param {number} refusals
+ * @param {object[]} notMeasured
+ * @returns {number}
+ */
+const exitOf = (refusals, notMeasured) => (refusals > 0 ? 1 : notMeasured.length > 0 ? 2 : 0)
 
 /**
  * The report a program reads. `totals` follows the lint contract of the
@@ -719,6 +754,8 @@ function toReport(result) {
 		exceptions: result.exceptions.map(({ rule, file, line, scope, reason }) => ({ rule, file, line, scope, reason })),
 		stale: stale.map((marker) => ({ rule: marker.ruleId, file: marker.file, line: marker.line })),
 		not_asserted: RULE_ORDER.filter((rule) => !armed[rule]),
+		not_measured: result.notMeasured,
+		off_by_config: result.off,
 		stats: result.stats,
 	}
 }
@@ -734,7 +771,7 @@ async function main() {
 	if (!args.json) process.exitCode = render(result, config)
 	else {
 		process.stdout.write(`${JSON.stringify(report, null, '\t')}\n`)
-		process.exitCode = report.totals.errors > 0 ? 1 : 0
+		process.exitCode = exitOf(report.totals.errors, report.not_measured)
 	}
 }
 

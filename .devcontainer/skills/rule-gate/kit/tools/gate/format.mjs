@@ -6,15 +6,26 @@
 //   format.mjs --all            the whole tree
 //   format.mjs --all --write    rewrite them instead of refusing
 //
-// Exit 0 all formatted, 1 a file is not, 2 Prettier could not run — which is
-// « not measured », never a pass.
+// A component (`.svelte`) goes through Prettier's Svelte plugin, the app's own
+// else the kit's. Exit 0 all formatted, 1 a file is not, 2 Prettier could not
+// run or a file could not be judged — which is « not measured », never a pass.
 
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { fail, kindOf, loadConfig, parseArgs, saveReport, selectFiles } from './files.mjs'
+import {
+	componentRules,
+	fail,
+	kindOf,
+	loadConfig,
+	notMeasuredLines,
+	parseArgs,
+	saveReport,
+	selectFiles,
+	unjudgedWhy,
+} from './files.mjs'
 
 const PROGRAM = 'format.mjs'
 
@@ -43,11 +54,43 @@ function findPrettier() {
 	}
 }
 
+/**
+ * Finds Prettier's Svelte plugin : the app's own, else the one beside this file.
+ * @returns {string | null} The plugin's entry
+ */
+function findSveltePlugin() {
+	for (const from of [path.resolve('package.json'), fileURLToPath(import.meta.url)]) {
+		try {
+			return createRequire(from).resolve('prettier-plugin-svelte')
+		} catch {
+			// Not installed from there : the next place, or none.
+		}
+	}
+	return null
+}
+
 /** Reads the command line, runs Prettier on the selected files, reports */
 async function main() {
 	const args = parseArgs(PROGRAM, HELP, ['--write'])
 	const config = await loadConfig(PROGRAM, args.config)
-	const files = selectFiles(PROGRAM, args, config).filter((file) => kindOf(file, config) === 'source')
+	const formatComponents = componentRules(PROGRAM, config).format
+	const files = []
+	const components = []
+	const notMeasured = []
+	for (const file of selectFiles(PROGRAM, args, config)) {
+		const kind = kindOf(file, config)
+		if (kind === 'source') files.push(file)
+		else if (kind === 'component') components.push(file)
+		else if (kind === 'unjudged') notMeasured.push({ file, why: unjudgedWhy(file) })
+	}
+	const plugin = formatComponents && components.length > 0 ? findSveltePlugin() : null
+	const plugins = plugin === null ? [] : ['--plugin', plugin]
+	if (plugin !== null) files.push(...components)
+	else if (formatComponents) {
+		const why = 'prettier-plugin-svelte is not installed — `npm install -D prettier-plugin-svelte` in the app'
+		for (const file of components) notMeasured.push({ file, why })
+	}
+	const off = formatComponents ? [] : components
 	const checked = files.length
 	const prettier = findPrettier()
 	if (prettier === null)
@@ -60,7 +103,7 @@ async function main() {
 		const here = path.dirname(fileURLToPath(import.meta.url))
 		const rc = fs.existsSync('.prettierrc') ? [] : ['--config', path.resolve(here, '../../.prettierrc')]
 		const mode = args.write ? '--write' : '--list-different'
-		const run = spawnSync(process.execPath, [prettier.bin, mode, ...rc, ...files], {
+		const run = spawnSync(process.execPath, [prettier.bin, mode, ...rc, ...plugins, ...files], {
 			encoding: 'utf8',
 			maxBuffer: 64 * 1024 * 1024,
 		})
@@ -70,21 +113,31 @@ async function main() {
 	}
 
 	const errors = unformatted.length
-	const report = { totals: { errors, warnings: 0, infos: 0 }, checked, prettier: version, unformatted }
+	const report = {
+		totals: { errors, warnings: 0, infos: 0 },
+		checked,
+		prettier: version,
+		unformatted,
+		not_measured: notMeasured,
+		off_by_config: off,
+	}
 	saveReport(report)
 	if (args.json) {
 		process.stdout.write(`${JSON.stringify(report, null, '\t')}\n`)
-	} else if (args.write) {
-		process.stdout.write(`format : ${checked} file(s) written in the app's format (prettier ${version})\n`)
-	} else if (errors === 0) {
-		process.stdout.write(`format : ${checked} file(s) checked — all in the app's format (prettier ${version})\n`)
 	} else {
-		const out = [`format — ${errors} file(s) refused, of ${checked} checked (prettier ${version})`]
-		for (const file of unformatted) out.push(`  ${file}`)
-		out.push('  → node tools/gate/format.mjs --all --write rewrites them : tabs, no `;`, single quotes.')
+		let out = [`format : ${checked} file(s) checked — all in the app's format (prettier ${version})`]
+		if (args.write) out = [`format : ${checked} file(s) written in the app's format (prettier ${version})`]
+		else if (errors > 0) {
+			out = [`format — ${errors} file(s) refused, of ${checked} checked (prettier ${version})`]
+			for (const file of unformatted) out.push(`  ${file}`)
+			out.push('  → node tools/gate/format.mjs --all --write rewrites them : tabs, no `;`, single quotes.')
+		}
+		out.push(...notMeasuredLines(notMeasured))
+		if (off.length > 0) out.push(`  off by config : format on ${off.length} component(s) (config \`components\`)`)
 		process.stdout.write(`${out.join('\n')}\n`)
 	}
-	process.exitCode = errors > 0 ? 1 : 0
+	if (errors > 0) process.exitCode = 1
+	else process.exitCode = notMeasured.length > 0 ? 2 : 0
 }
 
 await main()

@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
-import { GATE, git, run, tempRepo } from './helpers.mjs'
+import { GATE, git, run, tempCopy, tempRepo } from './helpers.mjs'
 
 const PROGRAM = path.join(GATE, 'run-tests.mjs')
 
@@ -316,4 +316,23 @@ test('the kit runs every git call with `GIT_OPTIONAL_LOCKS=0`', (t) => {
 	const seen = fs.readFileSync(log, 'utf8').trim().split('\n')
 	assert.ok(seen.length > 0)
 	assert.deepEqual([...new Set(seen)], ['0'])
+})
+
+test('the tests run without the `GIT_` variables of a hook, `GIT_OPTIONAL_LOCKS` kept', (t) => {
+	const dir = tempCopy(t, 'git-env')
+	const result = spawnSync(process.execPath, [PROGRAM, '--all', '--json'], {
+		cwd: dir,
+		encoding: 'utf8',
+		env: {
+			...process.env,
+			GIT_DIR: path.join(dir, 'nowhere/.git'),
+			GIT_INDEX_FILE: path.join(dir, 'nowhere/index'),
+			GIT_WORK_TREE: path.join(dir, 'nowhere'),
+			GIT_OPTIONAL_LOCKS: '0',
+		},
+	})
+	const report = JSON.parse(result.stdout)
+	assert.deepEqual(report.failures, [])
+	assert.equal(report.totals.pass, 1)
+	assert.equal(result.status, 0)
 })

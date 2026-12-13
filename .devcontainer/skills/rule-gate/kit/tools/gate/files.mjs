@@ -11,6 +11,24 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 export const JS_EXT = ['.js', '.mjs', '.cjs', '.jsx', '.ts', '.mts', '.cts', '.tsx']
 
+// A component : its `<script>` blocks are judged like a source, and Prettier
+// formats it through the plugin of its stack.
+export const COMPONENT_EXT = ['.svelte']
+
+// Files of a stack the kit does not judge : a run that holds one is « not
+// measured », never a pass.
+export const UNJUDGED_EXT = ['.vue', '.astro']
+
+// What a component gets, each switched in the config's `components` : on unless
+// the app turns it off there.
+export const COMPONENT_RULES = [
+	'format',
+	'ts/comment-ratio',
+	'ts/jsdoc-form',
+	'comments/colour-glyph',
+	'docs/see-anchor',
+]
+
 // Never judged, wherever they sit : what a build or an install writes.
 const SKIPPED_DIRS = ['node_modules', 'dist', 'build', 'coverage']
 
@@ -26,6 +44,7 @@ const SKIPPED_DIRS = ['node_modules', 'dist', 'build', 'coverage']
  * @property {string[]} measured Rule ids counted and printed, never failing
  * @property {{ layers: Record<string, string[]>, map: Record<string, string[]>, wide: string[], tagPrefix?: string }} tests
  * @property {{ top: boolean, folders: string[], skip: string[] }} docRefs
+ * @property {Record<string, boolean>} [components] A rule turned off for components is `false`
  */
 
 /**
@@ -101,6 +120,48 @@ export async function loadConfig(program, given) {
 }
 
 /**
+ * The rules a component gets : every one of `COMPONENT_RULES`, less those the
+ * config's `components` turns off. A key that names no rule stops the run.
+ * @param {string} program
+ * @param {Config} config
+ * @returns {Record<string, boolean>}
+ */
+export function componentRules(program, config) {
+	const given = config.components ?? {}
+	const rules = {}
+	for (const rule of COMPONENT_RULES) rules[rule] = given[rule] !== false
+	for (const key in given) {
+		if (!COMPONENT_RULES.includes(key))
+			fail(program, `config \`components\` names '${key}', which is not a switch — ${COMPONENT_RULES.join(', ')}`)
+	}
+	return rules
+}
+
+/**
+ * The lines that list the files a step could not judge, grouped by why.
+ * @param {{ file: string, why: string }[]} items
+ * @returns {string[]}
+ */
+export function notMeasuredLines(items) {
+	const byWhy = {}
+	for (const item of items) (byWhy[item.why] ??= []).push(item.file)
+	const out = []
+	for (const why in byWhy) {
+		const files = byWhy[why]
+		out.push(`  not measured : ${files.length} file(s) — ${why}`)
+		for (const file of files) out.push(`    ${file}`)
+	}
+	return out
+}
+
+/**
+ * Why the kit does not judge a stack file : the line `not measured` prints.
+ * @param {string} file
+ * @returns {string}
+ */
+export const unjudgedWhy = (file) => `the kit does not judge a ${path.extname(file)} file`
+
+/**
  * Leaves a program's JSON report in the file `GATE_REPORT` names, whatever
  * the mode : how `gate.mjs` reads the totals of a run it shows as text.
  * @param {object} report
@@ -144,11 +205,11 @@ export const under = (dir, file) => dir === '.' || file.startsWith(`${normalise(
 export const isTest = (file) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(file)
 
 /**
- * What the gate sees in a file : `source`, `page`, `lessons`, or null when no
- * rule applies to it.
+ * What the gate sees in a file : `source`, `component`, `unjudged` (a stack file
+ * the kit does not judge), `page`, `lessons`, or null when no rule applies to it.
  * @param {string} file Path relative to the app
  * @param {Config} config
- * @returns {'source' | 'page' | 'lessons' | null}
+ * @returns {'source' | 'component' | 'unjudged' | 'page' | 'lessons' | null}
  */
 export function kindOf(file, config) {
 	if (file === normalise(config.lessons.file)) return 'lessons'
@@ -158,8 +219,10 @@ export function kindOf(file, config) {
 	if (config.ignore.some((prefix) => under(prefix, file))) return null
 	const ext = path.extname(file)
 	if (ext === '.md') return config.docs.some((dir) => under(dir, file)) ? 'page' : null
-	if (!JS_EXT.includes(ext) || /\.d\.[cm]?ts$/.test(file)) return null
-	return config.roots.some((dir) => under(dir, file)) ? 'source' : null
+	if (!config.roots.some((dir) => under(dir, file))) return null
+	if (COMPONENT_EXT.includes(ext)) return 'component'
+	if (UNJUDGED_EXT.includes(ext)) return 'unjudged'
+	return JS_EXT.includes(ext) && !/\.d\.[cm]?ts$/.test(file) ? 'source' : null
 }
 
 /**
@@ -181,13 +244,35 @@ export function changedFiles(program, base, filter = 'ACMR') {
 	return files
 }
 
+// What git ignores under the current folder, read once per run.
+let ignored = null
+
 /**
- * Every file under `dirs`, relative to the current folder ; dot-folders and
- * what a build or an install writes are left out.
+ * The paths git ignores under the current folder, untracked ones only, an
+ * ignored folder as one entry. Outside a repository, nothing.
+ * @returns {Record<string, true>}
+ */
+function ignoredPaths() {
+	if (ignored !== null) return ignored
+	ignored = {}
+	const args = ['-c', 'core.quotePath=false', 'ls-files', '--others', '--ignored', '--exclude-standard', '--directory']
+	for (const line of git(args)) {
+		const entry = normalise(line)
+		// The current folder itself ignored by an outer repository is still the app.
+		if (entry !== '' && entry !== '.') ignored[entry] = true
+	}
+	return ignored
+}
+
+/**
+ * Every file under `dirs`, relative to the current folder ; dot-folders, what a
+ * build or an install writes, and what git ignores are left out — the one file
+ * list every step of a run reads.
  * @param {string[]} dirs
  * @returns {string[]}
  */
 export function walk(dirs) {
+	const skip = ignoredPaths()
 	const files = []
 	/** Lists one folder, then its sub-folders */
 	const visit = (dir) => {
@@ -201,8 +286,10 @@ export function walk(dirs) {
 			const name = entry.name
 			if (name.startsWith('.') || SKIPPED_DIRS.includes(name)) continue
 			const full = path.join(dir, name)
+			const rel = normalise(full)
+			if (skip[rel]) continue
 			if (entry.isDirectory()) visit(full)
-			else files.push(normalise(full))
+			else files.push(rel)
 		}
 	}
 	for (const dir of dirs) visit(dir)

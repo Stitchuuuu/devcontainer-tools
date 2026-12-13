@@ -483,3 +483,24 @@ function missingJsdoc(given) {
 export function checkJsdoc(given, limits) {
 	return [...formBreaches(given.comments, limits), ...missingJsdoc(given)].sort((a, b) => a.line - b.line)
 }
+
+/**
+ * A component's script : the content of its `<script>` blocks, everything else
+ * blanked with its newlines kept, so a finding's line is the component's own.
+ * A `<script>` written inside an HTML comment opens no block.
+ * @param {string} text
+ * @returns {string}
+ */
+export function scriptOf(text) {
+	/** The newlines of a stretch the rules do not read */
+	const blank = (from, to) => text.slice(from, to).replace(/[^\n]/g, '')
+	let out = ''
+	let at = 0
+	for (const m of text.matchAll(/<!--[\s\S]*?-->|(<script\b[^>]*>)([\s\S]*?)<\/script>/g)) {
+		if (m[1] === undefined) continue
+		const start = m.index + m[1].length
+		out += blank(at, start) + m[2]
+		at = start + m[2].length
+	}
+	return out + blank(at, text.length)
+}

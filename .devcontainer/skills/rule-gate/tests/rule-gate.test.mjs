@@ -116,3 +116,23 @@ test('the app’s own scripts run the two programs', (t) => {
 		assert.equal(run(app, program, args).code, 0, `npm run ${name}`)
 	}
 })
+
+test('install adds the pinned Svelte plugin only to an app that uses Svelte', (t) => {
+	/** The devDependencies install leaves in a copy of the fixture app, after `prepare` */
+	const installedDev = (prepare) => {
+		const app = tempCopy(t, 'app')
+		prepare(app)
+		assert.equal(run(app, CLI, ['install', app]).code, 0)
+		return JSON.parse(fs.readFileSync(path.join(app, 'package.json'), 'utf8')).devDependencies
+	}
+	const pinned = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).devDependencies
+
+	assert.equal(installedDev(() => {})['prettier-plugin-svelte'], undefined)
+	const byFile = installedDev((app) => fs.writeFileSync(path.join(app, 'src/Card.svelte'), '<p>card</p>\n'))
+	assert.equal(byFile['prettier-plugin-svelte'], pinned['prettier-plugin-svelte'])
+	const byManifest = installedDev((app) => {
+		fs.mkdirSync(path.join(app, 'web'))
+		fs.writeFileSync(path.join(app, 'web/package.json'), '{ "devDependencies": { "svelte": "5.61.0" } }\n')
+	})
+	assert.equal(byManifest['prettier-plugin-svelte'], pinned['prettier-plugin-svelte'])
+})

@@ -42,13 +42,3 @@ test('a file Prettier cannot parse is « not measured », never a pass', (t) => 
 	assert.equal(code, 2)
 	assert.match(err, /format\.mjs : prettier \d+\.\d+\.\d+ failed :\n.*broken\.mjs/)
 })
-
-test('Svelte and Vue files are left to a stack pack', (t) => {
-	const dir = tempCopy(t, 'format')
-	fs.rmSync(path.join(dir, 'ugly.mjs'))
-	fs.writeFileSync(path.join(dir, 'Page.svelte'), '<script>\nlet a = "b";\n</script>\n')
-	fs.writeFileSync(path.join(dir, 'Page.vue'), '<script>\nlet a = "b";\n</script>\n')
-	const { code, out } = run(dir, PROGRAM, ['--all'])
-	assert.equal(code, 0)
-	assert.match(out, /^format : 0 file\(s\) checked/)
-})

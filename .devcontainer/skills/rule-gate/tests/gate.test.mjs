@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { ROOT, git, linkModules, run, tempCopy } from './helpers.mjs'
+import { GATE, ROOT, git, gitEnv, linkModules, run, tempCopy, tempRepo } from './helpers.mjs'
 
 const CLI = path.join(ROOT, 'rule-gate.mjs')
 
@@ -100,6 +100,7 @@ test('the pre-commit hook refuses a commit on a breach, and lets the fixed one t
 	git(app, 'add', 'src/greet.mjs')
 	const refused = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t.t', 'commit', '-m', 'a breach'], {
 		cwd: app,
+		env: gitEnv(),
 		encoding: 'utf8',
 	})
 	assert.notEqual(refused.status, 0)
@@ -127,6 +128,7 @@ test('the hook will not judge a commit whose files changed again after staging',
 	fs.writeFileSync(file, before)
 	const refused = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t.t', 'commit', '-m', 'partial'], {
 		cwd: app,
+		env: gitEnv(),
 		encoding: 'utf8',
 	})
 	assert.notEqual(refused.status, 0)
@@ -156,4 +158,28 @@ test('install never writes over an existing pre-commit hook : it lists it and st
 	assert.match(out, /pre-commit — a pre-commit hook is already there$/m)
 	assert.equal(fs.readFileSync(hook, 'utf8'), '#!/bin/sh\nexit 0\n')
 	assert.equal(fs.existsSync(path.join(app, 'tools')), false)
+})
+
+test('--all leaves out what git ignores, in every step : one file list for format, style and tests', (t) => {
+	const dir = tempRepo(t, 'scoped')
+	fs.writeFileSync(path.join(dir, '.gitignore'), 'bench/\n')
+	fs.mkdirSync(path.join(dir, 'bench'))
+	fs.writeFileSync(path.join(dir, 'bench/loud.mjs'), 'export function loud(x) { return x + "!"; }\n')
+	fs.writeFileSync(
+		path.join(dir, 'bench/loud.spec.mjs'),
+		"import assert from 'node:assert/strict'\nimport { test } from 'node:test'\ntest('bench', () => assert.fail('a bench copy ran'))\n",
+	)
+	const { code, out } = run(dir, path.join(GATE, 'gate.mjs'), ['--all', '--json', '--config', 'rules.config.mjs'])
+	const report = JSON.parse(out)
+	const steps = report.steps
+	assert.deepEqual(steps.format.unformatted, [])
+	assert.deepEqual(steps.style.breaches, [])
+	const chosen = steps.tests.selection.chosen.map((item) => item.file)
+	assert.equal(
+		chosen.some((file) => file.startsWith('bench/')),
+		false,
+		chosen.join(' '),
+	)
+	assert.equal(steps.format.checked, 8)
+	assert.equal(code, 0, out)
 })

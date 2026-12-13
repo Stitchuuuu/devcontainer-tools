@@ -69,8 +69,11 @@ function steps(args) {
 function detail(name, report) {
 	if (report === null) return 'no report'
 	const t = report.totals
-	if (name === 'format') return `${report.checked} file(s), ${t.errors} not in the app's format`
-	if (name === 'style') return `${report.files_in_scope} file(s), ${t.errors} error(s) · ${t.warnings} warning(s)`
+	const unjudged = report.not_measured?.length ?? 0
+	const more = unjudged === 0 ? '' : `, ${unjudged} not measured`
+	if (name === 'format') return `${report.checked} file(s), ${t.errors} not in the app's format${more}`
+	if (name === 'style')
+		return `${report.files_in_scope} file(s), ${t.errors} error(s) · ${t.warnings} warning(s)${more}`
 	if (name === 'doc refs') return `${report.refs} reference(s), ${report.links} link(s), ${t.errors} refused`
 	const line = report.selection.line
 	if (t.pass + t.fail === 0 && report.failures.length === 0 && report.selection.uncovered.length === 0)

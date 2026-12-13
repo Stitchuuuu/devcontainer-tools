@@ -187,3 +187,4 @@ the comment block below it) ; `gate-ignore-file <id> — <reason>` waives the fi
 Which header a test of each layer carries, what a config file or a migration
 says at its top : that part is keyed on the app's own tree and its stack. It is
 written when the app is created, in a page beside this one, in about sixty lines.
+A component's `<script>` blocks follow this page like any source.

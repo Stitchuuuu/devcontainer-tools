@@ -32,7 +32,8 @@ const HELP = `rule-gate.mjs <command> <app-dir>
       structure, tests, dependencies, each with its French twin
       <name>.fr.md) and .prettierrc. Adds the
       \`format\`, \`style\` and \`gate\` scripts and the pinned prettier to its
-      package.json, and a git pre-commit hook running \`gate.mjs --staged\`.
+      package.json — with prettier-plugin-svelte when the app uses Svelte —,
+      and a git pre-commit hook running \`gate.mjs --staged\`.
       An existing file or hook is never overwritten : it is listed, and nothing
       is written.
 
@@ -104,6 +105,35 @@ function hookFor(app) {
 }
 
 /**
+ * Does the app use Svelte : a `.svelte` file, or `svelte` in the dependencies
+ * of one of its `package.json` ? node_modules and dot-folders are not read.
+ * @param {string} dir
+ * @returns {boolean}
+ */
+function usesSvelte(dir) {
+	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+		const name = entry.name
+		if (name.startsWith('.') || name === 'node_modules') continue
+		const full = path.join(dir, name)
+		if (entry.isDirectory()) {
+			if (usesSvelte(full)) return true
+		} else if (name.endsWith('.svelte')) return true
+		else if (name === 'package.json') {
+			let manifest = null
+			try {
+				manifest = JSON.parse(fs.readFileSync(full, 'utf8'))
+			} catch {
+				continue
+			}
+			for (const field of ['dependencies', 'devDependencies', 'peerDependencies']) {
+				if (manifest[field]?.svelte !== undefined) return true
+			}
+		}
+	}
+	return false
+}
+
+/**
  * Copies the kit into an app. Checks everything first, so a refusal leaves the
  * app untouched.
  * @param {string} app
@@ -116,7 +146,8 @@ function install(app) {
 	const manifest = JSON.parse(raw)
 	const scripts = (manifest.scripts ??= {})
 	const dev = (manifest.devDependencies ??= {})
-	const prettier = MANIFEST.devDependencies.prettier
+	const pinned = MANIFEST.devDependencies
+	const svelte = usesSvelte(app)
 
 	const files = listFiles(KIT)
 	const blocking = files.filter((file) => fs.existsSync(path.join(app, file)))
@@ -152,7 +183,8 @@ function install(app) {
 		fs.writeFileSync(hook.file, hook.text, { mode: 0o755 })
 	}
 	for (const name in SCRIPTS) scripts[name] = SCRIPTS[name]
-	dev.prettier ??= prettier
+	dev.prettier ??= pinned.prettier
+	if (svelte) dev['prettier-plugin-svelte'] ??= pinned['prettier-plugin-svelte']
 	// The app's own indentation is kept : its package.json is not ours to restyle.
 	const indent = /^( +)"/m.exec(raw)?.[1] ?? '\t'
 	fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, indent)}\n`)
@@ -160,7 +192,8 @@ function install(app) {
 	const out = [`rule-gate install : kit ${MANIFEST.version} copied into ${app}`]
 	for (const file of files) out.push(`  ${file}`)
 	out.push('  tools/gate/KIT')
-	out.push(`  package.json — scripts \`format\`, \`style\`, \`gate\` ; devDependency prettier ${dev.prettier}`)
+	const plugin = svelte ? `, prettier-plugin-svelte ${dev['prettier-plugin-svelte']}` : ''
+	out.push(`  package.json — scripts \`format\`, \`style\`, \`gate\` ; devDependency prettier ${dev.prettier}${plugin}`)
 	out.push(
 		hook === null
 			? '  no git repository : no pre-commit hook'

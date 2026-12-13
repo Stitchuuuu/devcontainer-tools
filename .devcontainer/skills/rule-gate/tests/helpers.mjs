@@ -12,14 +12,15 @@ export const FIXTURES = path.join(ROOT, 'tests/fixtures')
 export const GATE = path.join(ROOT, 'kit/tools/gate')
 
 /**
- * Runs a program with node and returns what it printed and its exit code.
+ * Runs a program with node and returns what it printed and its exit code. The
+ * kit runs git : no `GIT_` variable reaches it.
  * @param {string} cwd
  * @param {string} program
  * @param {string[]} args
  * @returns {{ code: number | null, out: string, err: string }}
  */
 export function run(cwd, program, args = []) {
-	const result = spawnSync(process.execPath, [program, ...args], { cwd, encoding: 'utf8' })
+	const result = spawnSync(process.execPath, [program, ...args], { cwd, env: gitEnv(), encoding: 'utf8' })
 	return { code: result.status, out: result.stdout, err: result.stderr }
 }
 
@@ -45,13 +46,28 @@ export function linkModules(dir) {
 }
 
 /**
+ * The environment for a git a test starts : no `GIT_` variable, since under a
+ * hook `GIT_DIR` would point it at the repository being committed.
+ * @returns {Record<string, string | undefined>}
+ */
+export function gitEnv() {
+	const env = { ...process.env }
+	for (const key in env) if (key.startsWith('GIT_')) delete env[key]
+	return env
+}
+
+/**
  * Runs git in a folder, with an identity, and returns what it printed.
  * @param {string} cwd
  * @param {...string} args
  * @returns {string}
  */
 export const git = (cwd, ...args) =>
-	execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t.t', ...args], { cwd, encoding: 'utf8' })
+	execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t.t', ...args], {
+		cwd,
+		env: gitEnv(),
+		encoding: 'utf8',
+	})
 
 /**
  * A temporary copy of a fixture made a git repository, its files committed.

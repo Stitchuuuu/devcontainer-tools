@@ -27,8 +27,13 @@ into `plans/`), **tests** (by layer, L1 unit to L4 browser ; an absent layer
 prints as absent). Its last line : `gate : green`, or `gate : RED — <steps>`.
 
 Exit code, the same everywhere : **0** green · **1** a step refused something ·
-**2** not measured (Prettier missing, a bad ref, a file that does not parse).
+**2** not measured (Prettier missing, a bad ref, a file that does not parse, a
+`.vue` or `.astro` file, a `.svelte` file without `prettier-plugin-svelte`).
 2 is never a pass : say so, fix the setup, run again.
+
+`--all` judges one file list in every step : the tree under the config's roots,
+less dot-folders, `node_modules`, `dist`, `build`, `coverage` and **what git
+ignores** — a git-ignored `bench/` is neither styled nor tested.
 
 ## When — the three moments
 
@@ -51,7 +56,8 @@ script }`) : the runner never runs that script — run it once yourself, then
 rerun ; the file counts as failed meanwhile. A package's `--import` and `--require` / `-r`
 in its `test` script are passed to its own files (`--json` : `selection.nodeFlags`) ; other
 flags are not. `check` runs git, and the app's tests, with `GIT_OPTIONAL_LOCKS=0` : a
-repository nested in the app keeps its index.
+repository nested in the app keeps its index. The runner hands the tests no other
+`GIT_*` variable : a hook's `GIT_DIR` / `GIT_INDEX_FILE` never reach a test's git.
 
 At a release the gate decides, and prints one line : `full suite : yes,
 \`package-lock.json\` changed` (a `tests.wide` path), `… reached by no test`, or
@@ -94,7 +100,9 @@ Copies into the app, which then owns its copy :
   with the program that checks it, or « read, not checked » ;
 - `.prettierrc` ;
 - `tools/gate/KIT` — the `kit version` line, to diff against a later kit ;
-- in `package.json` : the scripts `format`, `style` and `gate`, and prettier pinned ;
+- in `package.json` : the scripts `format`, `style` and `gate`, and prettier pinned —
+  with `prettier-plugin-svelte` pinned when the app uses Svelte (a `.svelte` file,
+  or `svelte` in one of its `package.json`) ;
 - in a git repository, a `pre-commit` hook running `gate.mjs --staged`.
 
 **It never overwrites.** If one of these exists — a pre-commit hook included —
@@ -141,7 +149,13 @@ node tools/gate/gate.mjs --base <ref> --json      { "totals": { errors, warnings
 `docs/see-anchor` · `docs/page-budget` (200 lines, `STACK.md` exempt) ·
 `lessons/entry-budget` · `gate-ignore/no-reason` · `gate-ignore/unknown-rule`.
 
-Not in the core : `.vue` and `.svelte` files — a stack pack.
+**Components** (`.svelte`) : Prettier's Svelte plugin (the app's, else the
+skill's), and `ts/comment-ratio`, `ts/jsdoc-form`, `comments/colour-glyph` and
+`docs/see-anchor` on their `<script>` blocks (`<script module>` and `lang="ts"`
+included) at the component's own line numbers ; the
+markup and `<style>` are not judged. Each rule — and `format` — has a switch in
+`components` of `rules.config.mjs` : off is « off by config », listed, not a 2.
+A `.vue` or `.astro` file is « not measured » : exit 2.
 
 ## Changing the kit
 

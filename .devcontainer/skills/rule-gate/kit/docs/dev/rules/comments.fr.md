@@ -195,4 +195,5 @@ chaque lancement, et celle qui ne déroge plus à rien est signalée périmée.
 Quel en-tête porte un test de chaque couche, ce que dit en haut un fichier de
 config ou une migration : cette partie dépend de l'arbre propre à l'app et de sa
 pile. Elle s'écrit à la création de l'app, dans une page à côté de celle-ci, en
-une soixantaine de lignes.
+une soixantaine de lignes. Les blocs `<script>` d'un composant suivent cette
+page comme toute source.

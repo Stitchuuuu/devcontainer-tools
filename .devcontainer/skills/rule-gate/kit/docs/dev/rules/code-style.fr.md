@@ -16,6 +16,13 @@ La méta-règle : **la vitesse vaut d'être prise tant que la lisibilité tient.
   diff ne montre que ce qui a changé.
 - **Corriger le format en le lançant** : `node tools/gate/format.mjs --all --write`.
   *Pourquoi* : une correction à la main revient à la sauvegarde suivante.
+- **Un composant est formaté et jugé lui aussi.** Un fichier `.svelte` passe par
+  le plugin Svelte de Prettier ; ses blocs `<script>` reçoivent les règles de
+  commentaires aux numéros de ligne du composant, son balisage et son `<style>`
+  non. Une règle se coupe pour les composants dans `components` de
+  `rules.config.mjs`, jamais dans le gate. Un fichier d'une pile que le kit ne
+  juge pas (`.vue`, `.astro`, un `.svelte` sans le plugin) est « non mesuré » :
+  sortie 2, jamais un succès.
 - **Les commentaires ont leur propre page** : [comments.fr.md](comments.fr.md).
 
 ## Noms

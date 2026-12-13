@@ -4,19 +4,15 @@
 // A rule whose red case is never run can stop firing without a test noticing.
 
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { FIXTURES, GATE, run, tempCopy } from './helpers.mjs'
+import { FIXTURES, GATE, git, run, tempCopy } from './helpers.mjs'
 
 const PROGRAM = path.join(GATE, 'style-gate.mjs')
 
 /** Runs the gate on the whole tree of one fixture of tests/fixtures/rules */
 const gate = (name, args = []) => run(path.join(FIXTURES, 'rules', name), PROGRAM, ['--all', ...args])
-
-/** Runs git in a temporary repository, under a fixed identity */
-const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t.t', ...args], { cwd })
 
 test('ts/comment-ratio : red over 0.20 in the body, with the count', () => {
 	const { code, out } = gate('comment-ratio-red')

@@ -23,6 +23,16 @@ export default {
 
 	jsdoc: { proseLines: 3, oneLine: 80 },
 
+	// What a component (`.svelte`) gets : Prettier's Svelte plugin, and each rule
+	// on its `<script>`. `false` turns one off for components, listed at every run.
+	components: {
+		format: true,
+		'ts/comment-ratio': true,
+		'ts/jsdoc-form': true,
+		'comments/colour-glyph': true,
+		'docs/see-anchor': true,
+	},
+
 	// Rule ids counted and printed at every run, never failing : how a rule the
 	// tree already breaks ships before its cleanup. Empty in a new app.
 	measured: [],

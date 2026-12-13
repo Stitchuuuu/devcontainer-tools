@@ -323,6 +323,11 @@ async function runFiles(files, config) {
 	// Set when this program runs inside a test : its own run would report to that
 	// test's runner instead of here.
 	delete process.env.NODE_TEST_CONTEXT
+	// A hook's `GIT_DIR` or `GIT_INDEX_FILE` would point a test's git at the
+	// repository being committed. `GIT_OPTIONAL_LOCKS` only keeps an index unwritten.
+	for (const key in process.env) {
+		if (key.startsWith('GIT_') && key !== 'GIT_OPTIONAL_LOCKS') delete process.env[key]
+	}
 
 	// One run per set of preload flags : a file takes those of its own package.
 	const byFlags = {}

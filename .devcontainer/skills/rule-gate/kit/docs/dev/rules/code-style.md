@@ -14,6 +14,12 @@ The meta-rule : **speed is worth taking as long as readability holds.**
   settled once, in a file, and a diff shows only what changed.
 - **Fix format by running it** : `node tools/gate/format.mjs --all --write`.
   *Why* : a hand fix drifts back on the next save.
+- **A component is formatted and judged too.** A `.svelte` file goes through
+  Prettier's Svelte plugin ; its `<script>` blocks get the comment rules at the
+  component's own line numbers, its markup and `<style>` do not. A rule is
+  turned off for components in `components` of `rules.config.mjs`, never in the
+  gate. A file of a stack the kit does not judge (`.vue`, `.astro`, a `.svelte`
+  without the plugin) is « not measured » : exit 2, never a pass.
 - **Comments have their own page** : [comments.md](comments.md).
 
 ## Naming
