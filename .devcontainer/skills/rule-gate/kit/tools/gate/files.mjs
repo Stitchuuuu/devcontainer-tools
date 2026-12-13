@@ -111,13 +111,18 @@ export function saveReport(report) {
 }
 
 /**
- * Runs git and returns its non-empty output lines ; a failure is no line.
+ * Runs git and returns its non-empty output lines ; a failure is no line. Git
+ * takes no optional lock, so a read never refreshes an index it passes by.
  * @param {string[]} args
  * @returns {string[]}
  */
 export function git(args) {
 	try {
-		return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+		return execFileSync('git', args, {
+			encoding: 'utf8',
+			stdio: ['ignore', 'pipe', 'ignore'],
+			env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
+		})
 			.split('\n')
 			.filter((line) => line !== '')
 	} catch {

@@ -2,7 +2,9 @@
 // of a release. Every case runs in a temporary git copy of fixtures/scoped.
 
 import assert from 'node:assert/strict'
+import { execFileSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { GATE, git, run, tempRepo } from './helpers.mjs'
@@ -43,7 +45,12 @@ test('a change to the leaf picks exactly the tests that import it, directly or n
 		report.selection.chosen.map((item) => item.file),
 		['tests/dates.spec.mjs', 'tests/view.spec.mjs'],
 	)
-	assert.deepEqual(report.totals, { pass: 2, fail: 0, skip: 1, ms: report.totals.ms })
+	assert.deepEqual(report.totals, {
+		pass: 2,
+		fail: 0,
+		skip: 1,
+		ms: report.totals.ms,
+	})
 	assert.deepEqual(report.selection.left, ['tests/integration/other.spec.mjs', 'tests/store/store.spec.mjs'])
 })
 
@@ -236,4 +243,77 @@ test('a file that fails to load with no `pretest` above it keeps the plain messa
 		assert.doesNotMatch(item.message, /pretest/)
 	}
 	assert.equal(report.totals.fail, 2)
+})
+
+test('a package passes its `--import`, `-r` and bare preloads to its own tests, and no other', (t) => {
+	const dir = tempRepo(t, 'preload')
+	const { code, out } = tests(dir, '--all', '--json')
+	assert.equal(code, 0, out)
+	const report = JSON.parse(out)
+	assert.deepEqual(report.failures, [])
+	assert.equal(report.totals.pass, 4)
+	assert.deepEqual(report.selection.nodeFlags, [
+		{
+			dir: 'one',
+			flags: ['--import', './one/setup/pre.mjs'],
+			files: ['one/specs/one.spec.mjs'],
+		},
+		{
+			dir: 'three',
+			flags: ['--import', 'node:module'],
+			files: ['three/specs/three.spec.mjs'],
+		},
+		{
+			dir: 'two',
+			flags: ['--require', './two/setup/pre.cjs'],
+			files: ['two/specs/two.spec.mjs'],
+		},
+	])
+})
+
+test('a load failure in one flag group does not hide the results of another', (t) => {
+	const dir = tempRepo(t, 'preload')
+	fs.rmSync(path.join(dir, 'two/setup/pre.cjs'))
+	const report = JSON.parse(tests(dir, '--all', '--json').out)
+	assert.equal(report.failures.length, 1)
+	assert.equal(report.failures[0].file, 'two/specs/two.spec.mjs')
+	assert.equal(report.totals.pass, 3)
+	assert.equal(report.totals.fail, 1)
+})
+
+test('a package with no flag keeps one plain group and lists no flags', (t) => {
+	const dir = tempRepo(t, 'preload')
+	for (const pkg of ['one', 'two', 'three']) fs.rmSync(path.join(dir, pkg), { recursive: true })
+	const report = JSON.parse(tests(dir, '--all', '--json').out)
+	assert.equal(report.totals.pass, 1)
+	assert.deepEqual(report.selection.nodeFlags, [])
+})
+
+test('the kit runs every git call with `GIT_OPTIONAL_LOCKS=0`', (t) => {
+	const dir = tempRepo(t, 'scoped')
+	const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'rule-gate-bin-'))
+	t.after(() => fs.rmSync(bin, { recursive: true, force: true }))
+	const log = path.join(bin, 'seen')
+	const real = execFileSync('which', ['git'], { encoding: 'utf8' }).trim()
+	fs.writeFileSync(
+		path.join(bin, 'git'),
+		`#!/bin/sh\necho "\${GIT_OPTIONAL_LOCKS:-unset}" >> '${log}'\nexec '${real}' "$@"\n`,
+		{
+			mode: 0o755,
+		},
+	)
+	touch(dir, 'src/model/dates.mjs')
+	const result = spawnSync(process.execPath, [PROGRAM, '--changed', 'HEAD', '--config', 'rules.config.mjs'], {
+		cwd: dir,
+		encoding: 'utf8',
+		env: {
+			...process.env,
+			PATH: `${bin}:${process.env.PATH}`,
+			GIT_OPTIONAL_LOCKS: '',
+		},
+	})
+	assert.equal(result.status, 0, result.stdout)
+	const seen = fs.readFileSync(log, 'utf8').trim().split('\n')
+	assert.ok(seen.length > 0)
+	assert.deepEqual([...new Set(seen)], ['0'])
 })

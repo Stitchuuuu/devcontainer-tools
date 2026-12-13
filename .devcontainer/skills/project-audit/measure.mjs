@@ -32,8 +32,7 @@ const AGREED_TOP = ['src', 'tests', 'docs', 'tools', 'public', 'assets']
 const NOT_TESTED = /not tested|non test[ée]|pas test[ée]/i
 const SMALL = 30
 const COPY = /^backup|snapshot$/i
-const RUNNER_FLAGS =
-	/(?:^|\s)(--(?:import|require|loader|env-file)(?:[= ]\S+)?|--experimental-[\w-]+(?:=\S+)?|-r\s+\S+)/g
+const RUNNER_FLAGS = /(?:^|\s)(--(?:loader|env-file)(?:[= ]\S+)?|--experimental-[\w-]+(?:=\S+)?)/g
 const DOC_SET = [
 	['README.md', 'what the app is, how to run and test it'],
 	['docs/STACK.md', 'the stack, exempt from the cap'],
@@ -435,7 +434,7 @@ function testsAxis({ app, files, code, live, gate, packages, byImport, unreached
 		what: "Test setup the kit's runner skips (pretest, node flags)",
 		value: skips.length ? `${skips.length} : ${skips.join(' · ')}` : '0',
 		source:
-			"each package's `scripts.test` and `scripts.pretest` ; the kit runs the files with `node:test` `run()`, no flag",
+			"each package's `scripts.test` and `scripts.pretest` ; the kit runs the files with `node:test` `run()` and passes `--import` / `--require`, no other flag",
 	})
 	const run = gate.json?.steps?.tests
 	if (run) {

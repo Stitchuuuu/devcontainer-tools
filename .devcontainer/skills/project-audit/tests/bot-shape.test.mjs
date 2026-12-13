@@ -115,7 +115,7 @@ test('test time : the run wall clock beside the per-file sum', () => {
 test("a package's test setup the kit's runner skips is named", () => {
 	assert.equal(
 		value('Tests', /setup the kit's runner skips/),
-		'2 : bot/package.json (pretest `node prep.mjs` ; --import ./test/setup.mjs) · package.json (--experimental-test-coverage)',
+		'2 : bot/package.json (pretest `node prep.mjs`) · package.json (--experimental-test-coverage)',
 	)
 })
 

@@ -40,6 +40,9 @@ prints as absent, never as green.
 - **A file that fails to load under a `package.json` with a `pretest`** is named
   with it (`--json` adds `pretest: { dir, script }`) : the runner never runs the
   script, the file still counts as failed.
+- **A package's `--import` and `--require` / `-r`** in its `test` script are
+  passed to the files under it, resolved from its folder (`--json` lists them in
+  `selection.nodeFlags`) ; its other node flags are not.
 
 Checked by : [run-tests.mjs](../../../tools/gate/run-tests.mjs), which
 [gate.mjs](../../../tools/gate/gate.mjs) calls last ; the first four bullets are

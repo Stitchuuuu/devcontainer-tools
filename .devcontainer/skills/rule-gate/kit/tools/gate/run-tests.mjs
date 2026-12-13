@@ -204,13 +204,40 @@ function loadError(stderr) {
 }
 
 /**
- * The `pretest` of the nearest `package.json` above a file, up to the app root :
- * the folder and the script, or null. A folder is read once per run.
- * @param {string} file
- * @param {Record<string, { dir: string, script: string } | null>} cache By folder
- * @returns {{ dir: string, script: string } | null}
+ * The preload flags of a `test` script : `--import <x>`, `--require <x>` and
+ * `-r <x>`, each `<x>` that starts with `.` or `/` taken from the package's folder
+ * and written from the app's. A bare specifier stays as it is. Other flags are left.
+ * @param {unknown} script
+ * @param {string} dir The package's folder, relative to the app
+ * @returns {string[]}
  */
-function pretestOf(file, cache) {
+function preloadsOf(script, dir) {
+	if (typeof script !== 'string') return []
+	const words = script.split(/\s+/)
+	const flags = []
+	for (let i = 0; i < words.length; i++) {
+		const m = words[i].match(/^(--import|--require|-r)(?:=(.+))?$/)
+		if (m === null) continue
+		const value = (m[2] ?? words[++i] ?? '').replace(/^(['"])(.*)\1$/, '$2')
+		if (value === '') continue
+		const flag = m[1] === '-r' ? '--require' : m[1]
+		if (/^\.{1,2}\//.test(value)) {
+			const joined = path.posix.join(dir, value)
+			flags.push(flag, joined.startsWith('../') ? joined : `./${joined}`)
+		} else flags.push(flag, value)
+	}
+	return flags
+}
+
+/**
+ * The nearest `package.json` above a file, up to the app root : its folder, its
+ * `pretest` script and the node flags of its `test` script, or null. A folder
+ * is read once per run.
+ * @param {string} file
+ * @param {Record<string, { dir: string, script: string | null, flags: string[] } | null>} cache By folder
+ * @returns {{ dir: string, script: string | null, flags: string[] } | null}
+ */
+function packageOf(file, cache) {
 	let dir = normalise(path.dirname(file))
 	const climbed = []
 	let found = null
@@ -222,13 +249,14 @@ function pretestOf(file, cache) {
 		climbed.push(dir)
 		const at = path.resolve(dir, 'package.json')
 		if (fs.existsSync(at)) {
-			let script
+			let scripts
 			try {
-				script = JSON.parse(fs.readFileSync(at, 'utf8')).scripts?.pretest
+				scripts = JSON.parse(fs.readFileSync(at, 'utf8')).scripts
 			} catch {
 				// An unreadable package.json names nothing.
 			}
-			found = typeof script === 'string' ? { dir, script } : null
+			const pretest = scripts?.pretest
+			found = { dir, script: typeof pretest === 'string' ? pretest : null, flags: preloadsOf(scripts?.test, dir) }
 			break
 		}
 		if (dir === '.') break
@@ -236,6 +264,18 @@ function pretestOf(file, cache) {
 	}
 	for (const folder of climbed) cache[folder] = found
 	return found
+}
+
+/**
+ * The `pretest` of the nearest `package.json` above a file : the folder and the
+ * script, or null.
+ * @param {string} file
+ * @param {Record<string, object | null>} cache
+ * @returns {{ dir: string, script: string } | null}
+ */
+function pretestOf(file, cache) {
+	const found = packageOf(file, cache)
+	return found?.script == null ? null : { dir: found.dir, script: found.script }
 }
 
 /**
@@ -269,7 +309,7 @@ function locate(stack) {
  * test adds nothing. A layer's time sums its tests ; `wall` is the run's.
  * @param {string[]} files
  * @param {import('./files.mjs').Config} config
- * @returns {Promise<{ layers: Record<string, object>, failures: object[], wall: number }>}
+ * @returns {Promise<{ layers: Record<string, object>, failures: object[], groups: object[], wall: number }>}
  */
 async function runFiles(files, config) {
 	const cwd = process.cwd()
@@ -277,57 +317,68 @@ async function runFiles(files, config) {
 	for (const layer in LAYERS) layers[layer] = { short: layer, title: LAYERS[layer], pass: 0, fail: 0, skip: 0, ms: 0 }
 	const failures = []
 	const stderr = {}
-	const pretests = {}
-	if (files.length === 0) return { layers, failures, wall: 0 }
+	const packages = {}
+	if (files.length === 0) return { layers, failures, groups: [], wall: 0 }
 	const start = Date.now()
 	// Set when this program runs inside a test : its own run would report to that
 	// test's runner instead of here.
 	delete process.env.NODE_TEST_CONTEXT
 
-	const stream = run({
-		files: files.map((file) => path.resolve(file)),
-		concurrency: Math.max(1, os.availableParallelism() - 1),
-	})
-	for await (const event of stream) {
-		const data = event.data
-		const abs = data.file
-		if (abs === undefined) continue
-		const file = path.relative(cwd, abs)
-		if (event.type === 'test:stderr') {
-			stderr[file] = (stderr[file] ?? '') + data.message
-			continue
-		}
-		if (event.type !== 'test:pass' && event.type !== 'test:fail') continue
-		const counts = layers[layerOf(file, config.tests.layers)]
-		const details = data.details
-		const wholeFile = data.nesting === 0 && data.name === abs
-		if (data.nesting === 0) counts.ms += details.duration_ms
-		if (event.type === 'test:pass') {
-			if (wholeFile || details.type === 'suite') continue
-			if (data.skip !== undefined || data.todo !== undefined) counts.skip++
-			else counts.pass++
-			continue
-		}
-		const error = details.error
-		if (error?.failureType === 'subtestsFailed') continue
-		counts.fail++
-		const cause = error?.cause
-		if (wholeFile) {
-			const pretest = pretestOf(file, pretests)
-			failures.push({
-				layer: counts.short,
-				file,
-				name: '(the file failed to load or exited non-zero)',
-				message: pretest === null ? loadError(stderr[file] ?? '') : pretestLine(pretest),
-				location: null,
-				...(pretest === null ? {} : { pretest }),
-			})
-			continue
-		}
-		const message = cause instanceof Error ? cause.message : String(cause ?? error?.message ?? 'failed')
-		failures.push({ layer: counts.short, file, name: data.name, message, location: locate(cause?.stack) })
+	// One run per set of preload flags : a file takes those of its own package.
+	const byFlags = {}
+	for (const file of files) {
+		const flags = packageOf(file, packages)?.flags ?? []
+		const key = flags.join(' ')
+		;(byFlags[key] ??= { dir: packageOf(file, packages)?.dir ?? '.', flags, files: [] }).files.push(file)
 	}
-	return { layers, failures, wall: Date.now() - start }
+	const groups = Object.values(byFlags)
+	for (const { flags, files: chosen } of groups) {
+		const stream = run({
+			files: chosen.map((file) => path.resolve(file)),
+			concurrency: Math.max(1, os.availableParallelism() - 1),
+			...(flags.length === 0 ? {} : { execArgv: flags }),
+		})
+		for await (const event of stream) {
+			const data = event.data
+			const abs = data.file
+			if (abs === undefined) continue
+			const file = path.relative(cwd, abs)
+			if (event.type === 'test:stderr') {
+				stderr[file] = (stderr[file] ?? '') + data.message
+				continue
+			}
+			if (event.type !== 'test:pass' && event.type !== 'test:fail') continue
+			const counts = layers[layerOf(file, config.tests.layers)]
+			const details = data.details
+			const wholeFile = data.nesting === 0 && data.name === abs
+			if (data.nesting === 0) counts.ms += details.duration_ms
+			if (event.type === 'test:pass') {
+				if (wholeFile || details.type === 'suite') continue
+				if (data.skip !== undefined || data.todo !== undefined) counts.skip++
+				else counts.pass++
+				continue
+			}
+			const error = details.error
+			if (error?.failureType === 'subtestsFailed') continue
+			counts.fail++
+			const cause = error?.cause
+			if (wholeFile) {
+				const pretest = pretestOf(file, packages)
+				failures.push({
+					layer: counts.short,
+					file,
+					name: '(the file failed to load or exited non-zero)',
+					message: pretest === null ? loadError(stderr[file] ?? '') : pretestLine(pretest),
+					location: null,
+					...(pretest === null ? {} : { pretest }),
+				})
+				continue
+			}
+			const message = cause instanceof Error ? cause.message : String(cause ?? error?.message ?? 'failed')
+			failures.push({ layer: counts.short, file, name: data.name, message, location: locate(cause?.stack) })
+		}
+	}
+	return { layers, failures, groups, wall: Date.now() - start }
 }
 
 /**
@@ -430,6 +481,9 @@ async function main() {
 			chosen: selection.files.map((file) => ({ file, ...(selection.chosen?.[file] ?? { why: 'suite', via: null }) })),
 			left: selection.left,
 			uncovered: selection.uncovered,
+			nodeFlags: result.groups
+				.filter((group) => group.flags.length > 0)
+				.map((group) => ({ dir: group.dir, flags: group.flags, files: group.files })),
 		},
 	}
 	saveReport(report)

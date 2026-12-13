@@ -48,7 +48,10 @@ No test run is a failure — unless the change holds no code at all (a page, a
 data file nothing maps), which it says. A test file that fails to load under a
 `package.json` with a `pretest` is named with it (`--json` : `pretest: { dir,
 script }`) : the runner never runs that script — run it once yourself, then
-rerun ; the file counts as failed meanwhile.
+rerun ; the file counts as failed meanwhile. A package's `--import` and `--require` / `-r`
+in its `test` script are passed to its own files (`--json` : `selection.nodeFlags`) ; other
+flags are not. `check` runs git, and the app's tests, with `GIT_OPTIONAL_LOCKS=0` : a
+repository nested in the app keeps its index.
 
 At a release the gate decides, and prints one line : `full suite : yes,
 \`package-lock.json\` changed` (a `tests.wide` path), `… reached by no test`, or

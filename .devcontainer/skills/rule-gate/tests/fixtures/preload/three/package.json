@@ -1,0 +1,8 @@
+{
+	"name": "three",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"test": "node --test --import node:module specs/*.spec.mjs"
+	}
+}

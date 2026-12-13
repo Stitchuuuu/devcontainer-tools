@@ -1,0 +1,8 @@
+{
+	"name": "one",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"test": "node --test --import ./setup/pre.mjs specs/*.spec.mjs"
+	}
+}

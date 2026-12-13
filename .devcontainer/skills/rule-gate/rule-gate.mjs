@@ -78,7 +78,11 @@ function hookFor(app) {
 	/** One line of git's answer, from the app's folder */
 	const ask = (args) => {
 		try {
-			return execFileSync('git', args, { cwd: app, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+			return execFileSync('git', args, {
+				cwd: app,
+				encoding: 'utf8',
+				stdio: ['ignore', 'pipe', 'ignore'],
+			}).trim()
 		} catch {
 			return null
 		}
@@ -183,6 +187,9 @@ function check(app, mode) {
 	const run = spawnSync(process.execPath, [path.join(gate, 'gate.mjs'), ...mode, ...config], {
 		cwd: app,
 		stdio: 'inherit',
+		// Read-only : git, and the tests that run it, take no optional lock, so
+		// a repository nested in the app keeps its index.
+		env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
 	})
 	return run.status ?? 2
 }

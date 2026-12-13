@@ -46,6 +46,9 @@ fichier s'affiche comme absente, jamais comme verte.
 - **Un fichier qui ne charge pas sous un `package.json` avec un `pretest`** est
   nommé avec lui (`--json` ajoute `pretest: { dir, script }`) : le lanceur ne
   lance jamais le script, le fichier compte quand même comme échoué.
+- **Les `--import` et `--require` / `-r` d'un package** dans son script `test`
+  sont passés aux fichiers qui en dépendent, résolus depuis son dossier (`--json`
+  les liste dans `selection.nodeFlags`) ; ses autres options de node ne le sont pas.
 
 Vérifié par : [run-tests.mjs](../../../tools/gate/run-tests.mjs), que
 [gate.mjs](../../../tools/gate/gate.mjs) appelle en dernier ; les quatre premières
