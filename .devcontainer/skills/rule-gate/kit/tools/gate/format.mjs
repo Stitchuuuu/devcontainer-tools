@@ -6,9 +6,9 @@
 //   format.mjs --all            the whole tree
 //   format.mjs --all --write    rewrite them instead of refusing
 //
-// A component (`.svelte`) goes through Prettier's Svelte plugin, the app's own
-// else the kit's. Exit 0 all formatted, 1 a file is not, 2 Prettier could not
-// run or a file could not be judged — which is « not measured », never a pass.
+// A component (`.svelte`) goes through Prettier's Svelte plugin : the one its
+// nearest `package.json` resolves, else the app's root one, else the kit's.
+// Exit 0 all formatted, 1 a file is not, 2 Prettier could not run or a file could not be judged — which is « not measured », never a pass.
 
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -55,11 +55,24 @@ function findPrettier() {
 }
 
 /**
- * Finds Prettier's Svelte plugin : the app's own, else the one beside this file.
+ * Finds Prettier's Svelte plugin for a component : the one its nearest
+ * `package.json` (walking up to the app's root) can resolve, else the app's
+ * root one, else the one beside this file.
+ * @param {string} file The component, relative to the app's root
  * @returns {string | null} The plugin's entry
  */
-function findSveltePlugin() {
-	for (const from of [path.resolve('package.json'), fileURLToPath(import.meta.url)]) {
+function findSveltePlugin(file) {
+	const root = path.resolve('.')
+	const starts = []
+	for (let dir = path.dirname(path.resolve(file)); dir.startsWith(root); dir = path.dirname(dir)) {
+		if (fs.existsSync(path.join(dir, 'package.json'))) {
+			starts.push(path.join(dir, 'package.json'))
+			break
+		}
+		if (dir === root) break
+	}
+	starts.push(path.join(root, 'package.json'), fileURLToPath(import.meta.url))
+	for (const from of starts) {
 		try {
 			return createRequire(from).resolve('prettier-plugin-svelte')
 		} catch {
@@ -83,33 +96,43 @@ async function main() {
 		else if (kind === 'component') components.push(file)
 		else if (kind === 'unjudged') notMeasured.push({ file, why: unjudgedWhy(file) })
 	}
-	const plugin = formatComponents && components.length > 0 ? findSveltePlugin() : null
-	const plugins = plugin === null ? [] : ['--plugin', plugin]
-	if (plugin !== null) files.push(...components)
-	else if (formatComponents) {
+	// One Prettier run per plugin : each component resolves its own.
+	const groups = { '': files }
+	if (formatComponents) {
 		const why = 'prettier-plugin-svelte is not installed — `npm install -D prettier-plugin-svelte` in the app'
-		for (const file of components) notMeasured.push({ file, why })
+		for (const file of components) {
+			const plugin = findSveltePlugin(file)
+			if (plugin === null) notMeasured.push({ file, why })
+			else (groups[plugin] ??= []).push(file)
+		}
 	}
 	const off = formatComponents ? [] : components
-	const checked = files.length
+	let checked = 0
+	for (const plugin in groups) checked += groups[plugin].length
 	const prettier = findPrettier()
 	if (prettier === null)
 		fail(PROGRAM, 'prettier is not installed — run `npm install` in the app ; nothing was measured')
 	const version = prettier.version
 
-	let unformatted = []
+	const unformatted = []
 	if (checked > 0) {
 		// The app's own .prettierrc when it has one, else the one shipped with this folder.
 		const here = path.dirname(fileURLToPath(import.meta.url))
 		const rc = fs.existsSync('.prettierrc') ? [] : ['--config', path.resolve(here, '../../.prettierrc')]
 		const mode = args.write ? '--write' : '--list-different'
-		const run = spawnSync(process.execPath, [prettier.bin, mode, ...rc, ...plugins, ...files], {
-			encoding: 'utf8',
-			maxBuffer: 64 * 1024 * 1024,
-		})
-		// Exit 2 is Prettier's own failure : a file it cannot parse, a broken config.
-		if (run.status !== 0 && run.status !== 1) fail(PROGRAM, `prettier ${version} failed :\n${run.stderr || run.stdout}`)
-		if (!args.write) unformatted = run.stdout.split('\n').filter((line) => line !== '')
+		for (const plugin in groups) {
+			const group = groups[plugin]
+			if (group.length === 0) continue
+			const plugins = plugin === '' ? [] : ['--plugin', plugin]
+			const run = spawnSync(process.execPath, [prettier.bin, mode, ...rc, ...plugins, ...group], {
+				encoding: 'utf8',
+				maxBuffer: 64 * 1024 * 1024,
+			})
+			// Exit 2 is Prettier's own failure : a file it cannot parse, a broken config.
+			if (run.status !== 0 && run.status !== 1)
+				fail(PROGRAM, `prettier ${version} failed :\n${run.stderr || run.stdout}`)
+			if (!args.write) unformatted.push(...run.stdout.split('\n').filter((line) => line !== ''))
+		}
 	}
 
 	const errors = unformatted.length

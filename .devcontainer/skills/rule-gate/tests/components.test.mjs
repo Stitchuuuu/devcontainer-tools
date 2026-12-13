@@ -7,10 +7,11 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { GATE, ROOT, run, tempCopy } from './helpers.mjs'
+import { FIXTURES, GATE, ROOT, run, tempCopy } from './helpers.mjs'
 
 const FORMAT = path.join(GATE, 'format.mjs')
 const STYLE = path.join(GATE, 'style-gate.mjs')
+const FIXTURES_SVELTE = path.join(FIXTURES, 'svelte')
 
 /**
  * Writes a rules config into the app : the kit's, with these component switches.
@@ -125,6 +126,34 @@ test('format without the Svelte plugin : the components are « not measured », 
 	const off = run(dir, program, ['--all', ...switched(dir, { format: false })])
 	assert.equal(off.code, 0, off.out + off.err)
 	assert.match(off.out, /^ {2}off by config : format on 3 component\(s\) \(config `components`\)$/m)
+})
+
+test("format : a component under a sub-folder finds the plugin in that folder's own package", (t) => {
+	const dir = withoutPlugin(t)
+	fs.rmSync(path.join(dir, 'src'), { recursive: true })
+	fs.mkdirSync(path.join(dir, 'sub/node_modules'), { recursive: true })
+	fs.writeFileSync(path.join(dir, 'sub/package.json'), '{ "name": "sub", "private": true }\n')
+	fs.symlinkSync(
+		path.join(ROOT, 'node_modules/prettier-plugin-svelte'),
+		path.join(dir, 'sub/node_modules/prettier-plugin-svelte'),
+		'dir',
+	)
+	fs.mkdirSync(path.join(dir, 'sub/src'))
+	fs.copyFileSync(path.join(FIXTURES_SVELTE, 'src/Ugly.svelte'), path.join(dir, 'sub/src/Ugly.svelte'))
+	fs.copyFileSync(path.join(FIXTURES_SVELTE, 'src/Clean.svelte'), path.join(dir, 'sub/src/Clean.svelte'))
+	const program = path.join(dir, 'tools/gate/format.mjs')
+	const before = run(dir, program, ['--all', '--json'])
+	assert.equal(before.code, 1, before.out + before.err)
+	const report = JSON.parse(before.out)
+	assert.deepEqual(report.unformatted, ['sub/src/Ugly.svelte'])
+	assert.deepEqual(report.not_measured, [])
+
+	assert.equal(run(dir, program, ['--all', '--write']).code, 0)
+	assert.equal(
+		fs.readFileSync(path.join(dir, 'sub/src/Ugly.svelte'), 'utf8'),
+		"<script>\n\tlet greeting = 'hello'\n</script>\n\n<p>{greeting}</p>\n",
+	)
+	assert.equal(run(dir, program, ['--all']).code, 0)
 })
 
 test('a component switch that names no rule stops the run', (t) => {

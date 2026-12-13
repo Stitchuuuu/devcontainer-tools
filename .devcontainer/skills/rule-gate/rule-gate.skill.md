@@ -149,8 +149,8 @@ node tools/gate/gate.mjs --base <ref> --json      { "totals": { errors, warnings
 `docs/see-anchor` · `docs/page-budget` (200 lines, `STACK.md` exempt) ·
 `lessons/entry-budget` · `gate-ignore/no-reason` · `gate-ignore/unknown-rule`.
 
-**Components** (`.svelte`) : Prettier's Svelte plugin (the app's, else the
-skill's), and `ts/comment-ratio`, `ts/jsdoc-form`, `comments/colour-glyph` and
+**Components** (`.svelte`) : Prettier's Svelte plugin (the one the component's
+nearest `package.json` resolves, else the app's root, else the skill's), and `ts/comment-ratio`, `ts/jsdoc-form`, `comments/colour-glyph` and
 `docs/see-anchor` on their `<script>` blocks (`<script module>` and `lang="ts"`
 included) at the component's own line numbers ; the
 markup and `<style>` are not judged. Each rule — and `format` — has a switch in
