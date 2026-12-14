@@ -789,10 +789,11 @@
   desc: |
     Start this workspace's container, then its vigIA core, from a terminal on
     the Mac (the dashboard's « Cœurs » shows this command when the core is off).
-    The container stopped : docker start, then the start phase VS Code runs
-    (firewall, credentials, the core). It runs : the core only. Then it waits
-    up to 30 s for the core and prints its address (localhost:26400, forwarded
-    by VS Code once a window is attached). Never docker compose up. No
-    container yet : open the folder in VS Code once. Inside the container :
-    starts the core only.
+    The container stopped : docker start, then its start phase when the image
+    has devc-hook (firewall, credentials). Then `vigia start` in it : the core's
+    port, a background run, up to 30 s for an answer, « already running » when
+    it is. The browser reaches it once VS Code is attached (it forwards the
+    port). Never docker compose up. No container yet : open the folder in VS
+    Code once. Inside the container : `vigia start` only. Without wtf :
+    bash .devcontainer/host-helpers/vigia-up.sh
   cmd: bash {{ esc configdir }}/.devcontainer/host-helpers/vigia-up.sh

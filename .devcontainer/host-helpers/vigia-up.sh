@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# vigia-up.sh — `wtf vigia up` : this workspace's container, then its vigIA core.
+# vigia-up.sh — `wtf vigia up` : this workspace's container, then its vigIA core. Runs as plain
+# `bash .devcontainer/host-helpers/vigia-up.sh` too : wtf is only a shortcut.
 #
-# On the Mac : finds the container VS Code made for this folder (compose service `app`).
-#   stopped → `docker start`, then the post-start phase VS Code runs at every start
-#             (`devc-hook post-start` : the firewall, the credentials… and 70-vigia-core.sh) ;
-#   running → the core's fragment only (70-vigia-core.sh : « already running » when it is).
-# Inside the container : the fragment only. Then it waits for the core's /api/health and
-# prints its address.
+# The core is started by vigIA's own command, `vigia start` (port, background run, wait for an
+# answer, « already running ») ; this script only gets the container up and calls it.
+# On the Mac : finds the container VS Code made for this folder (compose service of
+# devcontainer.json, `app` by default).
+#   stopped → `docker start`, then the container's start phase when it has one (`devc-hook
+#             post-start` : firewall, credentials… — the sandbox image ; skipped elsewhere) ;
+#   then    → `vigia start` inside it, as the devcontainer's remoteUser.
+# Inside a container (or with no docker needed) : `vigia start` here.
 # Never `docker compose up` : a compose file changed since the container was made would
 # recreate it. No container yet → it says to open the folder in VS Code once, and stops.
 #
@@ -14,41 +17,27 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+CONFIG="$ROOT/.devcontainer/devcontainer.json"
 COMPOSE="$ROOT/.devcontainer/docker-compose.yml"
-FRAGMENT=/workspace/.devcontainer/hooks/post-start.d/70-vigia-core.sh
-WAIT=${VIGIA_UP_WAIT:-30}
 
-PORT=$(awk -F'\t' '$2 == "vigia" && $3 == "core" { print $1; exit }' "$ROOT/.devcontainer/ports.tsv" 2>/dev/null || true)
-[ -n "$PORT" ] || { echo "wtf vigia up : vigia/core is not in .devcontainer/ports.tsv" >&2; exit 1; }
-HEALTH="http://127.0.0.1:$PORT/api/health"
-
-# The same probe on both sides : the core answers 200 on its own loopback.
-answers() { [ "$(${1+"$@"} curl -s -m 2 -o /dev/null -w '%{http_code}' "$HEALTH" 2>/dev/null)" = 200 ]; }
-
-# Waits up to WAIT seconds ; the arguments prefix the probe (`docker exec -u node <id>`, or none).
-wait_core() {
-  local i
-  for ((i = 0; i < WAIT; i++)); do
-    answers ${1+"$@"} && return 0
-    sleep 1
-  done
-  return 1
-}
+# One string value of devcontainer.json (its comments do not matter to a one-line key).
+setting() { sed -n "s/^[[:space:]]*\"$1\":[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$CONFIG" 2>/dev/null | head -n 1; }
 
 if [ -f /.dockerenv ] && [ "${VIGIA_UP_ON:-}" != host ]; then
-  bash "$FRAGMENT"
-  if wait_core; then
-    echo "✓ vigIA core : http://localhost:$PORT"
-    exit 0
-  fi
-  echo "✗ the core did not answer within ${WAIT} s — last lines of /tmp/vigia-core.log :" >&2
-  tail -n 15 /tmp/vigia-core.log >&2 || true
-  exit 1
+  command -v node >/dev/null 2>&1 || { echo "wtf vigia up : no node here — install Node 24+ (nodejs.org)" >&2; exit 1; }
+  node "$ROOT/packages/vigia/src/cli/vigia.mjs" start --root "$ROOT" || exit 1
+  exit 0
 fi
 
-command -v docker >/dev/null 2>&1 || { echo "wtf vigia up : no docker on this shell (is Docker Desktop installed ?)" >&2; exit 2; }
+command -v docker >/dev/null 2>&1 || { echo "wtf vigia up : no docker on this shell — install Docker Desktop (docs.docker.com/desktop)" >&2; exit 2; }
 
-CTR=$(docker compose -f "$COMPOSE" ps -aq app 2>/dev/null | head -n 1)
+SERVICE=$(setting service); SERVICE=${SERVICE:-app}
+INSIDE=$(setting workspaceFolder); INSIDE=${INSIDE:-/workspace}
+USER_IN=$(setting remoteUser)
+AS=()
+[ -z "$USER_IN" ] || AS=(-u "$USER_IN")
+
+CTR=$(docker compose -f "$COMPOSE" ps -aq "$SERVICE" 2>/dev/null | head -n 1)
 if [ -z "$CTR" ]; then
   echo "No container for this folder yet : open $ROOT in VS Code once (« Reopen in Container ») — it makes it." >&2
   exit 1
@@ -57,17 +46,17 @@ fi
 if [ "$(docker inspect -f '{{.State.Running}}' "$CTR")" != true ]; then
   echo "→ starting the container ($CTR)"
   docker start "$CTR" >/dev/null
-  echo "→ its start phase (firewall, credentials, the vigIA core)"
-  docker exec -u node "$CTR" devc-hook post-start || { echo "✗ the start phase failed — the lines above say where" >&2; exit 1; }
-else
-  echo "→ the container runs ; starting the core"
-  docker exec -u node "$CTR" bash "$FRAGMENT" || { echo "✗ the core's start failed — the lines above say where" >&2; exit 1; }
+  if docker exec ${AS[@]+"${AS[@]}"} "$CTR" sh -c 'command -v devc-hook' >/dev/null 2>&1; then
+    echo "→ its start phase (firewall, credentials, the vigIA core)"
+    docker exec ${AS[@]+"${AS[@]}"} "$CTR" devc-hook post-start || { echo "✗ the start phase failed — the lines above say where" >&2; exit 1; }
+  fi
 fi
 
-if wait_core docker exec -u node "$CTR"; then
-  echo "✓ vigIA core : http://localhost:$PORT (the browser reaches it once VS Code is attached : it forwards the port)"
-  exit 0
-fi
-echo "✗ the core did not answer within ${WAIT} s — last lines of /tmp/vigia-core.log :" >&2
-docker exec -u node "$CTR" tail -n 15 /tmp/vigia-core.log >&2 || true
-exit 1
+echo "→ the vigIA core"
+rc=0
+docker exec ${AS[@]+"${AS[@]}"} "$CTR" node "$INSIDE/packages/vigia/src/cli/vigia.mjs" start --root "$INSIDE" || rc=$?
+case $rc in
+  0) echo "  (the Mac's browser reaches it once VS Code is attached : it forwards the port)"; exit 0 ;;
+  126 | 127) echo "✗ no node in the container — add Node 24+ to its image" >&2; exit 1 ;;
+  *) exit 1 ;;
+esac
