@@ -779,3 +779,20 @@
   cmd: >-
     node ./packages/devcontainer-cli/bin/devc.mjs mem{{ if .once }} --once{{
     end }}{{ if .procs }} --procs{{ end }}{{ if .json }} --json{{ end }}
+
+# ---- vigia — the vigIA core of this workspace (packages/vigia) --------------
+# The container starts the core by itself (.devcontainer/hooks/post-start.d/
+# 70-vigia-core.sh) ; this is the gesture for when it is down, from the Mac.
+
+- group: vigia
+  name: up
+  desc: |
+    Start this workspace's container, then its vigIA core, from a terminal on
+    the Mac (the dashboard's « Cœurs » shows this command when the core is off).
+    The container stopped : docker start, then the start phase VS Code runs
+    (firewall, credentials, the core). It runs : the core only. Then it waits
+    up to 30 s for the core and prints its address (localhost:26400, forwarded
+    by VS Code once a window is attached). Never docker compose up. No
+    container yet : open the folder in VS Code once. Inside the container :
+    starts the core only.
+  cmd: bash {{ esc configdir }}/.devcontainer/host-helpers/vigia-up.sh
