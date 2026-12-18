@@ -38,41 +38,61 @@ function locate(stack) {
 }
 
 /**
+ * A feed of `node:test` events into one view, for a program that reads the events itself : push
+ * each event, then `finish()`. Unlike the reporter it never touches the exit code, and its
+ * live line goes to `options.out` (default stdout), so a caller can keep its own report clean.
+ * @param {{ project?: string, out?: { write(text: string): unknown, isTTY?: boolean } }} [options]
+ * @returns {{ push(event: { type: string, data: any }): void, finish(): object, log: string }}
+ */
+export function createFeed(options = {}) {
+	const view = createView({
+		project: options.project ?? process.env.TEST_VIEW_PROJECT ?? projectOf(process.cwd()),
+		runner: 'node',
+		...(options.out === undefined ? {} : { out: options.out }),
+	})
+	return {
+		log: view.log,
+		finish: () => view.finish(),
+		push(event) {
+			const data = event.data ?? {}
+			const file = fileOf(data)
+			if (file === null) return
+			const type = event.type
+			if (type === 'test:stderr') view.output(file, data.message)
+			else if (isFileLevel(data)) {
+				if (type === 'test:enqueue') view.add(file)
+				else if (type === 'test:dequeue') view.start(file)
+				else if (type === 'test:complete') {
+					const error = data.details?.error
+					// A file's own failure says only « test failed » : the view shows its last stderr line instead.
+					const message = error?.failureType === 'subtestsFailed' ? '' : (error?.cause?.message ?? '')
+					view.end(file, { ok: data.details?.passed !== false, ms: data.details?.duration_ms, message })
+				}
+			} else if (type === 'test:complete' && data.details?.type !== 'suite') {
+				// `test:complete` comes when a test ends ; `test:pass` / `test:fail` wait their turn in
+				// file order, so a slow first file would hold every count back.
+				const error = data.details?.error
+				if (error?.failureType === 'subtestsFailed') return
+				const cause = error?.cause
+				view.test(file, {
+					name: data.name,
+					ok: data.details?.passed !== false,
+					skip: data.skip !== undefined || data.todo !== undefined,
+					message: cause instanceof Error ? cause.message : String(cause ?? data.details?.error?.message ?? ''),
+					location: locate(cause?.stack),
+				})
+			}
+		},
+	}
+}
+
+/**
  * The reporter : events of `node --test` into the view.
  * @param {AsyncIterable<{ type: string, data: any }>} source
  * @returns {AsyncGenerator<string>}
  */
 export default async function* reporter(source) {
-	const view = createView({ project: process.env.TEST_VIEW_PROJECT ?? projectOf(process.cwd()), runner: 'node' })
-	for await (const event of source) {
-		const data = event.data ?? {}
-		const file = fileOf(data)
-		if (file === null) continue
-		const type = event.type
-		if (type === 'test:stderr') view.output(file, data.message)
-		else if (isFileLevel(data)) {
-			if (type === 'test:enqueue') view.add(file)
-			else if (type === 'test:dequeue') view.start(file)
-			else if (type === 'test:complete') {
-				const error = data.details?.error
-				// A file's own failure says only « test failed » : the view shows its last stderr line instead.
-				const message = error?.failureType === 'subtestsFailed' ? '' : (error?.cause?.message ?? '')
-				view.end(file, { ok: data.details?.passed !== false, ms: data.details?.duration_ms, message })
-			}
-		} else if (type === 'test:complete' && data.details?.type !== 'suite') {
-			// `test:complete` comes when a test ends ; `test:pass` / `test:fail` wait their turn in
-			// file order, so a slow first file would hold every count back.
-			const error = data.details?.error
-			if (error?.failureType === 'subtestsFailed') continue
-			const cause = error?.cause
-			view.test(file, {
-				name: data.name,
-				ok: data.details?.passed !== false,
-				skip: data.skip !== undefined || data.todo !== undefined,
-				message: cause instanceof Error ? cause.message : String(cause ?? data.details?.error?.message ?? ''),
-				location: locate(cause?.stack),
-			})
-		}
-	}
-	if (view.finish().empty) process.exitCode = 1
+	const feed = createFeed()
+	for await (const event of source) feed.push(event)
+	if (feed.finish().empty) process.exitCode = 1
 }

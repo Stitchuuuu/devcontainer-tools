@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
-import { GATE, git, run, tempCopy, tempRepo } from './helpers.mjs'
+import { GATE, ROOT, git, run, tempCopy, tempRepo } from './helpers.mjs'
 
 const PROGRAM = path.join(GATE, 'run-tests.mjs')
 
@@ -335,4 +335,92 @@ test('the tests run without the `GIT_` variables of a hook, `GIT_OPTIONAL_LOCKS`
 	assert.deepEqual(report.failures, [])
 	assert.equal(report.totals.pass, 1)
 	assert.equal(result.status, 0)
+})
+
+/**
+ * Runs `--all` on a fixture with the test view's real adapter on, its state in a throw-away folder.
+ * @param {import('node:test').TestContext} t
+ * @param {string} dir
+ * @param {Record<string, string>} [env]
+ * @returns {{ result: { code: number | null, out: string, err: string }, runs: object[][] }} The run and each log's lines
+ */
+function viewed(t, dir, env = {}) {
+	const state = fs.mkdtempSync(path.join(os.tmpdir(), 'rule-gate-view-'))
+	t.after(() => fs.rmSync(state, { recursive: true, force: true }))
+	const adapter = path.join(ROOT, '..', 'test-view', 'adapters', 'node.mjs')
+	const result = run(dir, PROGRAM, ['--all', '--config', 'rules.config.mjs'], {
+		TEST_VIEW_ADAPTER: adapter,
+		TEST_VIEW_DIR: state,
+		TEST_VIEW_PROJECT: 'fixture',
+		...env,
+	})
+	const folder = path.join(state, 'fixture', 'runs')
+	const logs = fs.existsSync(folder) ? fs.readdirSync(folder).filter((name) => name.endsWith('.jsonl')) : []
+	const runs = logs.map((name) =>
+		fs
+			.readFileSync(path.join(folder, name), 'utf8')
+			.trim()
+			.split('\n')
+			.map((line) => JSON.parse(line)),
+	)
+	return { result, runs }
+}
+
+test('with the test view installed, one run of three flag groups is one log with the files and the counts', (t) => {
+	const dir = tempRepo(t, 'preload')
+	const plain = tests(dir, '--all')
+	const { result, runs } = viewed(t, dir)
+	assert.equal(result.code, 0, result.out)
+	// The gate's own report is the one it prints without the view, but for its timings.
+	const strip = (text) => text.replace(/\d+\.\d s/g, 'N s')
+	assert.equal(strip(result.out), strip(plain.out))
+	assert.equal(runs.length, 1)
+	const lines = runs[0]
+	assert.equal(lines[0].type, 'start')
+	assert.equal(lines[0].runner, 'node')
+	const ended = lines.filter((line) => line.type === 'file-end').map((line) => line.file)
+	assert.deepEqual(ended.sort(), [
+		'four/specs/four.spec.mjs',
+		'one/specs/one.spec.mjs',
+		'three/specs/three.spec.mjs',
+		'two/specs/two.spec.mjs',
+	])
+	const end = lines.at(-1)
+	assert.equal(end.type, 'end')
+	assert.equal(end.pass, 4)
+	assert.equal(end.fail, 0)
+	assert.equal(end.files, 4)
+})
+
+test('with the test view installed, a failing run keeps the gate’s exit code and the failure in the log', (t) => {
+	const dir = tempRepo(t, 'preload')
+	fs.rmSync(path.join(dir, 'two/setup/pre.cjs'))
+	const { result, runs } = viewed(t, dir)
+	assert.equal(result.code, 1)
+	assert.equal(runs.length, 1)
+	const end = runs[0].at(-1)
+	assert.equal(end.pass, 3)
+	assert.equal(end.fail, 1)
+	assert.equal(runs[0].filter((line) => line.type === 'fail').length, 1)
+})
+
+test('with no test view, the gate prints the same and writes no log', (t) => {
+	const dir = tempRepo(t, 'preload')
+	const plain = tests(dir, '--all')
+	for (const adapter of [path.join(os.tmpdir(), 'no-such-adapter.mjs'), '']) {
+		const { result, runs } = viewed(t, dir, { TEST_VIEW_ADAPTER: adapter })
+		assert.equal(result.code, 0)
+		assert.equal(result.out.replace(/\d+\.\d s/g, 'N s'), plain.out.replace(/\d+\.\d s/g, 'N s'))
+		assert.deepEqual(runs, [])
+	}
+})
+
+test('a test view that fails to load never fails the gate', (t) => {
+	const dir = tempRepo(t, 'preload')
+	const broken = path.join(dir, 'broken-adapter.mjs')
+	fs.writeFileSync(broken, 'throw new Error("no view today")\n')
+	const { result, runs } = viewed(t, dir, { TEST_VIEW_ADAPTER: broken })
+	assert.equal(result.code, 0, result.out)
+	assert.match(result.out, /4 pass/)
+	assert.deepEqual(runs, [])
 })

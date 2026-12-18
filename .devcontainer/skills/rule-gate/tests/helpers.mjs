@@ -17,10 +17,16 @@ export const GATE = path.join(ROOT, 'kit/tools/gate')
  * @param {string} cwd
  * @param {string} program
  * @param {string[]} args
+ * @param {Record<string, string>} [env] Added to the environment
  * @returns {{ code: number | null, out: string, err: string }}
  */
-export function run(cwd, program, args = []) {
-	const result = spawnSync(process.execPath, [program, ...args], { cwd, env: gitEnv(), encoding: 'utf8' })
+export function run(cwd, program, args = [], env = {}) {
+	// The test view is off unless a test turns it on : a fixture run must not write the real history.
+	const result = spawnSync(process.execPath, [program, ...args], {
+		cwd,
+		env: { ...gitEnv(), TEST_VIEW_ADAPTER: '', ...env },
+		encoding: 'utf8',
+	})
 	return { code: result.status, out: result.stdout, err: result.stderr }
 }
 

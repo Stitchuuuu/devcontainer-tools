@@ -29,6 +29,11 @@ only, `node $TV run node <files>` — arguments after `npm run test:view --` add
 model) : `test run` (`npm run test:view`), `test watch` (`node $TV watch <project>`), `test
 map` (`node $TV map .`).
 
+The rule kit's runner (`tools/gate/run-tests.mjs`, so the pre-commit hook and `npm run gate`) is a
+source too : when `adapters/node.mjs` exists it feeds it through `createFeed()` (one view for all
+its groups), prints nothing of the view and keeps its own report and exit code. Without the tool
+nothing changes. `TEST_VIEW_ADAPTER` points at another adapter ; empty turns it off.
+
 ## The commands
 
 ```

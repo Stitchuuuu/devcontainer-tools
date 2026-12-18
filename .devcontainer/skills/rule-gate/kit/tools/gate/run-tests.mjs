@@ -16,11 +16,15 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { run } from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { changedFiles, fail, git, isTest, kindOf, loadConfig, normalise, parseArgs, saveReport } from './files.mjs'
 import { buildGraph, dependantsOf } from './graph.mjs'
 
 const PROGRAM = 'run-tests.mjs'
+
+// The test view's node adapter, when the tool is installed : a run then also shows in
+// `wtf test watch`. `TEST_VIEW_ADAPTER` points elsewhere ; empty turns it off.
+const VIEW_ADAPTER = '/workspace/.devcontainer/skills/test-view/adapters/node.mjs'
 
 const HELP = `run-tests.mjs <--changed <ref> | --staged | --release <ref> | --all> [--json] [--config <file>]
 
@@ -304,6 +308,22 @@ function locate(stack) {
 }
 
 /**
+ * Opens a feed into the test view, or null when the tool is not there or fails to load. The
+ * view's own live line is dropped : the gate's report is the only thing printed.
+ * @returns {Promise<{ push(event: object): void, finish(): object } | null>}
+ */
+async function openView() {
+	const file = process.env.TEST_VIEW_ADAPTER ?? VIEW_ADAPTER
+	if (file === '' || !fs.existsSync(file)) return null
+	try {
+		const { createFeed } = await import(pathToFileURL(file).href)
+		return createFeed({ out: { write() {}, isTTY: false } })
+	} catch {
+		return null
+	}
+}
+
+/**
  * Runs the files with `node:test` and counts by layer : a suite is not a test,
  * a parent failing only through a child is no second failure, a file with no
  * test adds nothing. A layer's time sums its tests ; `wall` is the run's.
@@ -329,6 +349,9 @@ async function runFiles(files, config) {
 		if (key.startsWith('GIT_') && key !== 'GIT_OPTIONAL_LOCKS') delete process.env[key]
 	}
 
+	// One feed for every group : the view sees one run. A failing view is dropped, never the gate.
+	let view = await openView()
+
 	// One run per set of preload flags : a file takes those of its own package.
 	const byFlags = {}
 	for (const file of files) {
@@ -344,6 +367,11 @@ async function runFiles(files, config) {
 			...(flags.length === 0 ? {} : { execArgv: flags }),
 		})
 		for await (const event of stream) {
+			try {
+				view?.push(event)
+			} catch {
+				view = null
+			}
 			const data = event.data
 			const abs = data.file
 			if (abs === undefined) continue
@@ -383,6 +411,9 @@ async function runFiles(files, config) {
 			failures.push({ layer: counts.short, file, name: data.name, message, location: locate(cause?.stack) })
 		}
 	}
+	try {
+		view?.finish()
+	} catch {}
 	return { layers, failures, groups, wall: Date.now() - start }
 }
 
