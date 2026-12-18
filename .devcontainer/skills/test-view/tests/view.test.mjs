@@ -63,6 +63,8 @@ test('the expected wall : medians of the files times the usual wall / sum ratio'
 	// An unknown file counts as the mean of the known ones : (2000 + 4000) / 2.
 	assert.equal(expectedWall(history, ['a', 'new']), 2500)
 	assert.equal(expectedWall({ files: {}, runs: [] }, ['a']), null)
+	// A suite of a few milliseconds says « ~1 s », not « ~0 s (dépassé) ».
+	assert.equal(expectedWall({ files: { a: [2] }, runs: [{ files: 1, sum: 2, wall: 3 }] }, ['a']), 1000)
 })
 
 test('a run : one line per update off a terminal, the failure named, JSONL and history written', (t) => {

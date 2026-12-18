@@ -3,7 +3,8 @@
 //   "test:view": "node --test --test-reporter=/workspace/.devcontainer/skills/test-view/adapters/node.mjs test/*.test.mjs"
 //
 // It also composes onto a `run()` stream : `run({ files }).compose(reporter)`.
-// The run's exit code stays node's own : a failing test still fails the command.
+// The run's exit code stays node's own : a failing test still fails the command ; a run where
+// no test ran fails too.
 
 import path from 'node:path'
 import { createView, projectOf } from '../view.mjs'
@@ -73,5 +74,5 @@ export default async function* reporter(source) {
 			})
 		}
 	}
-	view.finish()
+	if (view.finish().empty) process.exitCode = 1
 }

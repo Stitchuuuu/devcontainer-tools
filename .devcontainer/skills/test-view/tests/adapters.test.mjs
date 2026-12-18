@@ -143,10 +143,22 @@ test('pytest : collect then run, files ended on a path change, the summary line 
 	assert.match(out, /^2 fichiers · 2 ok · 1 échec/m)
 })
 
+test('a run where no test ran fails : no file, or only a wrong glob', (t) => {
+	const p = project(t, {})
+	const node = p.run(['run', 'node'])
+	assert.equal(node.code, 1)
+	assert.match(
+		node.out,
+		/^0 fichiers · 0 ok · 0 échec · 0 ignoré · \d+ s\naucun test n’a tourné — un passage qui ne teste rien est un échec$/m,
+	)
+	assert.equal(p.run(['run', 'sh']).code, 1)
+})
+
 test('a bad command line exits 2 with the help', (t) => {
 	const p = project(t, {})
 	const { code, out } = p.run(['run', 'cargo'])
 	assert.equal(code, 2)
 	assert.match(out, /unknown runner « cargo »/)
 	assert.match(out, /test-view\.mjs run node/)
+	assert.match(p.run(['map', '/no/such/folder']).out, /no folder \/no\/such\/folder/)
 })

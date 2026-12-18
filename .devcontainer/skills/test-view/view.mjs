@@ -83,7 +83,8 @@ export function expectedWall(history, files) {
 	const fallback = known.length === 0 ? 0 : known.reduce((a, b) => a + b, 0) / known.length
 	let sum = 0
 	for (const file of files) sum += history.files[file] ? median(history.files[file]) : fallback
-	return Math.round(sum * ratio)
+	// Under a second the estimate is noise : say « ~1 s », never « ~0 s (dépassé) ».
+	return Math.max(1000, Math.round(sum * ratio))
 }
 
 /**
@@ -255,10 +256,14 @@ export function createView(options) {
 				for (const f of failures)
 					lines.push(`  ${shortName(f.file)} › ${f.name}${f.location ? `  (${f.location})` : ''}`)
 			}
+			// A run that tests nothing is a failure, never a pass : a wrong glob looks green otherwise.
+			const empty = counts.pass + counts.fail === 0
+			if (empty) lines.push('aucun test n’a tourné — un passage qui ne teste rien est un échec')
 			lines.push(`journal : ${log}`)
 			out.write(`${lines.join('\n')}\n`)
 			const summary = {
 				...counts,
+				empty,
 				files: files.length,
 				wall,
 				expected,

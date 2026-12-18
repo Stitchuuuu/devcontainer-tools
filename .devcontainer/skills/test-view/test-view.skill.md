@@ -24,7 +24,8 @@ The project's folder. Empty : the one this session works in.
 | bash `*.test.sh` | `node $TV run sh <file.test.sh>…` — `PASS x` / `ok x` / `✔ x` lines pass, `FAIL x` / `ko x` / `✘ x` fail, a non-zero exit with no failing line fails the file        |
 
 `test` itself stays plain : it must run outside the devcontainer too. The reporter keeps node's
-exit code. Then three `wtf` entries in the project's `.wtfcmd.yaml` (anim-studio's are the
+exit code, and a run where no test ran exits 1 (a wrong glob is never green). To run a few files
+only, `node $TV run node <files>` — arguments after `npm run test:view --` add to its glob. Then three `wtf` entries in the project's `.wtfcmd.yaml` (anim-studio's are the
 model) : `test run` (`npm run test:view`), `test watch` (`node $TV watch <project>`), `test
 map` (`node $TV map .`).
 
@@ -41,7 +42,8 @@ node $TV map [app] [--json]       what is tested, by feature, then the files
 **When a run is long or in the background**, run it through the view and name the log :
 `npm run test:view > /tmp/<project>-tests.log 2>&1`. Off a terminal the view prints one whole
 line per update (and a heartbeat every 10 s), so the last line of the log is always the state —
-`wtf plan watch` shows it as is. Someone else follows the same run with `watch`.
+`wtf plan watch` shows it as is. Someone else follows the same run with `watch` ; a run killed
+before its end leaves `watch` waiting — Ctrl-C.
 
 **The map** reads `docs/features/features.json` when the project has one (`{ features: { <name>:
 { files: [file | folder/] } }, shared? }`), else the test folders (`test/<feature>/`), else the

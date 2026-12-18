@@ -49,7 +49,7 @@ async function runSuite(runner, args) {
 	const view = createView({ project: process.env.TEST_VIEW_PROJECT ?? projectOf(process.cwd()), runner })
 	const code = await adapter.run(args, view)
 	const summary = view.finish()
-	return code !== 0 || summary.fail > 0 ? code || 1 : 0
+	return code !== 0 || summary.fail > 0 || summary.empty ? code || 1 : 0
 }
 
 /**
@@ -157,6 +157,7 @@ async function main() {
 		const { mapOf, renderMap } = await import('./map.mjs')
 		const json = rest.includes('--json')
 		const app = path.resolve(rest.find((arg) => !arg.startsWith('--')) ?? '.')
+		if (!fs.existsSync(app)) return usage(`no folder ${app}`)
 		const map = mapOf(app)
 		process.stdout.write(json ? `${JSON.stringify(map, null, '\t')}\n` : renderMap(map, process.stdout.columns || 100))
 		return 0
