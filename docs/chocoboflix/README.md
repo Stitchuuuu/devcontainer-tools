@@ -9,7 +9,9 @@ Serveur : `flix.du.ranchchoco.boo` (Mac mini Furie Éclair, conteneur
 
 | Fichier | Rôle |
 |---|---|
-| [propals/](docs/chocoboflix/propals/) | 4 propositions d'icône 512×512 (planche : [planche.svg](docs/chocoboflix/propals/planche.svg)) |
+| [chocoboflix-icon.svg](docs/chocoboflix/chocoboflix-icon.svg) | icône 512×512 retenue : poussin chocobo accroché à une télé du ranch qui affiche un play |
+| [chocoboflix-mark.svg](docs/chocoboflix/chocoboflix-mark.svg) | le même dessin sans fond, pour le logo de l'en-tête et de la page de connexion |
+| [propals/](docs/chocoboflix/propals/) | les 4 propositions d'icône 512×512 (planche : [planche.svg](docs/chocoboflix/propals/planche.svg)) |
 | [chocoboflix-theme.css](docs/chocoboflix/chocoboflix-theme.css) | Custom CSS pour 12.x, posé sur le thème Dark |
 | [login-disclaimer.html](docs/chocoboflix/login-disclaimer.html) | slogan affiché sous la page de connexion |
 
