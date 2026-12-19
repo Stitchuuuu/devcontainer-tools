@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{TITLE}} — questions</title>
+<style>
+  :root { --bg: #121212; --panel: #1c1c1e; --panel2: #26262a; --line: #34343a; --text: #e8e8ea; --muted: #a0a0a8;
+    --accent: #7cb7ff; --ok: #7ad68a; --warn: #ffb86b; --bad: #ff7b7b; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 20px;
+    display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+  header h1 { margin: 0; font-size: 19px; }
+  header a.home { color: var(--muted); font-size: 14px; text-decoration: none; }
+  #count { color: var(--muted); font-size: 15px; }
+  #count b { color: var(--warn); }
+  #count.zero b { color: var(--ok); }
+  header label.filter { margin-left: auto; font-size: 14px; color: var(--text); cursor: pointer; display: flex; gap: 6px; align-items: center; }
+  main { max-width: 920px; margin: 0 auto; padding: 16px 20px 80px; }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 28px 0 8px; }
+  h2.now { color: var(--warn); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin-top: 12px; }
+  .card.now { border-color: var(--warn); }
+  .card .head { display: flex; justify-content: space-between; gap: 10px; align-items: start; }
+  .card h3 { margin: 4px 0 8px; font-size: 17px; }
+  .from { font-size: 13px; color: var(--muted); }
+  .status { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--line); white-space: nowrap; }
+  .status.todo { color: var(--warn); border-color: var(--warn); }
+  .status.answered { color: var(--accent); border-color: var(--accent); }
+  .status.done, .status.closed { color: var(--ok); border-color: var(--ok); }
+  .ctx { font-size: 15px; }
+  .ctx p { margin: 0 0 10px; }
+  .ctx table { border-collapse: collapse; font-size: 14px; display: block; overflow-x: auto; }
+  .ctx td, .ctx th { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
+  .recall { border-left: 3px solid var(--muted); padding: 2px 0 2px 10px; margin: 0 0 12px; font-size: 14px; color: var(--muted); }
+  .recall summary { cursor: pointer; color: var(--text); }
+  .recall .long { margin-top: 8px; }
+  .recall img, .shot img, .att img { max-width: 100%; border-radius: 6px; border: 1px solid var(--line); display: block; margin: 6px 0; }
+  .shot { border: 1px dashed var(--line); border-radius: 8px; margin: 12px 0; padding: 0 0 8px; overflow-x: auto; }
+  .shot > .cap { padding: 6px 12px; color: var(--muted); font-size: 13px; }
+  .shot > img, .shot > .mock { margin: 0 12px; }
+  .option { border: 1px solid var(--line); border-radius: 8px; margin: 10px 0; overflow: hidden; }
+  .option:has(input:checked) { border-color: var(--accent); }
+  .option > label { display: grid; grid-template-columns: 22px 1fr; gap: 6px; padding: 10px 12px; cursor: pointer; }
+  .option:has(input:checked) > label { background: #1d2a3a; }
+  .why { color: var(--muted); font-size: 14px; display: block; margin-top: 2px; }
+  .rec { color: var(--warn); font-weight: 600; font-size: 13px; margin-left: 6px; white-space: nowrap; }
+  .att { margin-top: 8px; font-size: 14px; }
+  .att a { color: var(--accent); margin-right: 12px; }
+  .applied, .blocks { font-size: 14px; color: var(--muted); margin: 10px 0 0; }
+  .applied b, .blocks b { color: var(--text); }
+  .done { border-left: 3px solid var(--ok); padding-left: 10px; margin: 10px 0 0; font-size: 14px; }
+  textarea { width: 100%; min-height: 44px; resize: vertical; background: var(--bg); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px; font: inherit; font-size: 14px; margin-top: 10px; }
+  .st { font-size: 12px; color: var(--muted); min-height: 16px; }
+  .st.err { color: var(--bad); }
+  a { color: var(--accent); }
+  code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; font-size: .92em; }
+  .empty { color: var(--muted); }
+</style>
+<!-- A plan's own styles for its mockups (optional) : <dir>/cards.css -->
+<link rel="stylesheet" href="cards.css">
+</head>
+<body>
+<header>
+  <a class="home" href="/">Toutes les pages</a>
+  <h1>{{TITLE}}</h1>
+  <span id="count">…</span>
+  <label class="filter"><input type="checkbox" id="missing"> seulement les réponses manquantes</label>
+</header>
+<main id="main"><p class="empty">Chargement…</p></main>
+<script>
+// A card : cards/<id>.json (format : .devcontainer/plan-pages/README.md). HTML fields are rendered as is.
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const answered = (c, a) => !!(a && (a.choice || (!(c.options || []).length && a.note)));
+const isOpen = (c, a) => !c.closed && !c.done && !answered(c, a);
+const KEY = 'plan-pages-missing:' + location.pathname;
+const remembered = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+const remember = (v) => { try { localStorage.setItem(KEY, v ? '1' : '0'); } catch { /* no storage */ } };
+let cards = [];
+let answers = {};
+const box = document.getElementById('missing');
+
+const shot = (s) => (s ? `<div class="shot">${s.caption ? `<div class="cap">${esc(s.caption)}</div>` : ''}${s.image ? `<img src="${esc(s.image)}" alt="${esc(s.caption)}">` : ''}${s.html ? `<div class="mock">${s.html}</div>` : ''}</div>` : '');
+const recall = (r) => (r ? `<div class="recall"><details><summary><b>Si tu te souviens</b> : ${r.short}</summary><div class="long"><b>Rappel</b> ${r.long || ''}${r.image ? `<img src="${esc(r.image)}" alt="">` : ''}${r.link ? `<p>Plus : ${r.link}</p>` : ''}</div></details></div>` : '');
+const attachments = (list) => (list && list.length ? `<div class="att">${list.map((x) => /\.(png|jpe?g|svg|gif|webp)$/i.test(x.src)
+  ? `<div><img src="${esc(x.src)}" alt=""><span class="from">${esc(x.caption)}</span></div>`
+  : `<a href="${esc(x.src)}" target="_blank">${esc(x.caption || x.src)}</a>`).join('')}</div>` : '');
+function status(c) {
+  if (c.done) return ['done', 'Traitée'];
+  if (c.closed) return ['closed', 'Fermée'];
+  return answered(c, answers[c.id]) ? ['answered', 'Répondue'] : ['todo', 'À répondre'];
+}
+
+function count() {
+  const open = cards.filter((c) => isOpen(c, answers[c.id])).length;
+  const el = document.getElementById('count');
+  el.innerHTML = `<b>${open} sans réponse</b> · ${cards.length - open} répondues sur ${cards.length}`;
+  el.className = open ? '' : 'zero';
+  return open;
+}
+
+async function save(c, el) {
+  const st = el.querySelector('.st');
+  const checked = el.querySelector('input[type=radio]:checked');
+  const body = { choice: checked ? checked.value : null, note: el.querySelector('textarea').value.trim(), label: c.title.replace(/<[^>]+>/g, '') };
+  st.className = 'st'; st.textContent = 'enregistrement…';
+  try {
+    const r = await fetch('api/answers/' + encodeURIComponent(c.id), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(r.status);
+    const a = await r.json();
+    if (a.choice === null && a.note === '') delete answers[c.id]; else answers[c.id] = a;
+    st.textContent = 'enregistré';
+  } catch (e) {
+    st.className = 'st err'; st.textContent = 'pas enregistré (' + e.message + ') : le serveur répond-il ? wtf plan pages';
+  }
+  const [cls, label] = status(c);
+  const s = el.querySelector('.status'); s.className = 'status ' + cls; s.textContent = label;
+  count();
+}
+
+function cardEl(c) {
+  const a = answers[c.id] || {};
+  const [cls, label] = status(c);
+  const el = document.createElement('section');
+  el.className = 'card' + (c.now ? ' now' : '');
+  el.id = c.id;
+  el.innerHTML = `<div class="head"><div class="from">${c.from || ''}</div><span class="status ${cls}">${label}</span></div>
+    <h3>${c.title}</h3>${recall(c.recall)}<div class="ctx">${c.context || ''}</div>${shot(c.today)}
+    ${(c.options || []).map((o) => `<div class="option"><label><input type="radio" name="${esc(c.id)}" value="${esc(o.id)}" ${a.choice === o.id ? 'checked' : ''}>
+      <span>${o.label}${o.rec ? '<span class="rec">recommandé</span>' : ''}<span class="why">${o.why || ''}</span></span></label>${shot(o.mock)}</div>`).join('')}
+    ${attachments(c.attachments)}
+    ${c.blocks ? `<p class="blocks"><b>Débloque</b> : ${c.blocks}</p>` : ''}
+    <p class="applied">${c.default === 'wait' ? '<b>Attend ta réponse</b> : rien n\'est appliqué sans elle.' : `<b>Sans réponse</b> : ${c.applied || 'l\'option recommandée.'}`}</p>
+    ${c.done ? `<p class="done"><b>Fait</b> : ${c.done}</p>` : ''}
+    <textarea placeholder="${(c.options || []).length ? 'Une précision, une autre idée… (facultatif)' : 'Ta réponse'}"></textarea><div class="st"></div>`;
+  const ta = el.querySelector('textarea');
+  ta.value = a.note || '';
+  for (const r of el.querySelectorAll('input[type=radio]')) r.onchange = () => save(c, el);
+  let t;
+  ta.oninput = () => { clearTimeout(t); t = setTimeout(() => save(c, el), 700); };
+  return el;
+}
+
+function render() {
+  const main = document.getElementById('main');
+  main.innerHTML = '';
+  const shown = box.checked ? cards.filter((c) => isOpen(c, answers[c.id])) : cards;
+  if (!shown.length) {
+    main.innerHTML = cards.length ? '<p class="empty">Plus aucune réponse manquante. Décoche le filtre pour revoir toutes les cartes.</p>'
+      : '<p class="empty">Pas encore de question sur ce plan.</p>';
+    return;
+  }
+  let section;
+  for (const c of shown) {
+    const s = c.now ? 'À trancher maintenant' : c.section || (c.salvo ? 'Salve ' + c.salvo : 'Questions');
+    if (s !== section) { section = s; main.insertAdjacentHTML('beforeend', `<h2${c.now ? ' class="now"' : ''}>${esc(s)}</h2>`); }
+    main.appendChild(cardEl(c));
+  }
+}
+
+(async () => {
+  const [cs, as] = await Promise.all(['api/cards', 'api/answers'].map((u) => fetch(u, { cache: 'no-store' }).then((r) => r.json())));
+  answers = as;
+  cards = Object.values(cs).sort((a, b) => (b.now ? 1 : 0) - (a.now ? 1 : 0) || (a.salvo ?? 0) - (b.salvo ?? 0)
+    || (a.order ?? 99) - (b.order ?? 99) || a.id.localeCompare(b.id));
+  const open = count();
+  const r = remembered();
+  box.checked = r === null ? open > 0 : r === '1';
+  box.onchange = () => { remember(box.checked); render(); };
+  render();
+  if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+})();
+</script>
+</body>
+</html>

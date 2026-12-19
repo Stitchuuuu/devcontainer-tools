@@ -808,6 +808,39 @@
   desc: List the plans with open STATUS.md rows and no top-level .md touched for more than 7 days (DORMANT_PLANS_DAYS).
   cmd: node .devcontainer/scripts/dormant-plans.mjs
 
+# ---- plan pages — every plan's pages on one port (.devcontainer/plan-pages) --
+# A plan with a pages.json is served at http://localhost:25002/<plan-path>/<page>/
+# by the hub (started at boot : hooks/post-start.d/72-plan-pages.sh). A plan
+# never gets a port or a server of its own. Format : .devcontainer/plan-pages/README.md.
+
+- group: plans
+  name: pages
+  desc: |
+    Les pages de tous les plans : l'adresse de l'accueil (http://localhost:25002/,
+    avec « seulement les réponses manquantes »), et pour chaque plan ses
+    questions sans réponse et ses cartes à revoir. Lance le hub s'il ne tourne
+    pas ; n'arrête jamais rien.
+  cmd: node {{ esc configdir }}/.devcontainer/plan-pages/cli.mjs all
+
+- group: plan
+  name: pages
+  desc: |
+    Dans le dossier d'un plan (où est son pages.json, ou en dessous) : les
+    adresses de ses pages sur le port 25002, ses questions sans réponse et le
+    fichier où tes réponses arrivent. Lance le hub s'il ne tourne pas ; n'arrête
+    jamais rien. Un plan qui a encore son propre .wtfcmd.yaml garde sa commande.
+  cmd: node {{ esc configdir }}/.devcontainer/plan-pages/cli.mjs pages
+
+- group: plan
+  name: cards-check
+  desc: |
+    Dans le dossier d'un plan : relit ses cartes ouvertes comme un nouveau
+    venu — une session, release ou salve nommée sans rappel ni lien, un id
+    (« lane 7 », « carte x ») sans lien, un choix d'écran ou de design sans
+    image, schéma ni maquette. Code 1 si une carte est signalée. Les cartes ne
+    montent qu'une fois ce check propre (skill orchestrate § 3).
+  cmd: node {{ esc configdir }}/.devcontainer/plan-pages/cli.mjs check
+
 # ---- rules — the general rules copied into each app repo ---------------------
 
 - group: rules

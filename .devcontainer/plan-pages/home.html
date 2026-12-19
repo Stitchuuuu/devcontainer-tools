@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Les pages des plans</title>
+<style>
+  :root { --bg: #121212; --panel: #1c1c1e; --line: #34343a; --text: #e8e8ea; --muted: #a0a0a8;
+    --accent: #7cb7ff; --ok: #7ad68a; --warn: #ffb86b; --bad: #ff7b7b; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 20px;
+    display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+  header h1 { margin: 0; font-size: 19px; }
+  #count { color: var(--muted); font-size: 15px; }
+  #count b { color: var(--warn); }
+  header label { margin-left: auto; font-size: 14px; cursor: pointer; display: flex; gap: 6px; align-items: center; }
+  main { max-width: 920px; margin: 0 auto; padding: 16px 20px 80px; }
+  .plan { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin-top: 12px; }
+  .plan h2 { margin: 0 0 6px; font-size: 16px; font-family: ui-monospace, monospace; }
+  .page { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; font-size: 15px; margin: 4px 0; }
+  .n { color: var(--muted); font-size: 14px; }
+  .n b { color: var(--warn); }
+  .n.zero b { color: var(--ok); }
+  .badge { font-size: 12px; font-weight: 600; color: var(--warn); border: 1px solid var(--warn); border-radius: 10px; padding: 1px 8px; }
+  .err { color: var(--bad); font-size: 14px; }
+  details { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  details summary { cursor: pointer; }
+  ul { margin: 6px 0 0; padding-left: 20px; }
+  li { margin: 4px 0; }
+  .missing li { font-size: 15px; }
+  .missing .plan-name { color: var(--muted); font-size: 13px; font-family: ui-monospace, monospace; }
+  .wait { color: var(--muted); font-size: 12px; }
+  a { color: var(--accent); }
+  .empty { color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Les pages des plans</h1>
+  <span id="count">…</span>
+  <label><input type="checkbox" id="missing"> seulement les réponses manquantes</label>
+</header>
+<main id="main"><p class="empty">Chargement…</p></main>
+<script>
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const KEY = 'plan-pages-home-missing';
+const box = document.getElementById('missing');
+let plans = [];
+
+function renderPlans(main) {
+  for (const pl of plans) {
+    const checks = Object.keys(pl.check || {});
+    const pages = pl.pages.map((p) => `<div class="page"><a href="${esc(p.url)}">${esc(p.title)}</a>${p.kind === 'questions'
+      ? `<span class="n${p.open.length ? '' : ' zero'}"><b>${p.open.length} sans réponse</b> · ${p.answered} répondues sur ${p.total}</span>` : `<span class="n">${esc(p.kind)}</span>`}</div>`).join('');
+    const check = checks.length ? `<details><summary><span class="badge">${checks.length} carte${checks.length > 1 ? 's' : ''} à revoir</span> (wtf plan cards-check)</summary><ul>${checks
+      .map((id) => `<li><code>${esc(id)}</code> : ${pl.check[id].map(esc).join(' ; ')}</li>`).join('')}</ul></details>` : '';
+    main.insertAdjacentHTML('beforeend', `<section class="plan"><h2>${esc(pl.path)}</h2>${pl.error ? `<div class="err">${esc(pl.error)}</div>` : ''}${pages}${check}</section>`);
+  }
+}
+
+function renderMissing(main) {
+  const items = [];
+  for (const pl of plans) for (const p of pl.pages) for (const c of p.open || []) {
+    items.push(`<li><a href="${esc(p.url)}#${encodeURIComponent(c.id)}">${c.title}</a>${c.wait ? ' <span class="wait">(attend ta réponse)</span>' : ''} <span class="plan-name">${esc(pl.path)}${p.id === 'questions' ? '' : ' · ' + esc(p.title)}</span></li>`);
+  }
+  main.innerHTML = items.length ? `<ul class="missing">${items.join('')}</ul>` : '<p class="empty">Aucune réponse manquante, sur aucun plan.</p>';
+}
+
+function render() {
+  const main = document.getElementById('main');
+  main.innerHTML = '';
+  if (!plans.length) { main.innerHTML = '<p class="empty">Aucun plan n\'a de pages.json.</p>'; return; }
+  if (box.checked) renderMissing(main); else renderPlans(main);
+}
+
+(async () => {
+  plans = await (await fetch('/api/plans', { cache: 'no-store' })).json();
+  let open = 0, total = 0;
+  for (const pl of plans) for (const p of pl.pages) if (p.open) { open += p.open.length; total += p.total; }
+  document.getElementById('count').innerHTML = `<b>${open} sans réponse</b> · ${total - open} répondues sur ${total} · ${plans.length} plan${plans.length > 1 ? 's' : ''}`;
+  let r = null;
+  try { r = localStorage.getItem(KEY); } catch { /* no storage */ }
+  box.checked = r === '1';
+  box.onchange = () => { try { localStorage.setItem(KEY, box.checked ? '1' : '0'); } catch { /* no storage */ } render(); };
+  render();
+})();
+</script>
+</body>
+</html>

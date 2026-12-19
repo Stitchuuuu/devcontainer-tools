@@ -1,0 +1,74 @@
+# plan-pages — every plan's pages on one port
+
+One server, the **hub**, on `http://localhost:25002/` (`devcontainer/plans` in
+[ports.tsv](.devcontainer/ports.tsv)), serves every plan under `plans/` that
+has a `pages.json`. Every plan's questions wait at the same time ; a plan
+never gets a port or a server of its own.
+
+| URL | What |
+|---|---|
+| `/` | home : every plan, its open count, its cards to rework ; the toggle « seulement les réponses manquantes » lists the unanswered cards of all plans |
+| `/<plan-path>/<page>/` | a page of a plan — `<plan-path>` is the folder under `plans/` (`anim-studio/release-0-2`) |
+| `/<plan-path>/<page>/api/cards` | questions page : the cards |
+| `/<plan-path>/<page>/api/answers[/<id>]` | GET all · POST one (`{ choice, note, label }`) |
+
+Started at boot ([72-plan-pages.sh](.devcontainer/hooks/post-start.d/72-plan-pages.sh)),
+and by any of :
+
+```
+wtf plans pages
+wtf plan pages
+wtf plan cards-check
+```
+
+`wtf plan …` runs in a plan folder (or below). Log : `/tmp/plan-pages.log`.
+
+## pages.json
+
+At the root of the plan folder :
+
+```json
+[
+  { "id": "questions", "title": "Tes questions", "kind": "questions", "dir": "questions" },
+  { "id": "maquettes", "title": "Maquettes", "kind": "static", "dir": "drafts/mockups" },
+  { "id": "relecture", "title": "Relecture", "kind": "proxy", "cmd": "node questions/relecture.mjs" }
+]
+```
+
+- `questions` — `<dir>/cards/<id>.json` (one card each), `<dir>/answers/<id>.json`
+  (one answer each : `v, id, choice, note, label, answeredAt, via`), and
+  `<dir>/ANSWERS.md`, a readable copy rewritten on every answer. Other files
+  of `<dir>` (`img/`, `files/`) are served as is ; an optional `<dir>/cards.css`
+  styles the plan's mockups.
+- `static` — the files of `<dir>` (`index.html` for `/`).
+- `proxy` — the plan's own server : `cmd` runs in the plan folder on first
+  use, with `PORT` set to a free `devcontainer/plans-proxy-1…4` (25011-25014,
+  never forwarded), and lives as long as the hub. The prefix is stripped ;
+  the request carries `x-forwarded-prefix: /<plan-path>/<page>`.
+
+## A card
+
+HTML fields are rendered as is ; image paths are relative to `<dir>`.
+
+| Field | |
+|---|---|
+| `id`, `title`, `context` | the question ; `from` : where it comes from |
+| `options` | `[{ id, label, why, rec?, mock?: { caption, html \| image } }]` — `rec` : the recommended one |
+| `recall` | `{ short, long, image?, link? }` — one line « Si tu te souviens : … » that unfolds into « Rappel » |
+| `today` | `{ caption, image?, html? }` — what exists now : a capture or a schema |
+| `attachments` | `[{ src, caption }]` — an image is shown, anything else linked |
+| `now: true` | in « À trancher maintenant », on top |
+| `section` / `salvo` | the heading (`section`, else « Salve N ») ; `order` sorts inside |
+| `default` | `rec` (unanswered = the recommendation, said by `applied`) or `wait` (nothing applied without an answer) |
+| `blocks`, `applied`, `done`, `closed` | what waits on it · what is done meanwhile · what was made of the answer · out of the count |
+
+Answered = a choice, or a note on a card without options. Open = not
+answered, not `closed`, not `done`.
+
+## cards-check
+
+The cold-read rule of the `orchestrate` skill § 3, on the open cards : a
+session / release / salve / vague named without `recall` or a link ; an id
+(« lane 7 », « carte x », « ligne 4 ») without a link ; a screen or design
+choice (title) without an image, schema or mock. The home page shows the
+result as a badge per plan. Cards go up once it is clean.
