@@ -18,6 +18,9 @@ Serveur : `flix.du.ranchchoco.boo` (Mac mini Furie Éclair, conteneur
 | [apercus/](docs/chocoboflix/apercus/) | captures d'un Jellyfin 12.4 de test (faux films et séries) : `defaut-*` thème d'origine, `theme-modern-*` et `theme-legacy-*` avec ce thème |
 | [propals/logo-c/](docs/chocoboflix/propals/logo-c/) | variantes du logo « C + hocoFlix » ([planche-logo-c.png](docs/chocoboflix/propals/logo-c/planche-logo-c.png)) |
 | [propals/mini/](docs/chocoboflix/propals/mini/) | mini-chocobos pour la barre de progression et l'avatar ([planche-mini.png](docs/chocoboflix/propals/mini/planche-mini.png)) |
+| [propals/avatar/](docs/chocoboflix/propals/avatar/) | avatars par défaut : l'œuf (`av3-oeuf.svg`) est dans le thème ; profil, de face, lunettes 3D et empreinte gardés en réserve ([planche-avatar.png](docs/chocoboflix/propals/avatar/planche-avatar.png)) |
+| [propals/icones-mix/](docs/chocoboflix/propals/icones-mix/) | icônes du thème : ranch, cœur-oiseau, bobine-empreinte, télé à huppe, ▶ à œil ; autres familles dans [propals/icones-v2/](docs/chocoboflix/propals/icones-v2/) |
+| [propals/mascotte/](docs/chocoboflix/propals/mascotte/) | 9 idées de mascotte dans l'interface, pas encore intégrées ([planche-mascotte.png](docs/chocoboflix/propals/mascotte/planche-mascotte.png)) |
 
 ## Ce qui a changé de 10.11.11 à 12.4
 
