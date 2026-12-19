@@ -98,10 +98,15 @@ Sur le thème Dark de Jellyfin 12.4, en mise en page Modern comme Legacy.
 | Favoris | cœur | cœur-oiseau (devient rouge une fois favori, comme avant) |
 | Films | clap | bobine dont les trous font une empreinte de chocobo |
 | Séries | télé | télé avec la huppe en antenne |
-| SyncPlay | deux personnages | deux chocobos sur le canapé, flèches de synchro à côté |
+| SyncPlay | deux personnages | deux chocobos sur le canapé, flèches de synchro à côté, icône élargie |
 | Gros boutons Lecture | `▶` | `▶` avec un œil et la huppe (fiche, survol des affiches, Tout lire) |
 | Cartes sans image | icône générique | chocobo pâle |
 | Fond des pages | vide | filigrane très pâle du chocobo à la télé « play », en bas à droite |
+| Chargement | rond bleu qui tourne | poussin qui sautille |
+| Liste vide, recherche sans résultat | texte seul | chocobo qui dort au-dessus du message |
+| Épisodes non vus | pastille ronde | chiffre dans un œuf jaune |
+| Rangée « À suivre » | titre seul | empreintes de pattes après le titre |
+| Rangées « Derniers ajouts » | rien | œuf qui éclot en haut à gauche de chaque affiche |
 | Cartes | coins carrés | coins arrondis, teintes ranch pour les cartes sans image |
 
 Inchangé exprès : Cast, Recherche, filtres, tri, `⋮`, coche « Vu », étoile de note, contrôles du lecteur vidéo.
