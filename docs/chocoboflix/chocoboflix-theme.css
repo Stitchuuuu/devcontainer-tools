@@ -189,12 +189,18 @@
     background-color: rgba(255, 204, 51, 0.22);
 }
 
+/* Bars lifted off the card's bottom edge so the play head can sit centred on them without being cut */
+[data-theme="dark"] .itemProgressBar,
+[data-theme="dark"] .itemLinearProgress {
+    transform: translateY(-9px);
+}
+
 [data-theme="dark"] .itemProgressBarForeground::after,
 [data-theme="dark"] .itemLinearProgress .MuiLinearProgress-bar::after {
     content: "";
     position: absolute;
-    right: -11px;
-    bottom: 0;
+    right: -9px;
+    bottom: -6.75px;
     width: 20px;
     height: 20px;
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' role='img' aria-label='ChocoFlix'%3E%3Cg stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M22 14 C18 8 12 7 8 9 C13 11 16 14 18 18 Z' fill='%23f2ae1c' stroke='%23f2ae1c' stroke-width='3'/%3E%3Cpath d='M27 12 C26 6 22 2 17 2 C21 5 23 9 23 14 Z' fill='%23ffd95c' stroke='%23ffd95c' stroke-width='3'/%3E%3C/g%3E%3Cpath d='M16 16 L16 56 L54 36 Z' fill='%23ffcc33' stroke='%23ffcc33' stroke-width='10' stroke-linejoin='round'/%3E%3Cellipse cx='30' cy='30' rx='3.8' ry='4.6' fill='%231d1408'/%3E%3Ccircle cx='31.3' cy='28.4' r='1.5' fill='%23fff'/%3E%3Cpath d='M42 31 L56 36 L42 41 Z' fill='%23f08a24' stroke='%23f08a24' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
