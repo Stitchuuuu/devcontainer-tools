@@ -223,3 +223,67 @@
     pointer-events: none;
     z-index: 0;
 }
+
+/* 7. Ranch icons (propals/icones-mix/) : one colour, the text colour, like the icons they replace.
+   Modern : MUI icons found by data-testid ; Legacy : Material Icons glyphs, hidden with text-fill. */
+svg[data-testid="HomeIcon"],
+.material-icons.home:not(.cardImageIcon) {
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3Cmask id='m1'%3E%3Crect width='48' height='48' fill='%23fff'/%3E%3Crect x='16' y='18' width='6' height='5' rx='1' fill='%23000'/%3E%3Crect x='12' y='29' width='14' height='13' fill='%23000'/%3E%3C/mask%3E%3C/defs%3E%3Cg mask='url(%23m1)' fill='currentColor'%3E%3Cpath d='M6 22 L19 11 L32 22 V42 H6 Z'/%3E%3Cpath d='M3.5 23.5 L19 10.2 L34.5 23.5 L33 25.2 L19 13.3 L5 25.2 Z'/%3E%3Crect x='35' y='28' width='3' height='14' rx='1'/%3E%3Crect x='42' y='28' width='3' height='14' rx='1'/%3E%3Crect x='32' y='31' width='14' height='2.6' rx='1'/%3E%3Crect x='32' y='36.5' width='14' height='2.6' rx='1'/%3E%3C/g%3E%3Cpath d='M12 29 L26 42 M26 29 L12 42' stroke='currentColor' stroke-width='2.2'/%3E%3Crect x='12' y='29' width='14' height='13' fill='none' stroke='currentColor' stroke-width='2.2'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3Cmask id='m1'%3E%3Crect width='48' height='48' fill='%23fff'/%3E%3Crect x='16' y='18' width='6' height='5' rx='1' fill='%23000'/%3E%3Crect x='12' y='29' width='14' height='13' fill='%23000'/%3E%3C/mask%3E%3C/defs%3E%3Cg mask='url(%23m1)' fill='currentColor'%3E%3Cpath d='M6 22 L19 11 L32 22 V42 H6 Z'/%3E%3Cpath d='M3.5 23.5 L19 10.2 L34.5 23.5 L33 25.2 L19 13.3 L5 25.2 Z'/%3E%3Crect x='35' y='28' width='3' height='14' rx='1'/%3E%3Crect x='42' y='28' width='3' height='14' rx='1'/%3E%3Crect x='32' y='31' width='14' height='2.6' rx='1'/%3E%3Crect x='32' y='36.5' width='14' height='2.6' rx='1'/%3E%3C/g%3E%3Cpath d='M12 29 L26 42 M26 29 L12 42' stroke='currentColor' stroke-width='2.2'/%3E%3Crect x='12' y='29' width='14' height='13' fill='none' stroke='currentColor' stroke-width='2.2'/%3E%3C/svg%3E") center / contain no-repeat;
+    background-color: currentColor;
+    -webkit-text-fill-color: transparent;
+}
+
+svg[data-testid="HomeIcon"] > * {
+    visibility: hidden;
+}
+
+svg[data-testid="FavoriteIcon"],
+.material-icons.favorite:not(.cardImageIcon) {
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3Cmask id='m2'%3E%3Crect width='48' height='48' fill='%23fff'/%3E%3Ccircle cx='32' cy='19' r='2.7' fill='%23000'/%3E%3C/mask%3E%3C/defs%3E%3Cg mask='url(%23m2)' fill='currentColor'%3E%3Cpath d='M24 42 C12 33 5 27 5 19 C5 13.5 9.5 9.5 14.5 9.5 C18.5 9.5 21.5 11.5 24 15 C26.5 11.5 29.5 9.5 33.5 9.5 C38.5 9.5 43 13.5 43 19 C43 27 36 33 24 42 Z'/%3E%3Cpath d='M41.5 19 L47 22 L41 25.5 Z' stroke='currentColor' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath fill='currentColor' d='M 13.68 10.84 C 10.38 6.88 5.98 6.44 3.34 8.20 C 7.08 8.42 9.50 10.40 11.04 12.82 Z M 16.32 9.96 C 15.22 4.46 11.48 2.04 7.52 2.48 C 11.26 4.46 13.02 7.76 13.46 11.72 Z M 19.18 10.18 C 20.72 5.12 19.18 1.38 15.88 -0.38 C 17.42 3.14 17.20 7.10 16.10 10.84 Z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3Cmask id='m2'%3E%3Crect width='48' height='48' fill='%23fff'/%3E%3Ccircle cx='32' cy='19' r='2.7' fill='%23000'/%3E%3C/mask%3E%3C/defs%3E%3Cg mask='url(%23m2)' fill='currentColor'%3E%3Cpath d='M24 42 C12 33 5 27 5 19 C5 13.5 9.5 9.5 14.5 9.5 C18.5 9.5 21.5 11.5 24 15 C26.5 11.5 29.5 9.5 33.5 9.5 C38.5 9.5 43 13.5 43 19 C43 27 36 33 24 42 Z'/%3E%3Cpath d='M41.5 19 L47 22 L41 25.5 Z' stroke='currentColor' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath fill='currentColor' d='M 13.68 10.84 C 10.38 6.88 5.98 6.44 3.34 8.20 C 7.08 8.42 9.50 10.40 11.04 12.82 Z M 16.32 9.96 C 15.22 4.46 11.48 2.04 7.52 2.48 C 11.26 4.46 13.02 7.76 13.46 11.72 Z M 19.18 10.18 C 20.72 5.12 19.18 1.38 15.88 -0.38 C 17.42 3.14 17.20 7.10 16.10 10.84 Z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+    background-color: currentColor;
+    -webkit-text-fill-color: transparent;
+}
+
+svg[data-testid="FavoriteIcon"] > * {
+    visibility: hidden;
+}
+
+svg[data-testid="MovieIcon"],
+.material-icons.movie:not(.cardImageIcon) {
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3Cmask id='m3'%3E%3Crect width='48' height='48' fill='%23fff'/%3E%3Ccircle cx='12.5' cy='19.5' r='3.6' fill='%23000'/%3E%3Ccircle cx='21' cy='14' r='3.6' fill='%23000'/%3E%3Ccircle cx='29.5' cy='19.5' r='3.6' fill='%23000'/%3E%3Cellipse cx='21' cy='30' rx='5.6' ry='4.8' fill='%23000'/%3E%3Ccircle cx='21' cy='22.6' r='1.4' fill='%23000'/%3E%3C/mask%3E%3C/defs%3E%3Cg mask='url(%23m3)' fill='currentColor'%3E%3Ccircle cx='21' cy='24' r='17'/%3E%3Cpath d='M30 38 H46 V42 H27 Z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3Cmask id='m3'%3E%3Crect width='48' height='48' fill='%23fff'/%3E%3Ccircle cx='12.5' cy='19.5' r='3.6' fill='%23000'/%3E%3Ccircle cx='21' cy='14' r='3.6' fill='%23000'/%3E%3Ccircle cx='29.5' cy='19.5' r='3.6' fill='%23000'/%3E%3Cellipse cx='21' cy='30' rx='5.6' ry='4.8' fill='%23000'/%3E%3Ccircle cx='21' cy='22.6' r='1.4' fill='%23000'/%3E%3C/mask%3E%3C/defs%3E%3Cg mask='url(%23m3)' fill='currentColor'%3E%3Ccircle cx='21' cy='24' r='17'/%3E%3Cpath d='M30 38 H46 V42 H27 Z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+    background-color: currentColor;
+    -webkit-text-fill-color: transparent;
+}
+
+svg[data-testid="MovieIcon"] > * {
+    visibility: hidden;
+}
+
+svg[data-testid="TvIcon"],
+.material-icons.tv:not(.cardImageIcon) {
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3Cmask id='m4'%3E%3Crect width='48' height='48' fill='%23fff'/%3E%3Crect x='8.5' y='20.5' width='31' height='18' rx='2.5' fill='%23000'/%3E%3C/mask%3E%3C/defs%3E%3Cg mask='url(%23m4)' fill='currentColor'%3E%3Crect x='4' y='16' width='40' height='27' rx='5'/%3E%3Cpath fill='currentColor' d='M 23.56 16.78 C 19.96 12.46 15.16 11.98 12.28 13.90 C 16.36 14.14 19.00 16.30 20.68 18.94 Z M 26.44 15.82 C 25.24 9.82 21.16 7.18 16.84 7.66 C 20.92 9.82 22.84 13.42 23.32 17.74 Z M 29.56 16.06 C 31.24 10.54 29.56 6.46 25.96 4.54 C 27.64 8.38 27.40 12.70 26.20 16.78 Z'/%3E%3C/g%3E%3Cpath d='M20.5 24.5 V34.5 L29 29.5 Z' fill='currentColor' stroke='currentColor' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3Cmask id='m4'%3E%3Crect width='48' height='48' fill='%23fff'/%3E%3Crect x='8.5' y='20.5' width='31' height='18' rx='2.5' fill='%23000'/%3E%3C/mask%3E%3C/defs%3E%3Cg mask='url(%23m4)' fill='currentColor'%3E%3Crect x='4' y='16' width='40' height='27' rx='5'/%3E%3Cpath fill='currentColor' d='M 23.56 16.78 C 19.96 12.46 15.16 11.98 12.28 13.90 C 16.36 14.14 19.00 16.30 20.68 18.94 Z M 26.44 15.82 C 25.24 9.82 21.16 7.18 16.84 7.66 C 20.92 9.82 22.84 13.42 23.32 17.74 Z M 29.56 16.06 C 31.24 10.54 29.56 6.46 25.96 4.54 C 27.64 8.38 27.40 12.70 26.20 16.78 Z'/%3E%3C/g%3E%3Cpath d='M20.5 24.5 V34.5 L29 29.5 Z' fill='currentColor' stroke='currentColor' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    background-color: currentColor;
+    -webkit-text-fill-color: transparent;
+}
+
+svg[data-testid="TvIcon"] > * {
+    visibility: hidden;
+}
+
+/* Play: only the big buttons (item page, card hover, Play All), not the player's controls */
+.btnPlay .material-icons.play_arrow,
+.cardOverlayFab-primary .material-icons.play_arrow,
+.MuiButton-root svg[data-testid="PlayArrowIcon"] {
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3Cmask id='m5'%3E%3Crect width='48' height='48' fill='%23fff'/%3E%3Ccircle cx='19.5' cy='21.5' r='2.6' fill='%23000'/%3E%3C/mask%3E%3C/defs%3E%3Cg mask='url(%23m5)' fill='currentColor'%3E%3Ccircle cx='17' cy='26' r='13'/%3E%3Cpath d='M24 15 L44 26 L24 37 Z' stroke='currentColor' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath fill='currentColor' d='M 13.68 13.84 C 10.38 9.88 5.98 9.44 3.34 11.20 C 7.08 11.42 9.50 13.40 11.04 15.82 Z M 16.32 12.96 C 15.22 7.46 11.48 5.04 7.52 5.48 C 11.26 7.46 13.02 10.76 13.46 14.72 Z M 19.18 13.18 C 20.72 8.12 19.18 4.38 15.88 2.62 C 17.42 6.14 17.20 10.10 16.10 13.84 Z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3Cmask id='m5'%3E%3Crect width='48' height='48' fill='%23fff'/%3E%3Ccircle cx='19.5' cy='21.5' r='2.6' fill='%23000'/%3E%3C/mask%3E%3C/defs%3E%3Cg mask='url(%23m5)' fill='currentColor'%3E%3Ccircle cx='17' cy='26' r='13'/%3E%3Cpath d='M24 15 L44 26 L24 37 Z' stroke='currentColor' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath fill='currentColor' d='M 13.68 13.84 C 10.38 9.88 5.98 9.44 3.34 11.20 C 7.08 11.42 9.50 13.40 11.04 15.82 Z M 16.32 12.96 C 15.22 7.46 11.48 5.04 7.52 5.48 C 11.26 7.46 13.02 10.76 13.46 14.72 Z M 19.18 13.18 C 20.72 8.12 19.18 4.38 15.88 2.62 C 17.42 6.14 17.20 10.10 16.10 13.84 Z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+    background-color: currentColor;
+    -webkit-text-fill-color: transparent;
+}
+
+.MuiButton-root svg[data-testid="PlayArrowIcon"] > * {
+    visibility: hidden;
+}
