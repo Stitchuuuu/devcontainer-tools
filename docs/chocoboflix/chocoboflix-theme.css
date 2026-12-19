@@ -1,0 +1,126 @@
+/*
+ * ChocoFlix — "Ranch Chocobo" dark theme for Jellyfin 12.x (web 12.4)
+ * Paste into Dashboard → General → Branding → Custom CSS.
+ * Applies on top of the built-in "Dark" theme only (user setting Display → Theme = Dark).
+ * Jellyfin 12 themes are built on CSS variables (--jf-palette-*), so most of
+ * the work is overriding those; the few colours still compiled into the base
+ * theme (surface overlay, card placeholders, scrollbars) are overridden by class.
+ */
+
+/* 1. Palette — variables read by MUI (React pages) and by the legacy SCSS */
+:root[data-theme="dark"] {
+    /* Chocobo yellow */
+    --jf-palette-primary-main: #ffcc33;
+    --jf-palette-primary-mainChannel: 255 204 51;
+    --jf-palette-primary-dark: #e0a21e;
+    --jf-palette-primary-darkChannel: 224 162 30;
+    --jf-palette-primary-light: #ffda6e;
+    --jf-palette-primary-lightChannel: 255 218 110;
+    --jf-palette-primary-contrastText: #1d1408;
+    --jf-palette-primary-contrastTextChannel: 29 20 8;
+
+    /* Gysahl green: focus rings, TV navigation, secondary accents */
+    --jf-palette-secondary-main: #9ccc4f;
+    --jf-palette-secondary-mainChannel: 156 204 79;
+    --jf-palette-secondary-dark: #6f9a2e;
+    --jf-palette-secondary-light: #b8de7c;
+    --jf-palette-secondary-contrastText: #14200a;
+
+    /* Stable at night: warm dark wood */
+    --jf-palette-background-default: #15110b;
+    --jf-palette-background-defaultChannel: 21 17 11;
+    --jf-palette-background-paper: #231c12;
+    --jf-palette-background-paperChannel: 35 28 18;
+
+    --jf-palette-text-primary: #fff8e7;
+    --jf-palette-text-primaryChannel: 255 248 231;
+    --jf-palette-text-secondary: rgba(255, 240, 210, 0.72);
+    --jf-palette-text-secondaryChannel: 255 240 210;
+    --jf-palette-divider: rgba(255, 220, 150, 0.12);
+
+    --jf-palette-action-hover: rgba(255, 204, 51, 0.08);
+    --jf-palette-action-focus: rgba(255, 204, 51, 0.16);
+
+    --jf-palette-AppBar-defaultBg: #1c160e;
+    --jf-palette-AppBar-gradient: linear-gradient(90deg, #1c160e 0%, #2a2012 55%, #1e2914 100%);
+    --jf-palette-AppBar-transparentBg: rgba(21, 17, 11, 0.55);
+
+    --jf-palette-FilledInput-bg: rgba(255, 220, 150, 0.08);
+    --jf-palette-FilledInput-borderColor: rgba(255, 220, 150, 0.08);
+    --jf-palette-SnackbarContent-bg: #2e2416;
+    --jf-palette-SnackbarContent-color: #fff8e7;
+    --jf-palette-Alert-infoFilledBg: #3a5c1f;
+    --jf-palette-Alert-infoFilledColor: #fff8e7;
+    --jf-palette-Button-inheritContainedBg: #3a2f1e;
+    --jf-palette-Button-inheritContainedHoverBg: #4d3f28;
+
+    --jf-palette-starIcon-main: #ffcc33;
+
+    /* Slightly rounder cards, like feathers rather than tiles */
+    --jf-card-borderRadius: 0.5em;
+
+    scrollbar-color: #5a4728 #15110b;
+}
+
+/* 2. Colours still compiled into the base theme */
+[data-theme="dark"] .paperList,
+[data-theme="dark"] .visualCardBox,
+[data-theme="dark"] .collapseContent,
+[data-theme="dark"] .formDialogHeader:not(.formDialogHeader-clear),
+[data-theme="dark"] .formDialogFooter:not(.formDialogFooter-clear),
+[data-theme="dark"] .cardBox:not(.visualCardBox) .cardPadder {
+    background-color: #231c12;
+}
+
+[data-theme="dark"] .cardPadder .cardImageIcon {
+    color: #231c12;
+}
+
+[data-theme="dark"] .detailRibbon {
+    background: rgba(35, 28, 18, 0.85);
+}
+
+[data-theme="dark"] .layout-tv .detailRibbon {
+    background: none;
+}
+
+/* Placeholder colours of cards without artwork: ranch tones */
+[data-theme="dark"] .defaultCardBackground1 { background-color: #5a4320; }
+[data-theme="dark"] .defaultCardBackground2 { background-color: #c8901c; }
+[data-theme="dark"] .defaultCardBackground3 { background-color: #3a5c1f; }
+[data-theme="dark"] .defaultCardBackground4 { background-color: #7a5a2c; }
+[data-theme="dark"] .defaultCardBackground5 { background-color: #4f7a2b; }
+
+[data-theme="dark"] ::-webkit-scrollbar-track-piece { background-color: #2a2114; }
+[data-theme="dark"] ::-webkit-scrollbar-thumb:horizontal,
+[data-theme="dark"] ::-webkit-scrollbar-thumb:vertical { background-color: #6b552f; }
+
+/* 3. Progress bars and "played" markers in chocobo yellow */
+[data-theme="dark"] .itemProgressBarForeground,
+[data-theme="dark"] .playedIndicator {
+    background-color: #ffcc33;
+    color: #1d1408;
+}
+
+/* 4. Header logo: ChocoFlix instead of the Jellyfin banner */
+.pageTitleWithDefaultLogo,
+.layout-tv .pageTitleWithDefaultLogo {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 128'%3E%3Cg transform='translate(8 8) scale(.21875)' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M178 150 C150 104 112 84 70 86 C104 104 124 128 136 158 Z' fill='%23f3b21f' stroke='%23f3b21f' stroke-width='10'/%3E%3Cpath d='M196 140 C186 88 160 52 118 36 C142 66 154 104 156 146 Z' fill='%23ffd95c' stroke='%23ffd95c' stroke-width='10'/%3E%3Cpath d='M220 146 C230 98 222 58 196 26 C200 66 196 104 186 142 Z' fill='%23ffd95c' stroke='%23ffd95c' stroke-width='10'/%3E%3Cpath d='M178 140 L178 372 L402 256 Z' fill='%23ffcc33' stroke='%23ffcc33' stroke-width='44'/%3E%3Cpath d='M178 330 C150 350 132 378 128 404 C150 388 172 380 196 378 Z' fill='%23f3b21f' stroke='%23f3b21f' stroke-width='10'/%3E%3Cpath d='M318 214 L418 256 L318 298 C332 270 332 242 318 214 Z' fill='%23f08a24' stroke='%23f08a24' stroke-width='12'/%3E%3Cellipse cx='262' cy='214' rx='17' ry='23' fill='%231d1408' stroke='none'/%3E%3C/g%3E%3Ctext x='124' y='86' font-family='Noto Sans,Arial,sans-serif' font-size='64' font-weight='700' fill='%23fff8e7'%3EChoco%3Ctspan fill='%23ffcc33'%3EFlix%3C/tspan%3E%3C/text%3E%3C/svg%3E");
+    background-position: left center;
+    background-size: contain;
+}
+
+/* 5. Login page: same mark above the form, slogan comes from the Login disclaimer */
+#loginPage .padded-left.padded-right::before {
+    content: "";
+    display: block;
+    width: 7em;
+    height: 7em;
+    margin: 1.5em auto 0;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cg stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M178 150 C150 104 112 84 70 86 C104 104 124 128 136 158 Z' fill='%23f3b21f' stroke='%23f3b21f' stroke-width='10'/%3E%3Cpath d='M196 140 C186 88 160 52 118 36 C142 66 154 104 156 146 Z' fill='%23ffd95c' stroke='%23ffd95c' stroke-width='10'/%3E%3Cpath d='M220 146 C230 98 222 58 196 26 C200 66 196 104 186 142 Z' fill='%23ffd95c' stroke='%23ffd95c' stroke-width='10'/%3E%3Cpath d='M178 140 L178 372 L402 256 Z' fill='%23ffcc33' stroke='%23ffcc33' stroke-width='44'/%3E%3Cpath d='M178 330 C150 350 132 378 128 404 C150 388 172 380 196 378 Z' fill='%23f3b21f' stroke='%23f3b21f' stroke-width='10'/%3E%3Cpath d='M318 214 L418 256 L318 298 C332 270 332 242 318 214 Z' fill='%23f08a24' stroke='%23f08a24' stroke-width='12'/%3E%3C/g%3E%3Cellipse cx='262' cy='214' rx='17' ry='23' fill='%231d1408'/%3E%3Ccircle cx='268' cy='205' r='6.5' fill='%23fff8e1'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+#loginPage .loginDisclaimer {
+    color: rgba(255, 240, 210, 0.72);
+    font-style: italic;
+}

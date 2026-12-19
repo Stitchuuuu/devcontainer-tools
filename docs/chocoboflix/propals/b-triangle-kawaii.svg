@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="ChocoFlix">
+  <defs><linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2216"/><stop offset="1" stop-color="#15110b"/></linearGradient><radialGradient id="fluff" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#ffe27a"/><stop offset=".7" stop-color="#ffcc33"/><stop offset="1" stop-color="#f2ae1c"/></radialGradient></defs>
+  <rect width="512" height="512" rx="112" fill="url(#tile)"/>
+  <path d="M0 430 Q140 392 256 408 T512 398 V400 Q512 512 400 512 H112 Q0 512 0 400 Z" fill="#4f7a2b"/>
+  <path d="M0 458 Q150 428 270 442 T512 436 V400 Q512 512 400 512 H112 Q0 512 0 400 Z" fill="#3a5c1f"/>
+  <g transform="translate(-10 20)"><g stroke-linejoin="round" stroke-linecap="round">
+    <path d="M206 132 C176 96 136 92 112 108 C146 110 168 128 182 150 Z" fill="#f2ae1c" stroke="#f2ae1c" stroke-width="12"/>
+    <path d="M230 124 C220 74 186 52 150 56 C184 74 200 104 204 140 Z" fill="#ffd95c" stroke="#ffd95c" stroke-width="12"/>
+    <path d="M256 126 C270 80 256 46 226 30 C240 62 238 98 228 132 Z" fill="#ffe27a" stroke="#ffe27a" stroke-width="12"/></g></g>
+  <path d="M170 150 L170 390 L396 270 Z" fill="url(#fluff)" stroke="#ffcc33" stroke-width="70" stroke-linejoin="round"/>
+  <ellipse cx="214" cy="244" rx="20" ry="25" fill="#1d1408"/><circle cx="221" cy="235" r="8" fill="#fff"/>
+  <ellipse cx="294" cy="252" rx="20" ry="25" fill="#1d1408"/><circle cx="301" cy="243" r="8" fill="#fff"/>
+  <ellipse cx="196" cy="294" rx="20" ry="12" fill="#ff8a7a" opacity=".55"/>
+  <ellipse cx="318" cy="300" rx="20" ry="12" fill="#ff8a7a" opacity=".55"/>
+  <path d="M240 282 Q256 270 272 284 Q258 304 240 282 Z" fill="#f08a24" stroke="#f08a24" stroke-width="8" stroke-linejoin="round"/>
+</svg>

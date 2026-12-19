@@ -1,0 +1,90 @@
+# ChocoFlix — thème « Ranch Chocobo » et passage à Jellyfin 12.4
+
+Serveur : `flix.du.ranchchoco.boo`, aujourd'hui en **10.11.11** (lu le
+2026-12-19 sur `/System/Info/Public`). Dernière stable : **12.4**
+(2026-10-26). Jellyfin a abandonné le « 10. » : après 10.11 vient 12.0.
+
+## Fichiers
+
+| Fichier | Rôle |
+|---|---|
+| [propals/](docs/chocoboflix/propals/) | 4 propositions d'icône 512×512 (planche : [planche.svg](docs/chocoboflix/propals/planche.svg)) |
+| [chocoboflix-theme.css](docs/chocoboflix/chocoboflix-theme.css) | Custom CSS pour 12.x, posé sur le thème Dark |
+| [login-disclaimer.html](docs/chocoboflix/login-disclaimer.html) | slogan affiché sous la page de connexion |
+
+## Ce qui a changé de 10.11.11 à 12.4
+
+**12.0 (2026-09-08)** — la grosse version, axée performance :
+
+- Thèmes : tous dérivent d'un thème de base en **variables CSS**
+  (`--jf-palette-*`). Un Custom CSS de quelques variables recolore toute
+  l'interface ; en 10.11, il fallait cibler des dizaines de classes.
+- Interface : la mise en page **Modern** devient celle par défaut (l'ancienne
+  s'appelle Legacy). Barre de bibliothèque fusionnée dans l'en-tête, liens
+  personnalisés dans le menu, onglets Collections et Playlists partout,
+  invite « Toujours là ? », filtres par langue audio/sous-titres, `,` et `.`
+  pour avancer image par image.
+- Serveur : requêtes beaucoup plus rapides (Reprendre, À suivre, Derniers
+  ajouts), plusieurs versions par épisode, recommandations, ListenBrainz
+  intégré, FFmpeg 8.1.
+- Sous-titres : réglages globaux supprimés, ils passent **par bibliothèque** ;
+  styles ASS conservés.
+- Ruptures : routes `/emby/*` et `/mediabrowser/*` supprimées,
+  authentification « legacy » désactivée, EasyPassword (code PIN) supprimé,
+  tri par nom recalculé (l'ordre peut bouger), images plus agrandies
+  au-delà de leur taille réelle.
+- Sécurité : durcissement des chemins (images, plugins, HLS), XSS sur les
+  rôles d'acteurs, assistant de démarrage verrouillé.
+
+**12.1 → 12.4** : correctifs uniquement (≈ 100) — scans, versions
+alternatives, SyncPlay, mémoire de `/UserViews`, migrations plus sûres,
+.NET 10.0.14.
+
+## La migration est-elle simple ?
+
+Oui. 10.11.11 → 12.4 est un saut direct supporté, sans étape
+intermédiaire. Côté Docker : changer le tag d'image et relancer. Ce qui
+demande de l'attention :
+
+1. **Irréversible** : la base est migrée au premier démarrage. Backup des
+   volumes `chocoboflix_jellyfin-config` et `chocoboflix_jellyfin-cache`
+   avant (même procédure que pour la MAJ 10.10 → 10.11 : arrêt du
+   conteneur, puis `tar` de chaque volume).
+2. **Premier démarrage long** (nettoyage complet de la base) : ne pas
+   l'interrompre ; l'URL du serveur affiche la progression.
+3. **Plugins externes à retirer avant**, réinstaller après depuis le dépôt
+   stable :
+   - TheTVDB → version 24.0.0.0 (cible 12.0) dans le catalogue officiel ;
+   - InfuseSync → 1.5.3 « Added support for Jellyfin 12 ».
+   AudioDB, MusicBrainz, OMDb, TMDb et Studio Images sont intégrés au serveur
+   (leur version = celle du serveur) : rien à faire.
+4. **Scan complet de toutes les bibliothèques après** : obligatoire, il
+   reconstruit les versions alternatives. Il sera plus long que d'habitude,
+   et quelques films peuvent réapparaître comme « nouveaux ».
+5. **Clients anciens** : ceux qui passent encore par `/emby` ou l'auth legacy
+   cessent de marcher. Le pré-vol liste les applis vues ces 90 derniers jours.
+6. Sous-titres : vérifier les réglages par bibliothèque après la migration.
+
+## Poser le thème (après passage en 12.4)
+
+1. Dashboard → Général → Branding → **Custom CSS** : coller
+   [chocoboflix-theme.css](docs/chocoboflix/chocoboflix-theme.css).
+2. Même page → **Login disclaimer** : coller
+   [login-disclaimer.html](docs/chocoboflix/login-disclaimer.html).
+3. Chaque utilisateur : Paramètres → Affichage → Thème = **Dark** (le CSS ne
+   s'applique qu'à lui, les autres thèmes restent intacts).
+4. Pour enlever le thème : vider le Custom CSS.
+
+Le CSS vise jellyfin-web 12.4. Sur 10.11, les variables n'existent pas
+et le résultat serait partiel.
+
+## Palette
+
+| Rôle | Couleur |
+|---|---|
+| Jaune chocobo (primaire) | `#ffcc33` / foncé `#e0a21e` / clair `#ffda6e` |
+| Vert Gysahl (focus, accents) | `#9ccc4f` |
+| Bec | `#f08a24` |
+| Fond (bois sombre) | `#15110b`, surfaces `#231c12`, en-tête `#1c160e` |
+| Prairie du ranch | `#4f7a2b`, `#3a5c1f` |
+| Texte | `#fff8e7` |
