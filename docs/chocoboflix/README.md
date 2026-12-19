@@ -83,6 +83,30 @@ demande de l'attention :
    (`EnableLegacyAuthorization`) en attendant.
 6. Sous-titres : vérifier les réglages par bibliothèque après la migration.
 
+## Ce que le thème change
+
+Sur le thème Dark de Jellyfin 12.4, en mise en page Modern comme Legacy.
+
+| Où | Avant (Jellyfin) | Avec ChocoFlix |
+|---|---|---|
+| Couleurs | bleu Jellyfin `#00a4dc` sur gris | jaune chocobo `#ffcc33`, vert Gysahl pour le focus, fonds bois sombre |
+| Logo de l'en-tête | icône Jellyfin + nom du serveur | « [C]hocoFlix » : le C sur la télé, chocobo perché, aligné avec la navigation |
+| Page de connexion | rien au-dessus du formulaire | logo complet (C sur la télé + « hocoFlix ») et le slogan en bas |
+| Avatar sans photo | silhouette grise | chocobo dans son œuf |
+| Barre de progression | barre bleue | barre jaune, tête de chocobo `>` centrée au bout |
+| Accueil (menu Legacy) | maison | grange du ranch |
+| Favoris | cœur | cœur-oiseau (devient rouge une fois favori, comme avant) |
+| Films | clap | bobine dont les trous font une empreinte de chocobo |
+| Séries | télé | télé avec la huppe en antenne |
+| Gros boutons Lecture | `▶` | `▶` avec un œil et la huppe (fiche, survol des affiches, Tout lire) |
+| Cartes sans image | icône générique | chocobo pâle |
+| Fond des pages | vide | filigrane très pâle du chocobo à la télé « play », en bas à droite |
+| Cartes | coins carrés | coins arrondis, teintes ranch pour les cartes sans image |
+
+Inchangé exprès : Cast, Recherche, SyncPlay (en attente de choix), filtres, tri, `⋮`, coche « Vu », étoile de note, contrôles du lecteur vidéo.
+
+Hors thème (fichiers montés dans le conteneur, à faire avec la migration) : icône d'onglet, icône d'écran d'accueil, nom « ChocoFlix » de l'appli installée.
+
 ## Poser le thème (après passage en 12.4)
 
 1. Dashboard → Général → Branding → **Custom CSS** : coller
