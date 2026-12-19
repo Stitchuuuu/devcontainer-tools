@@ -98,12 +98,13 @@ Sur le thème Dark de Jellyfin 12.4, en mise en page Modern comme Legacy.
 | Favoris | cœur | cœur-oiseau (devient rouge une fois favori, comme avant) |
 | Films | clap | bobine dont les trous font une empreinte de chocobo |
 | Séries | télé | télé avec la huppe en antenne |
+| SyncPlay | deux personnages | deux chocobos sur le canapé, flèches de synchro à côté |
 | Gros boutons Lecture | `▶` | `▶` avec un œil et la huppe (fiche, survol des affiches, Tout lire) |
 | Cartes sans image | icône générique | chocobo pâle |
 | Fond des pages | vide | filigrane très pâle du chocobo à la télé « play », en bas à droite |
 | Cartes | coins carrés | coins arrondis, teintes ranch pour les cartes sans image |
 
-Inchangé exprès : Cast, Recherche, SyncPlay (en attente de choix), filtres, tri, `⋮`, coche « Vu », étoile de note, contrôles du lecteur vidéo.
+Inchangé exprès : Cast, Recherche, filtres, tri, `⋮`, coche « Vu », étoile de note, contrôles du lecteur vidéo.
 
 Hors thème (fichiers montés dans le conteneur, à faire avec la migration) : icône d'onglet, icône d'écran d'accueil, nom « ChocoFlix » de l'appli installée.
 
