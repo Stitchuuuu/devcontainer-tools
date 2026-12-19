@@ -862,21 +862,63 @@
       desc: The page's path, default /.
       required: false
 
-# ---- rules — the general rules copied into each app repo ---------------------
+# ---- rules — the general rules copied into each app and package repo --------
 
 - group: rules
   name: sync
   desc: |
-    Write, in every apps/<app>/ with its own .git and a CLAUDE.md (mac-studio
-    skipped), .claude/rules/general.md = the portable part of
-    .devcontainer/claude/CLAUDE-dev.md (workspace-only blocks and HTML comments
-    removed) and AGENTS.md (the app's CLAUDE.md + its .claude/rules + the same
-    rules, for Codex, Cursor, Copilot, Gemini CLI). Re-run after editing
-    CLAUDE-dev.md or an app's CLAUDE.md ; writes only what changed. Names after
-    the command limit it to those apps : wtf rules sync purrpause
+    Write, in every apps/<app>/ and packages/<pkg>/ with its own .git and a
+    CLAUDE.md (mac-studio skipped), .claude/rules/general.md = the portable
+    part of .devcontainer/claude/CLAUDE-dev.md (workspace-only blocks and HTML
+    comments removed) and AGENTS.md (the repo's CLAUDE.md + its .claude/rules +
+    the same rules, for Codex, Cursor, Copilot, Gemini CLI). Re-run after
+    editing CLAUDE-dev.md or a repo's CLAUDE.md ; writes only what changed.
+    Names after the command limit it to those repos : wtf rules sync purrpause
   cmd: node .devcontainer/scripts/rules-sync.mjs {{ range .apps }}{{ esc . }} {{ end }}
   args:
     - name: apps
-      desc: App folder names under apps/ ; none = every app found.
+      desc: Folder names under apps/ or packages/ ; none = every repo found.
       is_array: true
       required: false
+
+# ---- general level and auto memory — the two volumes ------------------------
+# Mounted by .devcontainer/docker-compose.yml, plugged in at start (post-start
+# 77 and 78). The switch is CLAUDE_GENERAL=rw|ro|off in .devcontainer/.env.
+
+- group: general
+  name: status
+  desc: Show the general level - switch, mount, links, git state. Read-only.
+  cmd: claude-general status
+
+- group: general
+  name: mode
+  desc: Show or set CLAUDE_GENERAL (rw, ro, off) in .env. Links follow at the next start, the mount at the next Rebuild Container.
+  args:
+    - name: value
+      desc: rw, ro or off. Empty - show the switch and the real mount.
+      default: ""
+  cmd: claude-general mode{{ if .value }} {{ esc .value }}{{ end }}
+
+- group: general
+  name: commit
+  desc: Commit what changed in the general level (and push it to the mirror).
+  cmd: claude-general commit
+
+- group: general
+  name: restore
+  desc: Bring the general level to the mirror's history (or a clone / bundle).
+  args:
+    - name: source
+      desc: A git clone or bundle. Default - CLAUDE_GENERAL_MIRROR.
+      default: ""
+  cmd: claude-general restore{{ if .source }} {{ esc .source }}{{ end }}
+
+- group: memory
+  name: status
+  desc: Show each repository's auto memory in the volume. Read-only.
+  cmd: claude-memory status
+
+- group: memory
+  name: link
+  desc: Move the current repository's auto memory into the volume.
+  cmd: claude-memory link
