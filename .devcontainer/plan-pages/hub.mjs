@@ -6,6 +6,8 @@
 //   /<plan-path>/<page>/api/cards      questions : the cards (one JSON file each in <dir>/cards)
 //   /<plan-path>/<page>/api/answers    GET all · POST /api/answers/<id> one ; <dir>/answers/<id>.json,
 //                                      <dir>/ANSWERS.md regenerated (same shapes as review/serve.mjs)
+//   /<plan-path>/suivi/                built in : the plan's progress from its STATUS.md (rows, %, salvos, H) ;
+//                                      its data at suivi/api/status. A pages.json page named suivi wins.
 // Started at boot (hooks/post-start.d/72-plan-pages.sh) and by `wtf plan pages` when down.
 //   PORT=25002 node .devcontainer/plan-pages/hub.mjs        (PLANS_ROOT : default /workspace/plans)
 import http from 'node:http';
@@ -13,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
-import { PORT, PLANS_ROOT, findPlans, readJsonDir, cardsDir, answersDir, questionState, checkPlan } from './plans.mjs';
+import { PORT, PLANS_ROOT, findPlans, readJsonDir, cardsDir, answersDir, questionState, checkPlan, statusOf } from './plans.mjs';
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const PORT_SH = path.resolve(HERE, '../scripts/port.sh');
@@ -146,10 +148,25 @@ async function proxy(req, res, plan, page, rest, search) {
   req.pipe(up);
 }
 
+function suivi(req, res, plan, rest) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'method' });
+  if (rest === 'api/status') {
+    const st = statusOf(plan);
+    return send(res, 200, { path: plan.path, questions: plan.pages.filter((x) => x.kind === 'questions').map((x) => `/${plan.path}/${x.id}/`), status: st });
+  }
+  if (rest === '' || rest === 'index.html') {
+    return send(res, 200, fs.readFileSync(path.join(HERE, 'suivi.html'), 'utf8').replaceAll('{{TITLE}}', esc(`${plan.path} — Suivi`)), TYPES['.html']);
+  }
+  send(res, 404, 'not found', 'text/plain');
+}
+
 function home() {
   return plans().map((plan) => {
     const check = checkPlan(plan);
-    return { path: plan.path, error: plan.error, check,
+    const st = statusOf(plan);
+    const progress = st && { done: st.done, total: st.total, pct: st.pct, unit: st.delivered?.unit || '', url: `/${plan.path}/suivi/`,
+      h: st.h && { state: st.h.state, brief: st.h.brief } };
+    return { path: plan.path, error: plan.error, check, progress,
       pages: plan.pages.map((page) => {
         const out = { id: page.id, title: page.title, kind: page.kind, url: `/${plan.path}/${page.id}/` };
         if (page.kind === 'questions') {
@@ -175,6 +192,10 @@ http.createServer((req, res) => {
   const slash = after.indexOf('/');
   const id = slash < 0 ? after : after.slice(0, slash);
   const page = plan.pages.find((x) => x.id === id);
+  if (!page && id === 'suivi') {
+    if (slash < 0) { res.writeHead(301, { location: `/${plan.path.split('/').map(encodeURIComponent).join('/')}/suivi/` + url.search }); return res.end(); }
+    return suivi(req, res, plan, after.slice(slash + 1));
+  }
   if (!page) return send(res, 404, `pas de page « ${id} » dans ${plan.path}`, 'text/plain; charset=utf-8');
   if (slash < 0) { res.writeHead(301, { location: `/${plan.path.split('/').map(encodeURIComponent).join('/')}/${encodeURIComponent(id)}/` + url.search }); return res.end(); }
   const rest = after.slice(slash + 1);

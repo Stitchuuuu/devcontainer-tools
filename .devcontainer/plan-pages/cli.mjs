@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { PORT, findPlans, planAt, questionState, checkPlan, pageUrl } from './plans.mjs';
+import { PORT, findPlans, planAt, questionState, checkPlan, pageUrl, statusOf } from './plans.mjs';
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const PORT_SH = path.resolve(HERE, '../scripts/port.sh');
@@ -74,6 +74,8 @@ if (verb === 'up') {
   await up();
   console.log(`[2/2] Les pages de ${p.path}`);
   for (const page of p.pages) console.log(`  ${pageUrl(p, page)}   ${page.title}${page.kind === 'questions' ? ` → plans/${p.path}/${path.relative(p.dir, page.abs)}/ANSWERS.md` : ''}`);
+  const st = !p.pages.some((x) => x.id === 'suivi') && statusOf(p);
+  if (st) console.log(`  ${pageUrl(p, { id: 'suivi' })}   Suivi — ${st.done} / ${st.total} · ${st.pct} % (lu dans STATUS.md)`);
   console.log(`  http://localhost:${PORT}/   toutes les pages, et seulement les réponses manquantes`);
   const line = countLine(p);
   if (line) console.log(line);

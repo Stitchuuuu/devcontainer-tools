@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+  :root { --bg: #121212; --panel: #1c1c1e; --line: #34343a; --text: #e8e8ea; --muted: #a0a0a8;
+    --accent: #7cb7ff; --ok: #7ad68a; --warn: #ffb86b; --bad: #ff7b7b; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 20px;
+    display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+  header h1 { margin: 0; font-size: 19px; }
+  header a { color: var(--muted); font-size: 14px; text-decoration: none; }
+  #pct { margin-left: auto; font-size: 15px; }
+  main { max-width: 980px; margin: 0 auto; padding: 16px 20px 80px; }
+  .bar { height: 8px; background: #2a2e37; border-radius: 4px; overflow: hidden; margin: 4px 0 14px; }
+  .bar span { display: block; height: 100%; background: var(--ok); }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; margin-top: 12px; font-size: 15px; }
+  .box.h { border-color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 12px; }
+  th { text-align: left; color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--line); padding: 6px 8px; }
+  td { border-bottom: 1px solid #26262a; padding: 6px 8px; vertical-align: top; }
+  td.state { white-space: nowrap; }
+  tr.run td { background: #1e2128; }
+  .muted { color: var(--muted); font-size: 13px; }
+  a { color: var(--accent); }
+  .empty { color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <a href="/">← toutes les pages</a>
+  <h1>{{TITLE}}</h1>
+  <span id="pct">…</span>
+</header>
+<main id="main"><p class="empty">Chargement…</p></main>
+<script>
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// `code` spans of STATUS.md cells, the rest as text.
+const cell = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+const WORD = { '✅': 'fait', '🚧': 'en cours', '📋': 'à faire', '⚠️': 'bloqué', '❌': 'annulé' };
+
+function salvoText(s, salvos) {
+  // A STATUS row « S<n> » shows the answers of salvo n.
+  const m = /^S(\d+)$/.exec(s.id);
+  const sv = m && salvos.find((x) => x.salvo === Number(m[1]));
+  return sv ? ` · ${sv.answered} / ${sv.total} répondues` : '';
+}
+
+function render(data) {
+  const main = document.getElementById('main');
+  const st = data.status;
+  const q = data.questions[0];
+  if (!st) { main.innerHTML = '<p class="empty">Ce plan n\'a pas de STATUS.md.</p>'; document.getElementById('pct').textContent = ''; return; }
+  const unit = st.delivered?.unit ? ' ' + st.delivered.unit : '';
+  document.getElementById('pct').innerHTML = `<b>${st.done} / ${st.total}${esc(unit)} · ${st.pct} %</b>`;
+  let html = `<div class="bar"><span style="width:${st.pct}%"></span></div>`;
+  if (st.h) html += `<div class="box h">${esc(st.h.state)} <b>Étape machine (H)</b> — ${esc(WORD[st.h.state] || '')}${st.h.state === '📋' ? ', à toi' : ''} · <span class="muted">${cell(st.h.brief)}</span></div>`;
+  if (st.salvos.length) {
+    html += `<div class="box">${st.salvos.map((s) => `${s.salvo == null ? 'À trancher maintenant' : 'Salve ' + s.salvo} : <b>${s.answered} / ${s.total}</b> répondues`).join(' · ')}${q ? ` · <a href="${esc(q)}">questions →</a>` : ''}</div>`;
+  }
+  if (st.next) html += `<div class="box"><span class="muted">Prochaine étape :</span> ${cell(st.next)}</div>`;
+  const hasWave = st.rows.some((r) => r.wave);
+  const hasModel = st.rows.some((r) => r.model);
+  html += `<table><tr>${hasWave ? '<th>Vague</th>' : ''}<th>${esc(st.rows[0]?.head || 'Ligne')}</th><th>État</th>${hasModel ? '<th>Modèle</th>' : ''}<th>Détail</th></tr>`;
+  for (const r of st.rows) {
+    const i = r.brief.indexOf(' — ');
+    const name = i < 0 ? r.brief.slice(0, 80) : r.brief.slice(0, i);
+    html += `<tr class="${r.state === '🚧' ? 'run' : ''}">${hasWave ? `<td>${esc(r.wave)}</td>` : ''}<td title="${esc(r.brief)}"><b>${esc(r.id)}</b> ${cell(name)}</td>`
+      + `<td class="state">${esc(r.state)} ${esc(WORD[r.state] || '')}${esc(salvoText(r, st.salvos))}</td>${hasModel ? `<td>${esc(r.model)}</td>` : ''}<td class="muted">${cell(r.status)}</td></tr>`;
+  }
+  html += '</table><p class="muted">Lu dans STATUS.md à chaque chargement ; la page se met à jour toute seule.</p>';
+  main.innerHTML = html;
+}
+
+async function load() {
+  try { render(await (await fetch('api/status', { cache: 'no-store' })).json()); } catch { /* hub down : keep the last view */ }
+}
+load();
+setInterval(load, 15000);
+</script>
+</body>
+</html>

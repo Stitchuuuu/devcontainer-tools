@@ -34,6 +34,8 @@
   .wait { color: var(--muted); font-size: 12px; }
   a { color: var(--accent); }
   .empty { color: var(--muted); }
+  .bar { display: inline-block; width: 140px; height: 8px; background: #2a2e37; border-radius: 4px; overflow: hidden; vertical-align: middle; }
+  .bar span { display: block; height: 100%; background: var(--ok); }
 </style>
 </head>
 <body>
@@ -56,7 +58,9 @@ function renderPlans(main) {
       ? `<span class="n${p.open.length ? '' : ' zero'}"><b>${p.open.length} sans réponse</b> · ${p.answered} répondues sur ${p.total}</span>` : `<span class="n">${esc(p.kind)}</span>`}</div>`).join('');
     const check = checks.length ? `<details><summary><span class="badge">${checks.length} carte${checks.length > 1 ? 's' : ''} à revoir</span> (wtf plan cards-check)</summary><ul>${checks
       .map((id) => `<li><code>${esc(id)}</code> : ${pl.check[id].map(esc).join(' ; ')}</li>`).join('')}</ul></details>` : '';
-    main.insertAdjacentHTML('beforeend', `<section class="plan"><h2>${esc(pl.path)}</h2>${pl.error ? `<div class="err">${esc(pl.error)}</div>` : ''}${pages}${check}</section>`);
+    const g = pl.progress;
+    const suivi = g ? `<div class="page"><a href="${esc(g.url)}">Suivi</a><span class="bar"><span style="width:${g.pct}%"></span></span><span class="n${g.pct === 100 ? ' zero' : ''}"><b>${g.pct} %</b> · ${g.done} / ${g.total}${g.unit ? ' ' + esc(g.unit) : ''}${g.h ? ` · H ${esc(g.h.state)}` : ''}</span></div>` : '';
+    main.insertAdjacentHTML('beforeend', `<section class="plan"><h2>${esc(pl.path)}</h2>${pl.error ? `<div class="err">${esc(pl.error)}</div>` : ''}${suivi}${pages}${check}</section>`);
   }
 }
 

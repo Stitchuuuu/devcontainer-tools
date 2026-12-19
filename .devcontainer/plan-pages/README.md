@@ -7,10 +7,11 @@ never gets a port or a server of its own.
 
 | URL | What |
 |---|---|
-| `/` | home : every plan, its open count, its cards to rework ; the toggle « seulement les réponses manquantes » lists the unanswered cards of all plans |
+| `/` | home : every plan, its % (its Suivi page), its open count, its cards to rework ; the toggle « seulement les réponses manquantes » lists the unanswered cards of all plans |
 | `/<plan-path>/<page>/` | a page of a plan — `<plan-path>` is the folder under `plans/` (`anim-studio/release-0-2`) |
 | `/<plan-path>/<page>/api/cards` | questions page : the cards |
 | `/<plan-path>/<page>/api/answers[/<id>]` | GET all · POST one (`{ choice, note, label }`) |
+| `/<plan-path>/suivi/` | built in : the plan's progress, read from its `STATUS.md` (§ Suivi) ; its data at `suivi/api/status` |
 
 Started at boot ([72-plan-pages.sh](.devcontainer/hooks/post-start.d/72-plan-pages.sh)),
 and by any of :
@@ -64,6 +65,27 @@ HTML fields are rendered as is ; image paths are relative to `<dir>`.
 
 Answered = a choice, or a note on a card without options. Open = not
 answered, not `closed`, not `done`.
+
+## Suivi
+
+Every plan with a `pages.json` and a `STATUS.md` gets `/<plan-path>/suivi/`,
+no `pages.json` entry needed (a page of its own named `suivi` wins). It reads
+`STATUS.md` at every load and refreshes every 15 s :
+
+- **the rows** — the first table with a `Status` column (`Statut`, `État`) :
+  the row id from the first cell, the state from the first emoji of the
+  Status cell (✅ 🚧 📋 ⚠️ ❌), the rest of it as the detail ; `Wave` and
+  `Model` columns when the table has them ;
+- **the %** — the `**Delivered** : N / M` line, else ✅ rows / rows ; the
+  home shows it beside each plan ;
+- **the salvos** — the cards of the plan's questions pages grouped by
+  `salvo` (answered / total ; cards without one : « À trancher maintenant »),
+  also shown on a row `S<n>` ;
+- **the host step** — the row whose id is `H`, on top ;
+- **next** — the `**Next focus**` line.
+
+Tests : `node --test .devcontainer/plan-pages/test/*.test.mjs` (a fixture
+plans folder, the hub on a free port).
 
 ## cards-check
 

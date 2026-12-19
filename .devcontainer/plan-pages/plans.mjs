@@ -117,3 +117,68 @@ export function checkPlan(plan) {
 }
 
 export const pageUrl = (plan, page, port = PORT) => `http://localhost:${port}/${plan.path}/${page.id}/`;
+
+// ---- Suivi : a plan's progress, read from its STATUS.md (built-in page /<plan-path>/suivi/) ----
+// The first table with a Status (Statut, État) column : one row per lane / session ; the row id is the
+// first cell, the state the first emoji of the Status cell. The % is the « **Delivered** : N / M » line,
+// else ✅ rows / rows. The salvos come from the plan's questions pages (each card's `salvo`).
+const STATES = ['✅', '🚧', '📋', '⚠️', '❌'];
+const cells = (line) => line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
+const plain = (s) => String(s ?? '').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim();
+const colOf = (head, re) => head.findIndex((h) => re.test(plain(h)));
+
+export function parseStatus(text) {
+  const lines = String(text).split('\n');
+  let rows = null;
+  for (let i = 0; i + 1 < lines.length && !rows; i++) {
+    if (!/^\s*\|/.test(lines[i]) || !/^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1])) continue;
+    const head = cells(lines[i]);
+    const st = colOf(head, /^(status|statut|état)$/i);
+    if (st < 0) continue;
+    const brief = colOf(head, /^(brief|description|quoi)$/i);
+    const wave = colOf(head, /^(wave|vague)$/i);
+    const model = colOf(head, /^(model|modèle)$/i);
+    const restart = colOf(head, /^restart/i);
+    rows = [];
+    for (let j = i + 2; j < lines.length && /^\s*\|/.test(lines[j]); j++) {
+      const c = cells(lines[j]);
+      const status = c[st] || '';
+      const state = STATES.find((e) => status.startsWith(e)) || STATES.find((e) => status.includes(e)) || '';
+      rows.push({ id: plain(c[0]), head: head[0] ? plain(head[0]) : '', brief: brief < 0 ? '' : plain(c[brief]),
+        wave: wave < 0 ? '' : plain(c[wave]), model: model < 0 ? '' : plain(c[model]),
+        restart: restart < 0 ? '' : plain(c[restart]), state, status: plain(status.slice(state.length)) });
+    }
+  }
+  rows = rows || [];
+  const m = /\*\*(?:Delivered|Livrés?)\*\*\s*:\s*(\d+)\s*\/\s*(\d+)([^\n]*)/i.exec(text);
+  const delivered = m ? { done: Number(m[1]), total: Number(m[2]), unit: m[3].trim().split(/\s/)[0].replace(/[^\p{L}]/gu, '') } : null;
+  const done = delivered ? delivered.done : rows.filter((r) => r.state === '✅').length;
+  const total = delivered ? delivered.total : rows.length;
+  const next = /\*\*Next focus\*\*\s*:\s*([^\n]*)/i.exec(text);
+  return { rows, delivered, done, total, pct: total ? Math.round((done / total) * 100) : 0,
+    h: rows.find((r) => r.id === 'H') || null, next: next ? plain(next[1]) : '' };
+}
+
+// The salvos of a plan : { salvo, answered, total } per card `salvo` (no salvo : « now » cards, salvo null).
+export function salvosOf(plan) {
+  const by = {};
+  for (const page of plan.pages.filter((p) => p.kind === 'questions')) {
+    const { cards, answers } = questionState(page);
+    for (const c of cards) {
+      const k = c.salvo == null ? '' : String(c.salvo);
+      const s = by[k] || (by[k] = { salvo: c.salvo ?? null, answered: 0, total: 0, page: page.id });
+      s.total++;
+      if (!isOpen(c, answers[c.id])) s.answered++;
+    }
+  }
+  const out = [];
+  for (const k in by) out.push(by[k]);
+  return out.sort((a, b) => (a.salvo == null) - (b.salvo == null) || a.salvo - b.salvo);
+}
+
+// null when the plan has no STATUS.md.
+export function statusOf(plan) {
+  let text;
+  try { text = fs.readFileSync(path.join(plan.dir, 'STATUS.md'), 'utf8'); } catch { return null; }
+  return { ...parseStatus(text), salvos: salvosOf(plan) };
+}
