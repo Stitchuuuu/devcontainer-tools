@@ -66,8 +66,10 @@ demande de l'attention :
    cessent de marcher (la 12.0 désactive l'auth legacy, activée ici). Clients
    vus du 2026-09-20 au 2026-12-19 : Infuse 8.5.6 à 8.5.12 (compatible
    Jellyfin 12 depuis 8.5.2), Finamp 1.0.2 (compatible depuis 0.9.25),
-   Jellyfin Web (mis à jour avec le serveur), et un client « Jellyfin Web
-   2.4.6 », probablement une appli TV, à surveiller. S'il ne se connecte plus :
+   Jellyfin Web (mis à jour avec le serveur), et l'appli Jellyfin officielle
+   sur iOS (« Jellyfin Web 2.4.6 », un seul appareil) : elle affiche
+   l'interface web du serveur, donc passe en 12.4 avec lui ; la mettre à jour
+   depuis l'App Store par précaution. Si un client ne se connecte plus :
    le mettre à jour, ou réactiver l'auth legacy dans `system.xml`
    (`EnableLegacyAuthorization`) en attendant.
 6. Sous-titres : vérifier les réglages par bibliothèque après la migration.
