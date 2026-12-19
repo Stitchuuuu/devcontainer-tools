@@ -841,6 +841,27 @@
     montent qu'une fois ce check propre (skill orchestrate § 3).
   cmd: node {{ esc configdir }}/.devcontainer/plan-pages/cli.mjs check
 
+# ---- browser — the agent browser's pool of ports ----------------------------
+# The agent browser may open 25002 (plans' pages) and the pool 25003-25006
+# (devcontainer/browser-1…4) only : the Mac authorizes that list once.
+
+- group: browser
+  name: relay
+  desc: |
+    Relaie une page locale sur le premier port libre du navigateur de l'agent
+    (25003-25006), en arrière-plan, et donne la commande agent-browser up à
+    lancer. Ou bien lance directement l'app avec PORT= l'un de ces ports.
+    Arrêt : wtf port stop <port du relais>.
+      wtf browser relay 25100 /drafts/x/
+  cmd: node {{ esc configdir }}/.devcontainer/scripts/browser-relay.mjs {{ esc .port }} {{ if .path }}{{ esc .path }}{{ end }}
+  args:
+    - name: port
+      desc: The local port of the page (its row in .devcontainer/ports.tsv).
+      required: true
+    - name: path
+      desc: The page's path, default /.
+      required: false
+
 # ---- rules — the general rules copied into each app repo ---------------------
 
 - group: rules
