@@ -53,6 +53,10 @@ is Y ») gets a direct answer, without plan or ceremony, until it needs an edit.
   error handling nobody asked for. Fix the root cause, not a workaround.
 - Touch only what the request needs, in the existing style ; remove only what
   your change orphaned ; mention unrelated dead code, don't delete it.
+- An update (a release, a version bump) starts from what users of the previous
+  version have today and says what happens to it ; with no new setting,
+  nothing changes. An architecture change that is hard to take in keeps a
+  `classic` mode, on by default, that works as before ; the new one is opt-in.
 
 ## Done means shown
 
