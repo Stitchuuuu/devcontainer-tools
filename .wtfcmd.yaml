@@ -798,14 +798,14 @@
     bash .devcontainer/host-helpers/vigia-up.sh
   cmd: bash {{ esc configdir }}/.devcontainer/host-helpers/vigia-up.sh
 
-# ---- plans — dormant plans, for Kev (nothing goes into a Claude session) -----
+# ---- plans — plans « à trier », for Kev (nothing goes into a Claude session) ---
 # Replaces the rollout-debt SessionStart signal, withdrawn at boot by
 # .devcontainer/hooks/post-start.d/76-rollout-debt-off.sh. The zsh login prints
 # the short block (.devcontainer/zshrc.local) ; this is the full list.
 
 - group: plans
   name: dormant
-  desc: List the plans with open STATUS.md rows and no top-level .md touched for more than 7 days (DORMANT_PLANS_DAYS).
+  desc: List the plans « à trier » — open STATUS.md rows and no top-level .md touched for more than 7 days (DORMANT_PLANS_DAYS) ; close, postpone or cancel the row. Not vigIA's « dormant » (a state, 30 days).
   cmd: node .devcontainer/scripts/dormant-plans.mjs
 
 # ---- plan pages — every plan's pages on one port (.devcontainer/plan-pages) --

@@ -2,7 +2,7 @@
 # @name rollout-debt-off
 # @phase post-start
 # @required false
-# @description Withdraw the rollout-debt SessionStart hook that 75-skills-sync merges back at every boot (sync-skills is append-only, and disabling the whole prepare-plan skill would also drop /prepare-plan and its model-availability hook). Dormant plans are listed for Kev instead, outside Claude's context (zsh login, wtf plans dormant). Delete this file to bring the signal back. Idempotent.
+# @description Withdraw the rollout-debt SessionStart hook that 75-skills-sync merges back at every boot (sync-skills is append-only, and disabling the whole prepare-plan skill would also drop /prepare-plan and its model-availability hook). Plans « à trier » (open rows, untouched for 7 days) are listed for Kev instead, outside Claude's context (zsh login, wtf plans dormant). Delete this file to bring the signal back. Idempotent.
 
 set -eE
 

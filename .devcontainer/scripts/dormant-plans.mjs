@@ -2,10 +2,11 @@
 // dormant-plans.mjs — the rollout-debt check, for a human at a terminal.
 //
 // Same rule as /opt/devcontainer/base/skills/prepare-plan/rollout-debt.js :
-// a plan is dormant when its STATUS.md table has an open row (a cell that
-// starts with 🚧, 📋 or ⚠) and none of its top-level *.md files changed for
-// more than DAYS days. Prints for Kev, never for Claude : nothing goes into
-// a session's context.
+// a plan is « à trier » (to sort : close, postpone or cancel a row) when its
+// STATUS.md table has an open row (a cell that starts with 🚧, 📋 or ⚠) and
+// none of its top-level *.md files changed for more than DAYS days. Not vigIA's
+// « dormant » (a state, 30 days, src/plan/plan.mjs) : this is the reminder.
+// Prints for Kev, never for Claude : nothing goes into a session's context.
 //
 //   node dormant-plans.mjs            full list (wtf plans dormant)
 //   node dormant-plans.mjs --login    short loud block, silent when none (zsh login)
@@ -96,12 +97,12 @@ const line = (p) =>
 	`  ${String(p.age).padStart(3)} j  ${p.name.padEnd(width)}  ${String(p.open).padStart(2)} ouverte${p.open > 1 ? 's' : ' '}  ${dim(p.brief)}`
 
 if (!dormant.length) {
-	if (!login) console.log(`Aucun plan dormant (lignes ouvertes et rien touché depuis plus de ${days} jours).`)
+	if (!login) console.log(`Aucun plan à trier (lignes ouvertes et rien touché depuis plus de ${days} jours).`)
 	process.exit(0)
 }
 
 const n = dormant.length
-console.log(loud(`!! ${n} plan${n > 1 ? 's' : ''} dormant${n > 1 ? 's' : ''} — lignes ouvertes, rien touché depuis plus de ${days} jours`))
+console.log(loud(`!! ${n} plan${n > 1 ? 's' : ''} à trier — lignes ouvertes, rien touché depuis plus de ${days} jours`))
 const shown = login ? dormant.slice(0, 5) : dormant
 for (const p of shown) console.log(line(p))
 if (login && n > shown.length) console.log(`  … et ${n - shown.length} autres`)
