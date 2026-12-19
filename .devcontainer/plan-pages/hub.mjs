@@ -57,12 +57,14 @@ function postAnswer(req, res, page, id) {
   if (!ID.test(id)) return send(res, 400, { error: 'bad id' });
   if (!(req.headers['content-type'] || '').startsWith('application/json')) return send(res, 415, { error: 'json only' });
   let body = '';
-  req.on('data', (c) => { body += c; if (body.length > 20000) req.destroy(); });
+  let big = false;
+  req.on('data', (c) => { body += c; if (body.length > 20000 && !big) { big = true; send(res, 413, { error: 'too large' }); req.destroy(); } });
   req.on('end', () => {
+    if (big) return;
     let b;
     try { b = JSON.parse(body); } catch { return send(res, 400, { error: 'bad json' }); }
     const a = { v: 1, id, choice: typeof b.choice === 'string' && b.choice ? b.choice : null,
-      note: typeof b.note === 'string' ? b.note : '', label: typeof b.label === 'string' ? b.label : '',
+      note: typeof b.note === 'string' ? b.note.trim() : '', label: typeof b.label === 'string' ? b.label : '',
       answeredAt: new Date().toISOString(), via: 'page' };
     const dir = answersDir(page);
     fs.mkdirSync(dir, { recursive: true });
@@ -126,17 +128,21 @@ async function proxyPort(plan, page) {
 }
 // Its own process group : port.sh run's bash and the plan's server under it go together.
 const stopChild = (c) => { try { process.kill(-c.pid, 'SIGTERM'); } catch { /* already gone */ } };
-for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { for (const c of children) stopChild(c); process.exit(0); });
+// A crash too (exit runs after an uncaught throw) ; a SIGKILL leaves them, their lease names the dead hub.
+process.on('exit', () => { for (const c of children) stopChild(c); });
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => process.exit(0));
 
 async function proxy(req, res, plan, page, rest, search) {
+  // rest stays URL-encoded here : the plan's server decodes it.
   let port;
   try { port = await proxyPort(plan, page); } catch (e) { return send(res, 502, e.message, 'text/plain; charset=utf-8'); }
   const up = http.request({ host: '127.0.0.1', port, method: req.method, path: '/' + rest + search,
     headers: { ...req.headers, host: `127.0.0.1:${port}`, 'x-forwarded-prefix': `/${plan.path}/${page.id}` } }, (r) => {
     res.writeHead(r.statusCode, r.headers);
+    r.on('aborted', () => res.destroy());
     r.pipe(res);
   });
-  up.on('error', (e) => send(res, 502, e.message, 'text/plain; charset=utf-8'));
+  up.on('error', (e) => (res.headersSent ? res.destroy() : send(res, 502, e.message, 'text/plain; charset=utf-8')));
   req.pipe(up);
 }
 
@@ -170,9 +176,9 @@ http.createServer((req, res) => {
   const id = slash < 0 ? after : after.slice(0, slash);
   const page = plan.pages.find((x) => x.id === id);
   if (!page) return send(res, 404, `pas de page « ${id} » dans ${plan.path}`, 'text/plain; charset=utf-8');
-  if (slash < 0) { res.writeHead(301, { location: `/${plan.path}/${id}/` + url.search }); return res.end(); }
+  if (slash < 0) { res.writeHead(301, { location: `/${plan.path.split('/').map(encodeURIComponent).join('/')}/${encodeURIComponent(id)}/` + url.search }); return res.end(); }
   const rest = after.slice(slash + 1);
-  if (page.kind === 'proxy') return proxy(req, res, plan, page, rest, url.search);
+  if (page.kind === 'proxy') return proxy(req, res, plan, page, url.pathname.split('/').slice(plan.path.split('/').length + 2).join('/'), url.search);
   if (!page.abs) return send(res, 500, `page « ${id} » sans dir`, 'text/plain; charset=utf-8');
   if (page.kind === 'questions') return questions(req, res, plan, page, rest);
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'method' });
