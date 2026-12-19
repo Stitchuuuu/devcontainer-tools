@@ -31,3 +31,8 @@ paths:
   carrying a method the real type lacks hides exactly the call that fails in
   production : keep the double no richer than what it stands in for, and one
   test on the real type.
+- **A throwaway Docker engine (`docker:*-dind`) is removed with `docker rm
+  -fv`, or run with `--rm`** : the image declares `VOLUME /var/lib/docker`,
+  and `docker rm -f` keeps that anonymous volume — the engine's whole image
+  store. Two extra test engines of one evening left 12 GB in the workspace's
+  dind. Check : `docker volume ls -qf dangling=true` after the cleanup.
