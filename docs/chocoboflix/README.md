@@ -63,7 +63,13 @@ demande de l'attention :
    reconstruit les versions alternatives. Il sera plus long que d'habitude,
    et quelques films peuvent réapparaître comme « nouveaux ».
 5. **Clients anciens** : ceux qui passent encore par `/emby` ou l'auth legacy
-   cessent de marcher. Le pré-vol liste les applis vues ces 90 derniers jours.
+   cessent de marcher (la 12.0 désactive l'auth legacy, activée ici). Clients
+   vus du 2026-09-20 au 2026-12-19 : Infuse 8.5.6 à 8.5.12 (compatible
+   Jellyfin 12 depuis 8.5.2), Finamp 1.0.2 (compatible depuis 0.9.25),
+   Jellyfin Web (mis à jour avec le serveur), et un client « Jellyfin Web
+   2.4.6 », probablement une appli TV, à surveiller. S'il ne se connecte plus :
+   le mettre à jour, ou réactiver l'auth legacy dans `system.xml`
+   (`EnableLegacyAuthorization`) en attendant.
 6. Sous-titres : vérifier les réglages par bibliothèque après la migration.
 
 ## Poser le thème (après passage en 12.4)
