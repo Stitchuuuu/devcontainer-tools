@@ -106,3 +106,5 @@ node_modules/
 # Build / OS
 .env.dev
 .DS_Store
+# release worktree link of devcontainer-sandbox 1.18.0 (removed after the release, HOST-CHECKS H1 step 5)
+/packages/devcontainer-sandbox-1.18.0
