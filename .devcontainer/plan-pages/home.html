@@ -14,6 +14,7 @@
   header h1 { margin: 0; font-size: 19px; }
   #count { color: var(--muted); font-size: 15px; }
   #count b { color: var(--warn); }
+  #count.zero b { color: var(--ok); }
   header label { margin-left: auto; font-size: 14px; cursor: pointer; display: flex; gap: 6px; align-items: center; }
   main { max-width: 920px; margin: 0 auto; padding: 16px 20px 80px; }
   .plan { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin-top: 12px; }
@@ -78,7 +79,9 @@ function render() {
   plans = await (await fetch('/api/plans', { cache: 'no-store' })).json();
   let open = 0, total = 0;
   for (const pl of plans) for (const p of pl.pages) if (p.open) { open += p.open.length; total += p.total; }
-  document.getElementById('count').innerHTML = `<b>${open} sans réponse</b> · ${total - open} répondues sur ${total} · ${plans.length} plan${plans.length > 1 ? 's' : ''}`;
+  const el = document.getElementById('count');
+  el.innerHTML = `<b>${open} sans réponse</b> · ${total - open} répondues sur ${total} · ${plans.length} plan${plans.length > 1 ? 's' : ''}`;
+  el.className = open ? '' : 'zero';
   let r = null;
   try { r = localStorage.getItem(KEY); } catch { /* no storage */ }
   box.checked = r === '1';
