@@ -15,7 +15,8 @@ Serveur : `flix.du.ranchchoco.boo` (Mac mini Furie Éclair, conteneur
 | [chocoboflix-theme.css](docs/chocoboflix/chocoboflix-theme.css) | Custom CSS pour 12.x, posé sur le thème Dark |
 | [login-disclaimer.html](docs/chocoboflix/login-disclaimer.html) | slogan affiché sous la page de connexion |
 | [chocoboflix-logo-full.png](docs/chocoboflix/chocoboflix-logo-full.png) | logo complet (le C sur la télé + « hocoFlix »), pour la page de connexion |
-| [apercus/](docs/chocoboflix/apercus/) | captures d'un Jellyfin 12.4 de test (faux films et séries) : `defaut-*` thème d'origine, `theme-modern-*` et `theme-legacy-*` avec ce thème |
+| [icons/](docs/chocoboflix/icons/) | icônes du navigateur générées depuis l'icône SVG : `favicon.ico`, `touchicon*.png`, `manifest.json` « ChocoFlix » |
+| [apercus/](docs/chocoboflix/apercus/) | captures d'un Jellyfin 12.4 de test (faux films et séries) : `defaut-*` thème d'origine, `theme-<mise en page>-*` (modern, legacy, mobile, mobile-legacy, tv) avec ce thème |
 | [propals/logo-c/](docs/chocoboflix/propals/logo-c/) | variantes du logo « C + hocoFlix » ([planche-logo-c.png](docs/chocoboflix/propals/logo-c/planche-logo-c.png)) |
 | [propals/mini/](docs/chocoboflix/propals/mini/) | mini-chocobos pour la barre de progression et l'avatar ([planche-mini.png](docs/chocoboflix/propals/mini/planche-mini.png)) |
 | [propals/avatar/](docs/chocoboflix/propals/avatar/) | avatars par défaut : l'œuf (`av3-oeuf.svg`) est dans le thème ; profil, de face, lunettes 3D et empreinte gardés en réserve ([planche-avatar.png](docs/chocoboflix/propals/avatar/planche-avatar.png)) |
@@ -115,13 +116,58 @@ Hors thème (fichiers montés dans le conteneur, à faire avec la migration) : i
 
 ## Poser le thème (après passage en 12.4)
 
-1. Dashboard → Général → Branding → **Custom CSS** : coller
-   [chocoboflix-theme.css](docs/chocoboflix/chocoboflix-theme.css).
-2. Même page → **Login disclaimer** : coller
+Prérequis : le serveur tourne en 12.4 (`/System/Info/Public` → `Version` commence par `12.4`) et on est connecté en administrateur.
+
+**À la main (Dashboard)**
+
+1. Dashboard (menu ☰ → Dashboard) → **Général** → section **Branding**.
+2. **Custom CSS code** : vider le champ, puis coller tout le contenu de
+   [chocoboflix-theme.css](docs/chocoboflix/chocoboflix-theme.css) (~50 Ko).
+3. **Login disclaimer** : coller le contenu de
    [login-disclaimer.html](docs/chocoboflix/login-disclaimer.html).
-3. Chaque utilisateur : Paramètres → Affichage → Thème = **Dark** (le CSS ne
-   s'applique qu'à lui, les autres thèmes restent intacts).
-4. Pour enlever le thème : vider le Custom CSS.
+4. **Save** (en bas de la page). Pas de redémarrage ; recharger l'onglet (Cmd+Maj+R).
+5. Chaque utilisateur : avatar → **Paramètres** → **Affichage** → **Thème** = **Dark**
+   (c'est la valeur par défaut). Le CSS ne s'applique qu'à ce thème : les autres thèmes restent ceux de Jellyfin.
+
+**Par l'API (même effet)**, avec une clé créée dans Dashboard → **Clés API** :
+
+```
+python3 -c "import json;print(json.dumps({'LoginDisclaimer':open('login-disclaimer.html').read().strip(),'CustomCss':open('chocoboflix-theme.css').read(),'SplashscreenEnabled':False}))" > branding.json
+curl -X POST http://<serveur>:8096/System/Configuration/branding -H "Authorization: MediaBrowser Token=\"<clé>\"" -H "Content-Type: application/json" --data-binary @branding.json
+```
+
+Réponse attendue : `204`. Relire : `curl http://<serveur>:8096/Branding/Configuration`.
+`SplashscreenEnabled` reste à `false` (valeur actuelle de la page de test) : à relire avant d'écraser si le serveur réel l'a changé.
+
+**Enlever le thème** : Dashboard → Général → Branding → vider **Custom CSS code** (et **Login disclaimer**) → Save.
+Par l'API : même appel avec `{"LoginDisclaimer":"","CustomCss":"","SplashscreenEnabled":false}`.
+
+**Captures de référence** (même serveur de test, faux films ; au même endroit la page réelle doit y ressembler,
+seules les affiches changent) dans [apercus/](docs/chocoboflix/apercus/) :
+
+| Page | Modern (ordinateur) | Legacy (ordinateur) | Mobile Modern | Mobile Legacy | TV |
+|---|---|---|---|---|---|
+| Accueil | [theme-modern-home.png](docs/chocoboflix/apercus/theme-modern-home.png) | [theme-legacy-home.png](docs/chocoboflix/apercus/theme-legacy-home.png) | [theme-mobile-home.png](docs/chocoboflix/apercus/theme-mobile-home.png) | [theme-mobile-legacy-home.png](docs/chocoboflix/apercus/theme-mobile-legacy-home.png) | [theme-tv-home.png](docs/chocoboflix/apercus/theme-tv-home.png) |
+| Films | [theme-modern-films.png](docs/chocoboflix/apercus/theme-modern-films.png) | [theme-legacy-films.png](docs/chocoboflix/apercus/theme-legacy-films.png) | [theme-mobile-films.png](docs/chocoboflix/apercus/theme-mobile-films.png) | [theme-mobile-legacy-films.png](docs/chocoboflix/apercus/theme-mobile-legacy-films.png) | [theme-tv-films.png](docs/chocoboflix/apercus/theme-tv-films.png) |
+| Fiche film | [theme-modern-film.png](docs/chocoboflix/apercus/theme-modern-film.png) | [theme-legacy-film.png](docs/chocoboflix/apercus/theme-legacy-film.png) | [theme-mobile-film.png](docs/chocoboflix/apercus/theme-mobile-film.png) | [theme-mobile-legacy-film.png](docs/chocoboflix/apercus/theme-mobile-legacy-film.png) | [theme-tv-film.png](docs/chocoboflix/apercus/theme-tv-film.png) |
+| Fiche série | [theme-modern-serie.png](docs/chocoboflix/apercus/theme-modern-serie.png) | [theme-legacy-serie.png](docs/chocoboflix/apercus/theme-legacy-serie.png) | [theme-mobile-serie.png](docs/chocoboflix/apercus/theme-mobile-serie.png) | [theme-mobile-legacy-serie.png](docs/chocoboflix/apercus/theme-mobile-legacy-serie.png) | [theme-tv-serie.png](docs/chocoboflix/apercus/theme-tv-serie.png) |
+| Connexion | [theme-modern-login.png](docs/chocoboflix/apercus/theme-modern-login.png) | [theme-legacy-login.png](docs/chocoboflix/apercus/theme-legacy-login.png) | [theme-mobile-login.png](docs/chocoboflix/apercus/theme-mobile-login.png) | [theme-mobile-legacy-login.png](docs/chocoboflix/apercus/theme-mobile-legacy-login.png) | [theme-tv-login.png](docs/chocoboflix/apercus/theme-tv-login.png) |
+| Recherche vide | [theme-modern-recherche-vide.png](docs/chocoboflix/apercus/theme-modern-recherche-vide.png) | [theme-legacy-recherche-vide.png](docs/chocoboflix/apercus/theme-legacy-recherche-vide.png) | [theme-mobile-recherche-vide.png](docs/chocoboflix/apercus/theme-mobile-recherche-vide.png) | [theme-mobile-legacy-recherche-vide.png](docs/chocoboflix/apercus/theme-mobile-legacy-recherche-vide.png) | [theme-tv-recherche-vide.png](docs/chocoboflix/apercus/theme-tv-recherche-vide.png) |
+
+Tailles des fenêtres : ordinateur 1440×900, mobile 390×844, TV 1920×1080. La mise en page se change dans Paramètres → Affichage (sélecteur de mise en page : Modern, Legacy, mobile, TV).
+Sur mobile, la fiche série laisse l'affiche couvrir le début du titre sur l'image du haut : c'est le comportement de Jellyfin sans thème, pas un défaut du thème.
+
+**Icônes du navigateur** (hors thème) : fichiers générés dans [icons/](docs/chocoboflix/icons/) depuis [chocoboflix-icon.svg](docs/chocoboflix/chocoboflix-icon.svg), à monter sur ceux de jellyfin-web 12.4 :
+
+| Fichier généré | Remplace dans jellyfin-web 12.4 |
+|---|---|
+| [favicon.ico](docs/chocoboflix/icons/favicon.ico) (16, 32, 48) | `favicon.bc8d51405ec040305a87.ico` |
+| [touchicon180.png](docs/chocoboflix/icons/touchicon180.png) | `touchicon.f5bbb798cb2c65908633.png` et `favicons/touchicon.png` |
+| [touchicon144.png](docs/chocoboflix/icons/touchicon144.png) | `touchicon144.39209dd2362c0db7c673.png` et `favicons/touchicon144.png` |
+| [touchicon72.png](docs/chocoboflix/icons/touchicon72.png), [touchicon114.png](docs/chocoboflix/icons/touchicon114.png), [touchicon512.png](docs/chocoboflix/icons/touchicon512.png) | `favicons/touchicon72.png`, `…114.png`, `…512.png` |
+| [manifest.json](docs/chocoboflix/icons/manifest.json) | `manifest.json` (nom « ChocoFlix », couleurs `#15110b`) |
+
+Les noms avec un hachage changent à chaque version de jellyfin-web : les relire dans `/jellyfin/jellyfin-web` du conteneur à chaque mise à jour. Un montage resté sur un ancien nom ne fait rien, sans erreur.
 
 Le CSS vise jellyfin-web 12.4. Sur 10.11, les variables n'existent pas
 et le résultat serait partiel.
