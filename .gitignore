@@ -22,6 +22,8 @@
 
 # claude-general — the general level staged for the volume's first boot (Kev's general memory : never public)
 .devcontainer/claude-general/
+# and its backup mirror (CLAUDE_GENERAL_MIRROR=../.claude-general), pushed by Kev to a private repo
+/.claude-general/
 
 # Notify queue rotations — same rationale as queue/ above (per-session runtime)
 .devcontainer/notify/queue-*/
