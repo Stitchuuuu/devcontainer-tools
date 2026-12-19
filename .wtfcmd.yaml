@@ -66,7 +66,18 @@
   desc: |
     Every base-image suite, according to the detected context.
     Replay on both sides (container then host) at each minor/major bump.
-  cmd: bash ./packages/devcontainer-sandbox/test/run-all.sh
+    --changed <base> : only the suites the files changed since <base> concern
+    (test/suites.map ; committed + working tree), container ones in parallel.
+    --suites a,b : exactly those. A targeted run is never a full pass : the
+    full run (no flag) on both sides is due before a release.
+  flags:
+    - name: changed
+      desc: Run only the suites the files changed since this base (commit, branch, tag) concern.
+      default: ""
+    - name: suites
+      desc: Run exactly these suites, comma-separated (names in test/suites.map).
+      default: ""
+  cmd: bash ./packages/devcontainer-sandbox/test/run-all.sh{{ if .changed }} --changed {{ esc .changed }}{{ end }}{{ if .suites }} --suites {{ esc .suites }}{{ end }}
 
 - group: image
   name: release-check
