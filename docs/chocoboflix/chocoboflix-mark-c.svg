@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="96 16 320 434" role="img" aria-label="ChocoFlix"><defs><linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2216"/><stop offset="1" stop-color="#15110b"/></linearGradient><radialGradient id="fluff" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#ffe27a"/><stop offset=".7" stop-color="#ffcc33"/><stop offset="1" stop-color="#f2ae1c"/></radialGradient></defs>
+  <g transform="translate(64 -4) scale(.9)"><g stroke-linejoin="round" stroke-linecap="round">
+    <path d="M206 132 C176 96 136 92 112 108 C146 110 168 128 182 150 Z" fill="#f2ae1c" stroke="#f2ae1c" stroke-width="12"/>
+    <path d="M230 124 C220 74 186 52 150 56 C184 74 200 104 204 140 Z" fill="#ffd95c" stroke="#ffd95c" stroke-width="12"/>
+    <path d="M256 126 C270 80 256 46 226 30 C240 62 238 98 228 132 Z" fill="#ffe27a" stroke="#ffe27a" stroke-width="12"/></g></g>
+  <circle cx="256" cy="210" r="96" fill="url(#fluff)"/>
+  <ellipse cx="222" cy="196" rx="14" ry="18" fill="#1d1408"/><circle cx="227" cy="189" r="6" fill="#fff"/>
+  <ellipse cx="290" cy="196" rx="14" ry="18" fill="#1d1408"/><circle cx="295" cy="189" r="6" fill="#fff"/>
+  <path d="M244 214 L268 214 L256 232 Z" fill="#f08a24" stroke="#f08a24" stroke-width="10" stroke-linejoin="round"/>
+  <rect x="112" y="258" width="288" height="176" rx="40" fill="#7a5a2c"/>
+  <rect x="136" y="280" width="240" height="132" rx="26" fill="#1d1408"/>
+  <path d="M286 318 A40 40 0 1 0 286 374" fill="none" stroke="#ffcc33" stroke-width="22" stroke-linecap="round"/>
+  <ellipse cx="146" cy="262" rx="34" ry="22" fill="#ffcc33"/>
+  <ellipse cx="366" cy="262" rx="34" ry="22" fill="#ffcc33"/>
+  <ellipse cx="200" cy="240" rx="16" ry="9" fill="#ff8a7a" opacity=".55"/>
+  <ellipse cx="312" cy="240" rx="16" ry="9" fill="#ff8a7a" opacity=".55"/>
+</svg>

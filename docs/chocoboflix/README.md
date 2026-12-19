@@ -14,6 +14,9 @@ Serveur : `flix.du.ranchchoco.boo` (Mac mini Furie Éclair, conteneur
 | [propals/](docs/chocoboflix/propals/) | les 4 propositions d'icône 512×512 (planche : [planche.svg](docs/chocoboflix/propals/planche.svg)) |
 | [chocoboflix-theme.css](docs/chocoboflix/chocoboflix-theme.css) | Custom CSS pour 12.x, posé sur le thème Dark |
 | [login-disclaimer.html](docs/chocoboflix/login-disclaimer.html) | slogan affiché sous la page de connexion |
+| [apercus/](docs/chocoboflix/apercus/) | captures d'un Jellyfin 12.4 de test (faux films et séries) : `defaut-*` thème d'origine, `theme-modern-*` et `theme-legacy-*` avec ce thème |
+| [propals/logo-c/](docs/chocoboflix/propals/logo-c/) | variantes du logo « C + hocoFlix » ([planche-logo-c.png](docs/chocoboflix/propals/logo-c/planche-logo-c.png)) |
+| [propals/mini/](docs/chocoboflix/propals/mini/) | mini-chocobos pour la barre de progression et l'avatar ([planche-mini.png](docs/chocoboflix/propals/mini/planche-mini.png)) |
 
 ## Ce qui a changé de 10.11.11 à 12.4
 

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="ChocoFlix">
+  <g fill="#ffcc33">
+    <ellipse cx="32" cy="44" rx="11" ry="10"/>
+    <path d="M26 38 C20 28 14 18 10 10 C18 14 26 24 31 34 Z"/>
+    <path d="M30 35 C30 24 31 12 32 3 C34 12 35 24 35 35 Z"/>
+    <path d="M38 38 C44 28 50 18 54 10 C46 14 38 24 33 34 Z"/>
+  </g>
+</svg>

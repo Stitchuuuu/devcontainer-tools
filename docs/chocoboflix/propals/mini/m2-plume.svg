@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="ChocoFlix">
+  <path d="M50 6 C30 8 14 24 12 46 L18 52 C40 50 56 34 58 14 Z" fill="#ffcc33"/>
+  <path d="M50 6 C42 20 32 32 14 50" stroke="#e0a21e" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M14 50 L6 58" stroke="#f08a24" stroke-width="4" stroke-linecap="round"/>
+  <path d="M40 18 L48 20 M32 28 L42 31 M25 37 L34 41" stroke="#e0a21e" stroke-width="2" stroke-linecap="round"/>
+</svg>

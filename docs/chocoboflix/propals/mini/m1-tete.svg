@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="ChocoFlix">
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path d="M24 16 C20 9 14 8 10 10 C15 12 18 15 20 19 Z" fill="#f2ae1c" stroke="#f2ae1c" stroke-width="3"/>
+    <path d="M28 14 C27 7 23 3 18 3 C22 6 24 10 24 16 Z" fill="#ffd95c" stroke="#ffd95c" stroke-width="3"/>
+    <path d="M32 15 C35 9 34 4 30 1 C31 6 30 11 29 16 Z" fill="#ffe27a" stroke="#ffe27a" stroke-width="3"/>
+  </g>
+  <circle cx="29" cy="38" r="22" fill="#ffcc33"/>
+  <ellipse cx="36" cy="33" rx="4.5" ry="5.5" fill="#1d1408"/>
+  <circle cx="37.6" cy="31" r="1.8" fill="#fff"/>
+  <path d="M48 33 L60 39 L48 45 Z" fill="#f08a24" stroke="#f08a24" stroke-width="4" stroke-linejoin="round"/>
+</svg>
