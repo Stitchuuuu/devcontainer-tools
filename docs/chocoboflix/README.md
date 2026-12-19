@@ -1,6 +1,7 @@
 # ChocoFlix — thème « Ranch Chocobo » et passage à Jellyfin 12.4
 
-Serveur : `flix.du.ranchchoco.boo`, aujourd'hui en **10.11.11** (lu le
+Serveur : `flix.du.ranchchoco.boo` (Mac mini Furie Éclair, conteneur
+`chocoboflix-jellyfin-1` dans la VM Colima), aujourd'hui en **10.11.11** (lu le
 2026-12-19 sur `/System/Info/Public`). Dernière stable : **12.4**
 (2026-10-26). Jellyfin a abandonné le « 10. » : après 10.11 vient 12.0.
 
@@ -48,8 +49,8 @@ demande de l'attention :
 
 1. **Irréversible** : la base est migrée au premier démarrage. Backup des
    volumes `chocoboflix_jellyfin-config` et `chocoboflix_jellyfin-cache`
-   avant (même procédure que pour la MAJ 10.10 → 10.11 : arrêt du
-   conteneur, puis `tar` de chaque volume).
+   avant. Depuis le passage de Jellyfin dans la VM Colima (geulfor),
+   c'est `wtf backup now` puis `wtf backup verify`, depuis le MacBook.
 2. **Premier démarrage long** (nettoyage complet de la base) : ne pas
    l'interrompre ; l'URL du serveur affiche la progression.
 3. **Plugins externes à retirer avant**, réinstaller après depuis le dépôt
