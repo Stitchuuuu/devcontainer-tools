@@ -807,3 +807,22 @@
   name: dormant
   desc: List the plans with open STATUS.md rows and no top-level .md touched for more than 7 days (DORMANT_PLANS_DAYS).
   cmd: node .devcontainer/scripts/dormant-plans.mjs
+
+# ---- rules — the general rules copied into each app repo ---------------------
+
+- group: rules
+  name: sync
+  desc: |
+    Write, in every apps/<app>/ with its own .git and a CLAUDE.md (mac-studio
+    skipped), .claude/rules/general.md = the portable part of
+    .devcontainer/claude/CLAUDE-dev.md (workspace-only blocks and HTML comments
+    removed) and AGENTS.md (the app's CLAUDE.md + its .claude/rules + the same
+    rules, for Codex, Cursor, Copilot, Gemini CLI). Re-run after editing
+    CLAUDE-dev.md or an app's CLAUDE.md ; writes only what changed. Names after
+    the command limit it to those apps : wtf rules sync purrpause
+  cmd: node .devcontainer/scripts/rules-sync.mjs {{ range .apps }}{{ esc . }} {{ end }}
+  args:
+    - name: apps
+      desc: App folder names under apps/ ; none = every app found.
+      is_array: true
+      required: false

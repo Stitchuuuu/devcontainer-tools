@@ -119,6 +119,7 @@
   both signals into the pure-kernel inputs (in purrpause's case :
   `ResolveInputs.was_clean_shutdown` alongside `popup_pending`) so
   the decision logic is fully expressed without caller-side gates.
+  → moved to the purrpause repo, .claude/rules/lessons.md
 
 - **On a Parallels-NATed link (Shared network), a Windows Firewall
   inbound *drop* can surface on the macOS client as `No route to
@@ -138,6 +139,7 @@
   there. Verify firewall rules in an **elevated** shell — non-admin
   `Get-NetFirewallRule`/`Get-NetFirewallPortFilter` return empty or
   Access-Denied and give false "no rule" reads.
+  → moved to the purrpause repo, .claude/rules/lessons.md
 
 - **`cargo clippy` on Linux does NOT lint `#[cfg(windows)]` modules —
   run `cargo xwin clippy --target x86_64-pc-windows-msvc` before
@@ -152,6 +154,7 @@
   `cargo xwin clippy --bin SystemHealthAgent --target x86_64-pc-windows-msvc`
   pass (aarch64 also works) to verification, not just `cargo clippy` on Linux.
   The aarch64 `pack` build proves it *compiles* but does not run clippy.
+  → moved to the purrpause repo, .claude/rules/lessons.md
 
 - **A heredoc that must expand variables cannot carry backticks — not even
   inside a comment.** *Why* : `<<EOF` (unquoted) is a full expansion context,
