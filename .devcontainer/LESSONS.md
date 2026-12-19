@@ -18,6 +18,7 @@
   path is **rebuilding the devcontainer**. Never claim « tested by recompile »
   without rebuild. Knowledge at `knowledge/firewall.md` L138-188 documents
   the init flow and compile-policy modes.
+  → moved to .claude/rules/lessons-firewall.md
 
 - **Read `.devcontainer/firewall/policy.d/<host>.yaml` BEFORE any external
   network call (curl / gh / WebFetch / pip / npm) that targets a non-trivial
@@ -29,6 +30,7 @@
   check `endpoints` + `blocked_paths` before retrying. If the target is
   legitimately needed, the right move is editing
   `policy.local.d/<host>.yaml` (gitignored) — not bypassing.
+  → moved to CLAUDE.md, Workspace
 
 - **Scripts you generate for the user to run on the *host* must use paths
   RELATIVE to the cwd, never `/workspace/...`.** *Why* : `/workspace` is a
@@ -46,6 +48,7 @@
   no `# …` step comments, no leading `VAR=…` assignments, paths inlined
   in full, `if …; then …; fi` on one line — a guard that is really needed
   goes in a sibling `.sh` the pasted line calls.
+  → moved to .claude/rules/lessons-shell.md + memory no-hash-comments-in-shell-blocks
 
 - **Commit messages stay short and self-contained — never append
   `— apply updates/<ts>-<title>` or any other rollout/tracker suffix.**
@@ -97,6 +100,7 @@
   `Read` the matching file. The « Canonical links » footer at the end
   of each cheat-sheet is the escape hatch when the local doc feels
   stale ; the doc itself is the primary source.
+  → moved to CLAUDE.md, Workspace
 
 - **A persisted flag is a symptom, not a diagnosis — always co-locate
   the discriminant that tells you WHY the flag is set.** *Why* : the
@@ -167,6 +171,7 @@
   included ; write `ipset-add` or plain words instead. To audit a file, slice
   its heredocs with `awk '/<<EOF/,/^EOF$/' <file>` and grep the result for a
   backtick — any hit is a command substitution waiting to fire.
+  → moved to .claude/rules/lessons-shell.md
 
 - **Brace every `$var` that a non-ASCII character follows : `"${p}…"`, never
   `"$p…"`.** *Why* : host-side scripts run under macOS's bash **3.2**, which
@@ -185,6 +190,7 @@
   hits, don't count them. `bash -n` does **not** catch this — the failure is
   at expansion time, so a script can be syntactically perfect and still die
   mid-run.
+  → moved to .claude/rules/lessons-shell.md
 
 - **A new assertion in `packages/devcontainer-sandbox/test/` is not delivered
   until it is in [`TESTING.md`](../packages/devcontainer-sandbox/TESTING.md).**
@@ -202,6 +208,7 @@
   to the label the suite prints : that is how someone greps from a red run back
   to the explanation. Cross-check with the runtime output, not the source —
   loops emit several assertions per line of code.
+  → moved to .claude/rules/lessons-base-image.md
 
 - **Never run a project-wide `docker compose` command against the devcontainer
   stack — scope it to the service you actually mean.** `down`, `up -d`,
@@ -226,26 +233,35 @@
   mismatch against an `external: true` declaration, and
   `docker compose config --format json` prints the names compose actually
   wants.
+  → moved to memory never-restart-the-devcontainer
 
 - **One browser-driving command per Bash call — never as one half of `a && b`.** *Why* : two reasons, and neither is the window flashing (that is gone since captures rasterise with `fromSurface: false` and nothing calls `Target.activateTarget`). First, these commands still **navigate the human's tab** away from whatever was on screen ; in a compound call the tool description names only one of the two, so the human reads "compose an A/B image" and their page changes underneath with nothing tying the two together. Second, `cdp.mjs` now takes a **browser lock** : there is one tab and every tool navigates it, so the second half of a compound call is simply **refused with exit 10** while the first still holds it. *How to apply* : one `wtf claude-live *` per Bash call, with a description that says "drives the browser" in those words. Batch the reads instead of repeating the call — one `probe` with ten `--sel` is one navigation and one lock acquisition, ten calls are ten of each. The offline half (`wtf claude-script`) has no such constraint and can be chained freely.
 
 - **A visual-loop script's failure is usually the world not being ready, not a bug — read the exit code before debugging.** *Why* : three preconditions live outside the container and each has its own code. **3** = no browser answers — the agent browser (the default) is not installed or stopped on the Mac, which only the human can fix (`wtf agent-browser install` / `start` there, HOST ONLY) ; with `CDP_HOST` / `CDP_PORT` set, it is their own debug Chrome that is not running ; retrying it from in here, or trying to launch it, just produces a second confusing failure. **9** = the app's tab is not frontmost in its window, so it has stopped painting and any capture would be a frozen frame measured as if it were live — note the *window* may sit behind the editor, and `document.hasFocus() === false` is the normal supported state, so "click the window" is the wrong fix and the message says so. **10** = another session holds the browser. *How to apply* : relay the message's own `→` lines to the human as a copy-pasteable command (markdown link for any path), then **wait**. Never loop a retry. For 9 (the human's browser only — headless never gives it), visual-loop's `front.mjs` positions the tab from here ; for 10, re-run the same command after the holder finishes, or pass `--wait-lock <seconds>` to block instead of failing.
 
 - **A subagent worktree branches from an ANCESTOR, not from your HEAD — an agent you spawn sees older code than you do.** *Why* : `Agent` with `isolation: "worktree"` creates its tree from the repository's base, not from the branch the parent session is on. Measured on a three-agent smoke test : every worktree was rooted at an ancestor of HEAD, and the agents reported file counts and config entries that were honest descriptions of *their* trees and wrong for the branch tip. Neither the parent nor the agent has any reason to notice. *How to apply* : for parallel work on a feature branch, either state the base commit in the prompt and have the agent verify it (`git log --oneline -1`), or give the agent absolute `/workspace` paths for anything it must read at your revision. Treat a factual claim about repository contents from a worktree agent as a claim about ITS tree — check it against yours before acting, as §7 of CLAUDE-dev.md already requires.
+  → moved to .claude/rules/lessons-orchestration.md
 
 - **A subagent worktree is not a jail : absolute paths still reach the shared workspace.** *Why* : the isolation covers what an agent deliberately writes in its own tree, not what it can read or touch elsewhere. Observed in the same smoke test : an agent asked to read a file absent from its stale worktree returned the correct answer anyway, because it went and read `/workspace`. Useful here, dangerous at scale : two agents that resolve an absolute path can still write over each other, and the worktree gives a false sense of a sandbox. *How to apply* : never rely on the worktree to enforce file ownership between parallel agents — say in each prompt which files it owns, exactly as [`wave-run.sh`](claude/scripts/wave-run.sh)'s STAY IN YOUR LANE clause does. If a read must come from the parent's revision, ask for `/workspace/...` explicitly, so the crossing is intentional and visible rather than an accident of resolution.
+  → moved to .claude/rules/lessons-orchestration.md
 
 - **A prompt that names a repository the agent is not standing in will be obeyed over its own `cwd`.** *Why* : a verifier spawned with `cwd` set to a unit's worktree, but whose prompt opened with « Repository : <the shared workspace> », believed the prompt. It went to the workspace — a checkout carrying neither the change under test nor its commit — ran the project gate *there*, and reported the count it got as a contradiction of a report that was exact to the test. A human was then asked to arbitrate a false accusation. *How to apply* : name the `cwd` and nothing else, and say it is the ONLY tree to judge from — `--dangerously-skip-permissions` reaches any absolute path, so the prompt is the only fence there is. Hand the agent the mechanical facts already established instead of leaving it to go and re-establish them, and put that check out of its remit in words. Third of this family, after « a subagent worktree branches from an ANCESTOR » and « a subagent worktree is not a jail » : the tree an agent reads is never automatically the tree you meant.
+  → moved to .claude/rules/lessons-orchestration.md
 
 - **Keeping "the last N chars" of a command's output is not keeping evidence — it keeps whatever the command happens to print last.** *Why* : a runner storing 2000 chars as `output_tail` recorded a red gate as ~2,3 Ko of expected devcontainer skip lines (« API unreachable… », « S3_* not configured… ») followed by `GATE BLOCKED` — because [gate.mjs](claude/scripts/gate.mjs) prints those skips **last**. The `LINT` / `TEST` totals and the whole `FAIL <file>` block, the only lines that say *what* was red, fell off the front. A human was then asked to arbitrate « report claims green, recording says red » with nothing in the run able to answer it. *How to apply* : persist the full output beside the log (`logs/<unit>.gate.log`) and demote the tail to a preview ; where a cap is unavoidable, keep **head + tail** and cap in lines, not bytes. Before trusting any `_tail` field, run the command once and look at what its last N chars actually contain — if it is the part you could already predict, the record is worth nothing.
+  → moved to .claude/rules/lessons-orchestration.md
 
 - **A regex that parses a model's answer must accept the answer's formatting range — bold, heading, spacing — or make « matched nothing » a loud state of its own.** *Why* : a verdict parser anchored on `/^\s*VERDICT/` while the prompt asked for « a line `VERDICT: confirmed` » ; a verifier that answered `**VERDICT: contradicted**` — bold, the most common markdown reflex there is — matched nothing, and the no-match path scored as *confirmed*. The report on disk said contradicted, the journal line one second later said confirmed, and the work merged on that answer. Found only by an audit diffing every report against every journal line — nothing in the run surfaced it. *How to apply* : when a prompt asks for a magic line, either tolerate emphasis and heading markers around the anchor (`[\s*_#]*`), or route « the magic line is absent » to its own explicit outcome — never to the benign default. The default a non-match falls into is the whole risk : arrange the mapping so the *dangerous* reading is the one that needs no parsing luck. Same family as « keeping the last N chars » : a reader that silently keeps the wrong thing reports the same answer whether or not the thing happened.
+  → moved to .claude/rules/lessons-orchestration.md
 
 - **Any manual test procedure must name the account to log in with — email AND password, on the page it applies to.** *Why* : a checklist that opens with « drop `mock-happy.pdf` on `/data` » assumes the human is already authenticated as the right role, which is exactly what a fresh container, a cleared cookie jar or an `e2e` run (it sends `Storage.clearCookies` browser-wide) undoes. They then land on the login screen with a checklist that never mentions one, and the first step of every procedure becomes "go and find the credentials". Worse, a role-gated page shows empty or forbidden for the wrong seeded user, which reads as a regression. *How to apply* : put the account at the TOP of the procedure, before the first action, as `email / password` in full. Applies to anything the human executes by hand : TEST-PLANs, repro steps, « here is what is left for you to check » messages. If a procedure spans two apps or two roles, name the account again at the step where it changes.
+  → moved to memory manual-tests-name-the-account
 
 - **A lifecycle hook has no proxy : in strict mode it cannot reach the network unless it sources one itself.** *Why* : strict mode routes every egress through mitmproxy, and the `HTTP_PROXY`/`HTTPS_PROXY` that say so are exported by `/etc/profile.d/devcontainer-proxy.sh` — which only a **login shell** sources. `devc-hook` fragments are not login shells, so a `curl` inside one fails at the *connection*, before any HTTP status exists. The symptom is maximally misleading : the banner says « could not fetch » with no code, the same command run by hand in `docker exec ... bash -lc` works every time, and it therefore reads as a startup race. It is not — it is deterministic, and adding `--retry` does nothing. Found on `45-ext-patches.sh`, which silently booted a container with an unpatched extension ; `45-claude-update-probe.sh` has the same blind spot and nobody noticed because it is silent on failure by design. *How to apply* : any hook fragment doing network I/O must, before its first request, source `/etc/profile.d/devcontainer-proxy.sh` when `HTTPS_PROXY` is unset. Test a network hook by running the **phase** (`devc-hook on-create`), never by running the command in a shell — a login shell hides exactly this bug.
+  → moved to .claude/rules/lessons-base-image.md
 
 - **A build ARG feeding only a LABEL still invalidates everything below it — put labels last.** *Why* : `ARG BASE_VERSION` sat at Dockerfile line 35 and fed a `LABEL` two lines later, above 39 `RUN`/`COPY` steps including a 243 MB download. Changing the version rebuilt the entire image to write a metadata string, and the release process requires that bump every time. It also split the cache between people : a build that forgot `--build-arg BASE_VERSION` took the `0.0.0-dev` default and shared nothing with one that passed the real value, which reads as "the cache is broken" rather than "these are two different builds". Measured after moving the block to the end : 57 s → 0,33 s, same labels. *How to apply* : `LABEL` and the `ARG`s that feed only labels go at the **bottom** of a Dockerfile, after the last `RUN`/`COPY`. Re-declare the `ARG` there — the earlier declaration is out of scope. More generally, before adding an `ARG`, ask what it invalidates: anything that does not change the filesystem belongs below everything that does.
+  → moved to .claude/rules/lessons-base-image.md
 
 - **A flag documented in a usage header but absent from the argument parser
   does not do nothing — it does whatever the script does by default.** *Why* :
@@ -266,6 +282,7 @@
   make the last hardcoded path in it an env seam (`RESTORE_EXT_PATCHES`, next
   to the `TOOLKIT_DIR`/`BUILD_ENV`/`DEVC_CONFIG_DIR` that were already there)
   so its behaviour can be driven from a suite at all.
+  → moved to .claude/rules/lessons-shell.md
 
 - **A patcher marked `@patch-critical` was critical against a version of the
   *host*, not against the eternity — re-measure before letting it block a
@@ -284,6 +301,7 @@
   property. Before treating one as blocking, read the current bundle — the
   answer is usually thirty seconds of `grep` in `extensionHostProcess.js`, and
   it is cheaper than the release decision that hangs on it.
+  → moved to .claude/rules/lessons-ext-patches.md
 
 - **A bench that cannot prove it provoked something measures nothing.**
   *Why* : `bare-check.sh --login` invalidated the `accessToken` to force an
@@ -299,6 +317,7 @@
   (`claude -p`), because `claude auth status` reports `loggedIn: true` off the
   file's expiry dates, never off token validity. And when invalidating a
   credential, invalidate **every recovery path**, not the first one.
+  → moved to .claude/rules/lessons-tests.md
 
 - **Anchor on what survives, not on what sits next to it.** *Why* : the five
   re-anchorings of 2.1.268 all have the same shape. `model-mode-affinity` was
@@ -314,6 +333,7 @@
   that is **unique in the whole bundle** (`setPreferredLocation("panel")` :
   exactly one occurrence on 220, 258 and 268) over a more readable neighbour ;
   and inject a prologue rather than re-spell upstream's code to re-emit it.
+  → moved to .claude/rules/lessons-ext-patches.md
 
 - **A sub-fix upstream has caught up with is retired on what the bundle says,
   not on a version number.** *Why* : on 2.1.268 step 4 of
@@ -324,6 +344,7 @@
   *How to apply* : test the **shape read** (« is the third argument still
   `ViewColumn.Active` ? ») and retire with a message that says so. One code
   path, and it stays correct when upstream changes its mind.
+  → moved to .claude/rules/lessons-ext-patches.md
 
 - **An artefact that names its target version must be refused, or at minimum
   flagged, when applied elsewhere.** *Why* : the patchers repo's
@@ -342,6 +363,7 @@
   name as opaque. Emit the alert **last**, after what it qualifies, and repeat
   it on the short-circuit path : « already applied » is precisely the sentence
   that must never stand alone when the applied set was for another version.
+  → moved to .claude/rules/lessons-ext-patches.md
 
 - **An assertion must never grep a string the fix itself quotes.** *Why* :
   `init-firewall.sh`'s capability guard explains that iptables lies by saying
@@ -353,6 +375,7 @@
   *How to apply* : anchor a non-regression assertion on a string **only the
   defect** can produce. If the fix message quotes the symptom — which is often
   the right wording — the quoted string is disqualified as a probe.
+  → moved to .claude/rules/lessons-tests.md
 
 - **A suite that reads an environment variable must neutralise it on entry.**
   *Why* : `ext-patches-sync` prefers the environment over `.env` (compose
@@ -364,6 +387,7 @@
   under test reads from the environment, and set it explicitly in the only
   tests that exercise it — the precedent is `run-firewall-suites.sh:26-29`
   with `FIREWALL_ALLOW_LOCAL_AT_REBUILD`.
+  → moved to .claude/rules/lessons-tests.md
 
 - **`npm pack` silently drops any file named `.gitignore`.** *Why* : `devc
   init`'s scaffold carries a `.devcontainer/.gitignore` in
@@ -376,6 +400,7 @@
   (create-vite convention) ; and keep a test comparing `npm pack
   --dry-run --json` against the folder walk — it is the only place the defect
   is visible.
+  → moved to .claude/rules/lessons-npm.md
 
 - **`npx <package> <cmd>` with no version spec does not run the local copy.**
   *Why* : in `libnpmexec` (npm 8-11), a spec with no version is a *tag* ; the
@@ -390,6 +415,7 @@
   `initializeCommand`, a hook) carries a range or an exact version, never the
   bare name ; and avoid `^` (cmd.exe escaping) and `>` (redirection) in the
   string — `0.x` has no metacharacter.
+  → moved to .claude/rules/lessons-npm.md
 
 - **Never pass an absolute path as `npx`'s first positional argument.**
   *Why* : before resolving a package, libnpmexec tests whether the requested
@@ -404,6 +430,7 @@
   `npx --yes --package /path/x.tgz -- <bin> <args>`. A **relative** path also
   works by accident (`resolve` does not short-circuit), but the `--package`
   form is the only one that says what it does.
+  → moved to .claude/rules/lessons-npm.md
 
 - **A nested npm inherits the parent npm's `npm_config_*`.** *Why* :
   `npm publish --dry-run` exports `npm_config_dry_run=true` ; the `npm pack`
@@ -414,6 +441,7 @@
   apply* : every `spawn('npm'|'npx', …)` in a test starts with an environment
   cleaned of the `npm_config_*` that would change its meaning — and the
   comment says which one, otherwise the next person puts it back.
+  → moved to .claude/rules/lessons-npm.md
 
 - **A shell command written and verified in bash is not verified for a reader
   in zsh.** *Why* : zsh does not split an unquoted variable expansion into
@@ -425,6 +453,7 @@
   in a doc meant to be pasted into a terminal, a launcher is a **function**
   (`devc() { node "$X" "$@"; }`), never a variable. Workaround without
   rewriting : `${=VAR}`.
+  → moved to memory no-hash-comments-in-shell-blocks
 
 - **`return <promise>` inside a `try/finally` runs the `finally` before the
   promise settles** — and if that `finally` closes a resource, the promise
@@ -438,6 +467,7 @@
   apply* : in a `try` that has a `finally` releasing anything, write
   `return await f()`, never `return f()` — the rule holds even when the
   `finally` « only » logs.
+  → moved to .claude/rules/lessons-node.md
 
 - **A testable injection seam can make a lifecycle defect invisible to the
   whole suite.** *Why* : the 129 `devc init` tests all passed `options.ask`,
@@ -449,6 +479,7 @@
   `{ timeout }` so the failure is a readable expiry and not a hang). Checking
   that the test is worth anything is done by breaking the fix in the
   **compiled** output and verifying it goes red.
+  → moved to .claude/rules/lessons-tests.md
 
 - **`node_modules/` is shared between the Mac and the container by the
   bind-mount, and a package with per-platform native binaries cannot satisfy
@@ -466,6 +497,7 @@
   remember it when picking a dependency : a package with per-platform binaries
   costs this gymnastics every time
   ([.claude/rules/dependencies.md](../.claude/rules/dependencies.md)).
+  → moved to .claude/rules/lessons-npm.md
 
 - **Publishing to npm from CI : trusted publishing (OIDC) + staged
   publishing, and `npm publish` left unchecked.** *Why* : npm's UI says so
@@ -489,6 +521,7 @@
   `node-version-file: package.json`, which would read `engines.node` and
   install a Node whose npm predates OIDC. Verified on 2026-09-21 : staging
   **preserves** provenance, which the npm docs say nowhere.
+  → moved to .claude/rules/lessons-npm.md
 
 - **The container has no GitHub credential : every push is a host gesture.**
   *Why* : `gh` is installed but not authenticated, and the Dev Containers
@@ -505,6 +538,7 @@
   that **`git push` alone does not push tags** — it answers
   `Everything up-to-date`, which reads as success while the ref stayed local
   and no run starts. `git push origin refs/tags/<tag>`.
+  → moved to .claude/rules/releases.md
 
 - **When a generated artefact does not contain what was put in it, re-run the
   generator before reasoning about the sources.** *Why* : on 2026-09-30, a
@@ -520,6 +554,7 @@
   compilation locally on the **real** files, and read stderr first. The
   generator almost always says what is wrong ; inferring it from the source
   code is slower and more wrong.
+  → moved to .claude/rules/lessons-firewall.md
 
 - **A « it's stuck » symptom is cut in two before being diagnosed : what has
   finished, and what has not.** *Why* : same incident. The boot looked stuck,
@@ -532,6 +567,7 @@
   in the logs first. Whatever printed « done » is out of the picture, however
   slow it appears. Only propose a cause after bounding the window where the
   time actually goes.
+  → moved to memory bound-the-window-before-the-cause
 
 - **Asking the user for the same measurement more than once is an error
   signal, not perseverance.** *Why* : I demanded `firewall-blocks` and an HTTP
@@ -539,6 +575,7 @@
   apply* : on the second request left unanswered, stop asking. Either
   reproduce it yourself with what is at hand, or write **one** script that
   collects everything at once and returns a verdict — never a third question.
+  → moved to memory settle-it-from-the-data-first
 
 - **A debug block never decides a script's exit code, and `writer | head -n`
   under `pipefail` is an intermittent failure.** *Why* : measured on
@@ -558,6 +595,7 @@
   `pipefail` script ; a lifecycle fragment re-prints `rc=$?`, never an invented
   code. Guards in `test/manifest.test.sh` § « init-firewall: the exit status is
   the firewall ».
+  → moved to .claude/rules/lessons-shell.md
 
 - **A cache under `.devcontainer/tmp/` lives in the workspace : « fresh
   container » does not exist for whatever reads it.** *Why* :
@@ -570,6 +608,7 @@
   is workspace, not container. Whatever must distinguish the two must read it
   from the phase (`--create` passed by the on-create fragment), not from the
   presence of a file.
+  → moved to .claude/rules/lessons-devcontainer.md
 
 - **Nuance on the previous lesson : « done » bounds the fragments' work, not
   the phase process's duration.** *Why* : measured on 2026-10-05. `devc-hook`
@@ -587,6 +626,7 @@
   (`time devc-hook <phase>` against a fake `DEVC_BASE_HOOKS`), not just read
   its lines. And in any background subshell meant to be killed : never a
   blocking foreground command, always `cmd & wait $!` with a trap.
+  → moved to .claude/rules/lessons-shell.md + memory bound-the-window-before-the-cause
 
 - **"The project copy is dead" says nothing about the state of what replaces
   it.** *Why* : a French-removal pass classified `skills/{diagram,tokens,
@@ -599,6 +639,7 @@
   means "this file is not the one that matters", the next step is to open the
   one that does and apply the same check to it. A correct exclusion is still an
   exclusion — it removes a file from the list, not a problem from the tree.
+  → moved to .claude/rules/lessons-base-image.md
 
 - **A zero only counts if the same probe has been seen returning non-zero.**
   *Why* : a detector that reads 0 because its pattern is wrong is
@@ -623,6 +664,7 @@
   tag (`grep -rn '<old tag>' .devcontainer/`) and change every hit — compose
   default, Dockerfile ARG and both comment blocks — then verify after the
   rebuild with `cat /etc/devcontainer-base-version`.
+  → moved to .claude/rules/lessons-devcontainer.md
 
 - **cours-kevledev : every new `#prof` order of the bot also gets its slash
   command.** *Why* : 2026-11-16, 2.0-e — Kev picked « mention only » for
