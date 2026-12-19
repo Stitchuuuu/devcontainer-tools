@@ -1,20 +1,20 @@
 #!/usr/bin/env node
-// rules-sync.mjs — give each app repo the workspace's general rules (wtf rules sync).
+// rules-sync.mjs — give each app and package repo the workspace's general rules (wtf rules sync).
 //
 // An app repo cloned on its own does not see /workspace/CLAUDE.md. This writes,
-// in every apps/<app>/ that has its own .git and a CLAUDE.md :
+// in every apps/<app>/ and packages/<pkg>/ that has its own .git and a CLAUDE.md :
 //   .claude/rules/general.md  the portable part of .devcontainer/claude/CLAUDE-dev.md
 //                             (blocks between <!-- workspace-only --> and
 //                             <!-- /workspace-only --> and every HTML comment removed)
 //   AGENTS.md                 for Codex, Cursor, Copilot, Gemini CLI : the app's
 //                             CLAUDE.md, its other .claude/rules/*.md, then the same
 //                             portable rules
-// Inside the workspace, the user-level claudeMdExcludes entry
-// /workspace/apps/*/.claude/rules/general.md keeps the copy from loading twice.
+// Inside the workspace, the user-level claudeMdExcludes entries
+// /workspace/{apps,packages}/*/.claude/rules/general.md keep the copy from loading twice.
 // Claude Code does not read AGENTS.md. Writes a file only when its content changed.
 //
-//   node rules-sync.mjs            every app found
-//   node rules-sync.mjs <app>…     those apps only
+//   node rules-sync.mjs            every app and package found
+//   node rules-sync.mjs <name>…    those apps / packages only
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -64,19 +64,21 @@ function appRules(dir) {
 const general = portable(fs.readFileSync(path.join(root, SOURCE), 'utf8'))
 const source = `devcontainer-tools ${SOURCE}`
 const wanted = process.argv.slice(2)
-const appsDir = path.join(root, 'apps')
-const apps = (wanted.length ? wanted : fs.readdirSync(appsDir).sort()).filter((a) => {
-	const dir = path.join(appsDir, a)
-	return !SKIP.includes(a) && fs.existsSync(path.join(dir, '.git')) && fs.existsSync(path.join(dir, 'CLAUDE.md'))
+const dirs = new Map()
+for (const parent of ['apps', 'packages'])
+	for (const name of fs.readdirSync(path.join(root, parent)).sort()) dirs.set(name, path.join(root, parent, name))
+const apps = (wanted.length ? wanted : [...dirs.keys()]).filter((a) => {
+	const dir = dirs.get(a)
+	return dir && !SKIP.includes(a) && fs.existsSync(path.join(dir, '.git')) && fs.existsSync(path.join(dir, 'CLAUDE.md'))
 })
 if (wanted.length && apps.length !== wanted.length) {
-	console.error(`rules sync : not an app with its own .git and CLAUDE.md (or skipped) : ${wanted.filter((a) => !apps.includes(a)).join(', ')}`)
+	console.error(`rules sync : not an app or package with its own .git and CLAUDE.md (or skipped) : ${wanted.filter((a) => !apps.includes(a)).join(', ')}`)
 	process.exit(1)
 }
 
 let changed = 0
 apps.forEach((app, i) => {
-	const dir = path.join(appsDir, app)
+	const dir = dirs.get(app)
 	const rules = appRules(dir)
 	const agents =
 		header(['CLAUDE.md', ...rules.map((r) => r.name), source]) +
@@ -90,4 +92,4 @@ apps.forEach((app, i) => {
 	for (const [, r] of results) if (r !== 'unchanged') changed++
 	console.log(`[${i + 1}/${apps.length}] ${app} : ${results.map(([f, r]) => `${f} ${r}`).join(', ')}`)
 })
-console.log(`rules sync : ${apps.length} apps, ${changed} files written`)
+console.log(`rules sync : ${apps.length} apps and packages, ${changed} files written`)
