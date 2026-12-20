@@ -2,7 +2,7 @@
 // Pure functions of render.mjs (served as _render.js), driven with fake elements like tap.test.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { answered, isOpen, visibleCards, undoBody, wireLightbox, imageClick, imgBox, attachments, wireCard } from '../render.mjs';
+import { answered, isOpen, visibleCards, undoBody, wireLightbox, imageClick, imgBox, attachments, wireCard, OTHER, sendHint } from '../render.mjs';
 
 const opt = [{ id: 'a' }];
 const cards = [
@@ -98,4 +98,27 @@ test('typing a note shows the send button (a note-only card has no option to tap
   ta.oninput();
   assert.equal(btn.hidden, false);
   clearTimeout(ta._t);
+});
+
+test('« Autre » : the reserved id, and no send without a text', () => {
+  assert.equal(OTHER, '_other');
+  assert.ok(sendHint(OTHER, '   '));
+  assert.equal(sendHint(OTHER, 'mon idée'), '');
+  assert.equal(sendHint('a', ''), '');
+  assert.equal(sendHint(null, ''), '');
+});
+
+test('Envoyer on « Autre » with an empty text does not save and says why ; with a text it saves', () => {
+  const calls = [];
+  const btn = { hidden: true }, ta = { value: '', focused: false, focus() { this.focused = true; } }, st = {}, radio = { value: OTHER };
+  const el = { querySelector: (q) => (q === 'button.send' ? btn : q === '.st' ? st : q.includes(':checked') ? radio : ta), querySelectorAll: () => [radio] };
+  wireCard(el, (w) => calls.push(w));
+  radio.onchange();
+  assert.equal(ta.focused, true);
+  btn.onclick();
+  assert.deepEqual(calls, []);
+  assert.match(st.textContent, /Autre/);
+  ta.value = 'idée';
+  btn.onclick();
+  assert.deepEqual(calls, [true]);
 });

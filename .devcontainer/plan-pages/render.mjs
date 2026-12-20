@@ -45,12 +45,24 @@ export function attachments(list) {
 // keystroke with `save(false)` (the already-saved choice, never an unsent tap).
 export function wireCard(el, save, delay = 700) {
   const btn = el.querySelector('button.send');
-  for (const r of el.querySelectorAll('input[type=radio], input[type=checkbox]')) r.onchange = () => { btn.hidden = false; };
-  btn.onclick = () => save(true);
   const ta = el.querySelector('textarea');
-  ta.onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); clearTimeout(ta._t); save(true); } };
+  for (const r of el.querySelectorAll('input[type=radio], input[type=checkbox]')) {
+    r.onchange = () => { btn.hidden = false; if (r.value === OTHER && r.checked !== false) ta.focus?.(); };
+  }
+  // « Autre » needs a text : no send without it, a line says why.
+  const send = () => {
+    const hint = sendHint(el.querySelector('input[type=radio]:checked')?.value, ta.value);
+    if (hint) { const st = el.querySelector('.st'); st.className = 'st err'; st.textContent = hint; ta.focus?.(); return; }
+    save(true);
+  };
+  btn.onclick = send;
+  ta.onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); clearTimeout(ta._t); send(); } };
   ta.oninput = () => { btn.hidden = false; clearTimeout(ta._t); ta._t = setTimeout(() => save(false), delay); };
 }
+
+// The last option of a card with options : « Autre… ». Its id is reserved, so no real option can collide ; the text goes in the note.
+export const OTHER = '_other';
+export const sendHint = (choice, note) => (choice === OTHER && !String(note ?? '').trim() ? 'Écris ton idée dans la zone de texte pour « Autre… », puis Envoyer.' : '');
 
 // Which cards the page lists. An answered, done or closed card is hidden unless `showAnswered` ; `keep` (a Set of ids)
 // holds the cards just sent, which stay for a moment.

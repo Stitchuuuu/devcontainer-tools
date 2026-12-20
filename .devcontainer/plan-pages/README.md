@@ -73,6 +73,11 @@ list of ids ; dropped when a single `choice` is posted) and `details`
 (`{ at, text }`, a « plus de détail » request, kept when an answer is posted).
 `ANSWERS.md` prints both.
 
+A card with options also shows a last option « Autre… » (`choice: "_other"`, a reserved
+id : cards already use `other` for a real option) : ticking it focuses the card's note
+field, and « Envoyer » needs a text there (the text is the answer's `note`). `ANSWERS.md`
+prints it as `**Ton choix** : Autre — « <text> »`. It counts as answered.
+
 Answered = a choice, or a note on a card without options. Open = not
 answered, not `closed`, not `done`.
 

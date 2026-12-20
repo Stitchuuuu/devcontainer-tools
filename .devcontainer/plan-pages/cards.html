@@ -99,7 +99,7 @@
   <a class="tab" href="#" target="_blank" rel="noopener">ouvrir dans un onglet</a>
 </div>
 <script type="module">
-import { esc, inline, attachments, wireCard, imgBox, isOpen, answered, visibleCards, undoBody, wireLightbox, imageClick } from './_render.js';
+import { esc, inline, attachments, wireCard, imgBox, isOpen, answered, visibleCards, undoBody, wireLightbox, imageClick, OTHER } from './_render.js';
 const TEXT = '{{TEXT}}';
 const tx = (s) => (TEXT === 'markdown' ? inline(s ?? '') : (s ?? ''));
 // A card : cards/<id>.json (format : .devcontainer/plan-pages/README.md). HTML fields are rendered as is.
@@ -189,6 +189,7 @@ function cardEl(c) {
     <h3>${tx(c.title)}</h3>${recall(c.recall)}<div class="ctx">${tx(c.context)}</div>${shot(c.today)}
     ${(c.options || []).map((o) => `<div class="option"><label><input type="radio" name="${esc(c.id)}" value="${esc(o.id)}" ${a.choice === o.id ? 'checked' : ''}>
       <span>${tx(o.label)}${o.rec ? '<span class="rec">recommandé</span>' : ''}<span class="why">${tx(o.why)}</span></span></label>${shot(o.mock)}</div>`).join('')}
+    ${(c.options || []).length ? `<div class="option"><label><input type="radio" name="${esc(c.id)}" value="${OTHER}" ${a.choice === OTHER ? 'checked' : ''}><span>Autre…<span class="why">Aucune option ne convient : dis-le dans la zone de texte.</span></span></label></div>` : ''}
     ${attachments(c.attachments)}
     ${c.blocks ? `<p class="blocks"><b>Débloque</b> : ${tx(c.blocks)}</p>` : ''}
     <p class="applied">${c.default === 'wait' ? '<b>Attend ta réponse</b> : rien n\'est appliqué sans elle.' : `<b>Sans réponse</b> : ${tx(c.applied) || 'l\'option recommandée.'}`}</p>
