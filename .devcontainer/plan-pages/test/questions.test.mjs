@@ -69,7 +69,7 @@ test('attachments : an .html is framed with its crop, an image shown, the rest l
   ]);
   assert.match(html, /<iframe sandbox="allow-scripts"[^>]*src="pictures\/idle\.html#top"[^>]*margin-top:-20px/);
   assert.match(html, /height:470px/);
-  assert.match(html, /ouvrir en grand/);
+  assert.match(html, /ouvrir dans un onglet/);
   assert.match(html, /<img src="files\/a\.png"/);
   assert.match(html, /<a href="vscode:\/\/file\/workspace\/x\.md:3"/);
 });
