@@ -48,6 +48,8 @@
   .rec { color: var(--warn); font-weight: 600; font-size: 13px; margin-left: 6px; white-space: nowrap; }
   .att { margin-top: 8px; font-size: 14px; }
   .att a { color: var(--accent); margin-right: 12px; }
+  .frame-box { margin: 8px 0; }
+  .frame { border: 1px solid var(--line); border-radius: 6px; background: #fff; }
   .applied, .blocks { font-size: 14px; color: var(--muted); margin: 10px 0 0; }
   .applied b, .blocks b { color: var(--text); }
   .done { border-left: 3px solid var(--ok); padding-left: 10px; margin: 10px 0 0; font-size: 14px; }
@@ -70,9 +72,11 @@
   <label class="filter"><input type="checkbox" id="missing"> seulement les réponses manquantes</label>
 </header>
 <main id="main"><p class="empty">Chargement…</p></main>
-<script>
+<script type="module">
+import { esc, inline, attachments } from './_render.js';
+const TEXT = '{{TEXT}}';
+const tx = (s) => (TEXT === 'markdown' ? inline(s ?? '') : (s ?? ''));
 // A card : cards/<id>.json (format : .devcontainer/plan-pages/README.md). HTML fields are rendered as is.
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const answered = (c, a) => !!(a && (a.choice || (!(c.options || []).length && a.note)));
 const isOpen = (c, a) => !c.closed && !c.done && !answered(c, a);
 const KEY = 'plan-pages-missing:' + location.pathname;
@@ -83,10 +87,7 @@ let answers = {};
 const box = document.getElementById('missing');
 
 const shot = (s) => (s ? `<div class="shot">${s.caption ? `<div class="cap">${esc(s.caption)}</div>` : ''}${s.image ? `<img src="${esc(s.image)}" alt="${esc(s.caption)}">` : ''}${s.html ? `<div class="mock">${s.html}</div>` : ''}</div>` : '');
-const recall = (r) => (r ? `<div class="recall"><details><summary><b>Si tu te souviens</b> : ${r.short}</summary><div class="long"><b>Rappel</b> ${r.long || ''}${r.image ? `<img src="${esc(r.image)}" alt="">` : ''}${r.link ? `<p>Plus : ${r.link}</p>` : ''}</div></details></div>` : '');
-const attachments = (list) => (list && list.length ? `<div class="att">${list.map((x) => /\.(png|jpe?g|svg|gif|webp)$/i.test(x.src)
-  ? `<div><img src="${esc(x.src)}" alt=""><span class="from">${esc(x.caption)}</span></div>`
-  : `<a href="${esc(x.src)}" target="_blank">${esc(x.caption || x.src)}</a>`).join('')}</div>` : '');
+const recall = (r) => (r ? `<div class="recall"><details><summary><b>Si tu te souviens</b> : ${tx(r.short)}</summary><div class="long"><b>Rappel</b> ${tx(r.long)}${r.image ? `<img src="${esc(r.image)}" alt="">` : ''}${r.link ? `<p>Plus : ${tx(r.link)}</p>` : ''}</div></details></div>` : '');
 function status(c) {
   if (c.done) return ['done', 'Traitée'];
   if (c.closed) return ['closed', 'Fermée'];
@@ -104,7 +105,7 @@ function count() {
 async function save(c, el) {
   const st = el.querySelector('.st');
   const checked = el.querySelector('input[type=radio]:checked');
-  const body = { choice: checked ? checked.value : null, note: el.querySelector('textarea').value.trim(), label: c.title.replace(/<[^>]+>/g, '') };
+  const body = { choice: checked ? checked.value : null, note: el.querySelector('textarea').value.trim(), label: (TEXT === 'markdown' ? c.title.replace(/[*`]/g, '') : c.title).replace(/<[^>]+>/g, '') };
   st.className = 'st'; st.textContent = 'enregistrement…';
   try {
     const r = await fetch('api/answers/' + encodeURIComponent(c.id), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -127,13 +128,14 @@ function cardEl(c) {
   el.className = 'card' + (c.now ? ' now' : '');
   el.id = c.id;
   el.innerHTML = `<div class="head"><div class="from">${c.from || ''}</div><span class="status ${cls}">${label}</span></div>
-    <h3>${c.title}</h3>${recall(c.recall)}<div class="ctx">${c.context || ''}</div>${shot(c.today)}
+    <h3>${tx(c.title)}</h3>${recall(c.recall)}<div class="ctx">${tx(c.context)}</div>${shot(c.today)}
     ${(c.options || []).map((o) => `<div class="option"><label><input type="radio" name="${esc(c.id)}" value="${esc(o.id)}" ${a.choice === o.id ? 'checked' : ''}>
-      <span>${o.label}${o.rec ? '<span class="rec">recommandé</span>' : ''}<span class="why">${o.why || ''}</span></span></label>${shot(o.mock)}</div>`).join('')}
+      <span>${tx(o.label)}${o.rec ? '<span class="rec">recommandé</span>' : ''}<span class="why">${tx(o.why)}</span></span></label>${shot(o.mock)}</div>`).join('')}
     ${attachments(c.attachments)}
-    ${c.blocks ? `<p class="blocks"><b>Débloque</b> : ${c.blocks}</p>` : ''}
-    <p class="applied">${c.default === 'wait' ? '<b>Attend ta réponse</b> : rien n\'est appliqué sans elle.' : `<b>Sans réponse</b> : ${c.applied || 'l\'option recommandée.'}`}</p>
-    ${c.done ? `<p class="done"><b>Fait</b> : ${c.done}</p>` : ''}
+    ${c.blocks ? `<p class="blocks"><b>Débloque</b> : ${tx(c.blocks)}</p>` : ''}
+    <p class="applied">${c.default === 'wait' ? '<b>Attend ta réponse</b> : rien n\'est appliqué sans elle.' : `<b>Sans réponse</b> : ${tx(c.applied) || 'l\'option recommandée.'}`}</p>
+    ${c.detailed ? `<p class="done"><b>Détails ajoutés</b>${c.detailedNote ? ' : ' + tx(c.detailedNote) : ''}</p>` : ''}
+    ${c.done ? `<p class="done"><b>Fait</b> : ${tx(c.done)}</p>` : ''}
     <textarea placeholder="${(c.options || []).length ? 'Une précision, une autre idée… (facultatif)' : 'Ta réponse'}"></textarea><div class="st"></div>`;
   const ta = el.querySelector('textarea');
   ta.value = a.note || '';

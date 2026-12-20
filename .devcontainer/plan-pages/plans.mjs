@@ -3,6 +3,7 @@
 // (wtf plan pages / wtf plans pages / wtf plan cards-check). Format : README.md.
 import fs from 'node:fs';
 import path from 'node:path';
+import { inline } from './render.mjs';
 
 export const PLANS_ROOT = path.resolve(process.env.PLANS_ROOT || '/workspace/plans');
 export const PORT = Number(process.env.PORT || 25002);
@@ -56,6 +57,20 @@ export function readJsonDir(dir) {
   return all;
 }
 
+// The readable copy of a page's answers (ANSWERS.md) : one line per answer ; a multi choice lists its ids, a details
+// request (vigIA) is said.
+export function answersMarkdown(page) {
+  const dir = answersDir(page);
+  const all = readJsonDir(dir);
+  const lines = ['# Réponses de Kev', '', `Copie lisible de ${path.basename(dir)}/ ; rien ne la relit.`, ''];
+  for (const id of Object.keys(all).sort()) {
+    const a = all[id];
+    const picked = a.choice ? ` → \`${a.choice}\`` : Array.isArray(a.choices) && a.choices.length ? ` → ${a.choices.map((x) => `\`${x}\``).join(', ')}` : '';
+    lines.push(`- **${id}** — ${a.label || ''}${picked}${a.note ? ` — « ${a.note} »` : ''}${a.details?.text ? ` — plus de détail : ${a.details.text}` : ''} (${a.answeredAt})`);
+  }
+  return lines.join('\n') + '\n';
+}
+
 export const cardsDir = (page) => path.join(page.abs, 'cards');
 export const answersDir = (page) => path.join(page.abs, 'answers');
 
@@ -84,11 +99,12 @@ const ID_REF = /\b(lane|carte|card|ligne|row)s?[  ]+(?:n°[  ]*)?(\d[\w.-]*\w|
 // On the title (the question asked) : a word of a context names a skill (« artifact-design ») too often.
 const DESIGN = /(?<![\w-])(écran|maquette|mockup|mise en page|interface|bouton|design|visuel|affichage|disposition|couleur|icône|screen|layout)s?(?![\w-])/i;
 
-export function checkCard(c) {
+// `render` : the page's text mode (inline Markdown), so that what a reader sees is what is checked.
+export function checkCard(c, render = (s) => s) {
   const issues = [];
   const options = c.options || [];
   const attachments = c.attachments || [];
-  const html = [c.title, c.context, ...options.flatMap((o) => [o.label, o.why])].join(' ');
+  const html = [c.title, c.context, ...options.flatMap((o) => [o.label, o.why])].map(render).join(' ');
   const text = strip(html);
   const linked = hasLinkIn(html) || !!c.recall?.link || attachments.length > 0;
   const earlier = uniq([...text.matchAll(EARLIER)].map((m) => m[0]));
@@ -110,7 +126,7 @@ export function checkPlan(plan) {
     const { cards, answers } = questionState(page);
     for (const c of cards) {
       if (!isOpen(c, answers[c.id])) continue;
-      const issues = checkCard(c);
+      const issues = checkCard(c, page.text === 'markdown' ? inline : undefined);
       if (issues.length) out[c.id] = issues;
     }
   }

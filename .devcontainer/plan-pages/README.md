@@ -40,7 +40,11 @@ At the root of the plan folder :
   (one answer each : `v, id, choice, note, label, answeredAt, via`), and
   `<dir>/ANSWERS.md`, a readable copy rewritten on every answer. Other files
   of `<dir>` (`img/`, `files/`) are served as is ; an optional `<dir>/cards.css`
-  styles the plan's mockups.
+  styles the plan's mockups. `"text": "markdown"` on the page (opt-in ; absent
+  = HTML as below) : the card's text fields are inline Markdown, escaped first
+  (`**bold**`, `*italic*`, `` `code` ``, `<br>`, `[text](url)` to http(s),
+  `vscode://` or a relative path ; `<nom>` stays visible) ; the cards check
+  reads the same rendering.
 - `static` — the files of `<dir>` (`index.html` for `/`).
 - `proxy` — the plan's own server : `cmd` runs in the plan folder on first
   use, with `PORT` set to a free `devcontainer/plans-proxy-1…4` (25011-25014,
@@ -49,7 +53,7 @@ At the root of the plan folder :
 
 ## A card
 
-HTML fields are rendered as is ; image paths are relative to `<dir>`.
+HTML fields are rendered as is (Markdown on a page with `"text": "markdown"`) ; image paths are relative to `<dir>`. A card id is letters (upper case too), digits and `-`.
 
 | Field | |
 |---|---|
@@ -57,11 +61,17 @@ HTML fields are rendered as is ; image paths are relative to `<dir>`.
 | `options` | `[{ id, label, why, rec?, mock?: { caption, html \| image } }]` — `rec` : the recommended one |
 | `recall` | `{ short, long, image?, link? }` — one line « Si tu te souviens : … » that unfolds into « Rappel » |
 | `today` | `{ caption, image?, html? }` — what exists now : a capture or a schema |
-| `attachments` | `[{ src, caption }]` — an image is shown, anything else linked |
+| `attachments` | `[{ src, caption, crop? }]` — an image is shown, an `.html` (an `#anchor` allowed) is framed (`sandbox="allow-scripts"`, `crop: { y, h }` shows the band `h` px high from `y` px down, default 520) with « ouvrir en grand », anything else linked |
 | `now: true` | in « À trancher maintenant », on top |
 | `section` / `salvo` | the heading (`section`, else « Salve N ») ; `order` sorts inside |
 | `default` | `rec` (unanswered = the recommendation, said by `applied`) or `wait` (nothing applied without an answer) |
 | `blocks`, `applied`, `done`, `closed` | what waits on it · what is done meanwhile · what was made of the answer · out of the count |
+
+An answer file is `{ v, id, choice, note, label, answeredAt, via }`, plus two keys
+other readers write there and the hub keeps : `choices` (a multi card : the
+list of ids ; dropped when a single `choice` is posted) and `details`
+(`{ at, text }`, a « plus de détail » request, kept when an answer is posted).
+`ANSWERS.md` prints both.
 
 Answered = a choice, or a note on a card without options. Open = not
 answered, not `closed`, not `done`.

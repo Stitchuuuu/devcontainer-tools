@@ -3,6 +3,7 @@
 //   /api/plans                         the home's data
 //   /<plan-path>/<page>/               a page of a plan (questions : the cards page ; static : files ;
 //                                      proxy : the plan's own server, prefix stripped)
+//   /<plan-path>/<page>/_render.js     the cards page's drawing functions (render.mjs)
 //   /<plan-path>/<page>/api/cards      questions : the cards (one JSON file each in <dir>/cards)
 //   /<plan-path>/<page>/api/answers    GET all · POST /api/answers/<id> one ; <dir>/answers/<id>.json,
 //                                      <dir>/ANSWERS.md regenerated (same shapes as review/serve.mjs)
@@ -15,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
-import { PORT, PLANS_ROOT, findPlans, readJsonDir, cardsDir, answersDir, questionState, checkPlan, statusOf } from './plans.mjs';
+import { PORT, PLANS_ROOT, findPlans, readJsonDir, cardsDir, answersDir, questionState, checkPlan, statusOf, answersMarkdown } from './plans.mjs';
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const PORT_SH = path.resolve(HERE, '../scripts/port.sh');
@@ -23,7 +24,7 @@ const PROXY_SLOTS = ['plans-proxy-1', 'plans-proxy-2', 'plans-proxy-3', 'plans-p
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif',
   '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json', '.md': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
-const ID = /^[a-z0-9][a-z0-9-]{0,80}$/;
+const ID = /^[A-Za-z0-9][A-Za-z0-9-]{0,80}$/;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 let cache = { at: 0, plans: [] };
@@ -44,16 +45,7 @@ function sendFile(res, root, rel) {
   send(res, 200, fs.readFileSync(file), TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream');
 }
 
-function writeMd(page) {
-  const dir = answersDir(page);
-  const all = readJsonDir(dir);
-  const lines = ['# Réponses de Kev', '', `Copie lisible de ${path.basename(dir)}/ ; rien ne la relit.`, ''];
-  for (const id of Object.keys(all).sort()) {
-    const a = all[id];
-    lines.push(`- **${id}** — ${a.label || ''}${a.choice ? ` → \`${a.choice}\`` : ''}${a.note ? ` — « ${a.note} »` : ''} (${a.answeredAt})`);
-  }
-  fs.writeFileSync(path.join(page.abs, 'ANSWERS.md'), lines.join('\n') + '\n');
-}
+const writeMd = (page) => fs.writeFileSync(path.join(page.abs, 'ANSWERS.md'), answersMarkdown(page));
 
 function postAnswer(req, res, page, id) {
   if (!ID.test(id)) return send(res, 400, { error: 'bad id' });
@@ -71,6 +63,10 @@ function postAnswer(req, res, page, id) {
     const dir = answersDir(page);
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, id + '.json');
+    // vigIA keeps a details request in the same file : a new answer does not lose it.
+    let old = null;
+    try { old = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* no answer yet */ }
+    if (old && old.details) a.details = old.details;
     if (a.choice === null && a.note === '') fs.rmSync(file, { force: true });
     else fs.writeFileSync(file, JSON.stringify(a, null, 2) + '\n');
     writeMd(page);
@@ -86,8 +82,10 @@ function questions(req, res, plan, page, rest) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'method' });
   if (rest === '' || rest === 'index.html') {
     const title = `${plan.path} — ${page.title}`;
-    return send(res, 200, fs.readFileSync(path.join(HERE, 'cards.html'), 'utf8').replaceAll('{{TITLE}}', esc(title)), TYPES['.html']);
+    return send(res, 200, fs.readFileSync(path.join(HERE, 'cards.html'), 'utf8').replaceAll('{{TITLE}}', esc(title))
+      .replaceAll('{{TEXT}}', page.text === 'markdown' ? 'markdown' : 'html'), TYPES['.html']);
   }
+  if (rest === '_render.js') return send(res, 200, fs.readFileSync(path.join(HERE, 'render.mjs')), TYPES['.js']);
   sendFile(res, page.abs, rest);
 }
 
