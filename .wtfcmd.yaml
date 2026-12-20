@@ -914,6 +914,19 @@
       desc: show, then the session id and optionally a sub-agent id.
       is_array: true
 
+- group: vigia
+  name: link
+  desc: |
+    The link that opens a file of the workspace in VS Code, in each form
+    (dev container window, host path, plain path), and the path to paste :
+      wtf vigia link -- plans/vigia/release-0-1/STATUS.md --line 3
+    By hand : in VS Code, Cmd+P and paste the path (/workspace/<path>).
+  cmd: node {{ esc configdir }}/packages/vigia/src/cli/vigia.mjs link {{ range .args }}{{ esc . }} {{ end }}
+  args:
+    - name: args
+      desc: The path of a workspace file, then --line N or --form remote|host|file.
+      is_array: true
+
 # ---- plans — plans « à trier », for Kev (nothing goes into a Claude session) ---
 # Replaces the rollout-debt SessionStart signal (gone from the image since
 # 1.18.0). The zsh login prints
