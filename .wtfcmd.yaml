@@ -880,10 +880,11 @@
   desc: |
     Write, in every apps/<app>/ and packages/<pkg>/ with its own .git and a
     CLAUDE.md (mac-studio skipped), .claude/rules/general.md = the portable
-    part of .devcontainer/claude/CLAUDE-dev.md (workspace-only blocks and HTML
-    comments removed) and AGENTS.md (the repo's CLAUDE.md + its .claude/rules +
-    the same rules, for Codex, Cursor, Copilot, Gemini CLI). Re-run after
-    editing CLAUDE-dev.md or a repo's CLAUDE.md ; writes only what changed.
+    part of the general level's CLAUDE.md, /opt/claude-general/CLAUDE.md
+    (workspace-only / image-wide blocks and HTML comments removed) and AGENTS.md
+    (the repo's CLAUDE.md + its .claude/rules + the same rules, for Codex,
+    Cursor, Copilot, Gemini CLI). Re-run after editing the general CLAUDE.md or
+    a repo's CLAUDE.md ; writes only what changed.
     Names after the command limit it to those repos : wtf rules sync purrpause
   cmd: node .devcontainer/scripts/rules-sync.mjs {{ range .apps }}{{ esc . }} {{ end }}
   args:
