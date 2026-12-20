@@ -184,6 +184,31 @@ A UI piece is never text alone, and a picture of a real thing starts from a refe
 **Icons in diagrams** : the diagram skill cannot embed an image today. Until it can, an « imagé »
 picture is an HTML / inline SVG page, and `.excalidraw` keeps the plain technical diagrams.
 
+## The design dossier
+
+Before any orchestration, the design session writes the plan's dossier : `design/dossier.json`
+(vigIA's contract `docs/contracts/design-dossier.md` gives every field). **Every element carries its
+`why` (one line, for the card) and its `detail` (paragraphs, readable alone)** — the choice and each
+other way looked at, each thing ruled out and each of its reasons (`time` `security` `licence`
+`no-direction` `impossible` `cost` `quality` : « pourquoi la sécurité » is the surface, the CVE, the
+source), each lib used (`version`, `readAt`) and not used, the code `rules` (`reuse: { set, from }`
+— the rule-gate kit for JS / TS / Svelte — or, for a language no kit covers, `propose: { language,
+holds }`), each `naming` line (`what`, `rule`, `example`, `from`). A `time` reason carries
+`costHours: { low, high, counts, by }` — `by: hours` from the `hours` skill when it is installed,
+`hand` otherwise. Never type `research` (vigIA reads `design/research.jsonl`), `state` or `salvos`.
+
+1. `vigia dossier check <plan>` — exit 1 names each element without its why or detail.
+2. `vigia dossier render <plan>` — writes `design/DOSSIER.md`, every explanation in full.
+3. `node $PD page <plan-dir>` — the card « Le dossier de pré-conception » takes the place of
+   « Comment c'est conçu » (`solution`), with the check's faults as « ! » lines and `DOSSIER.md` and
+   the diagrams as its documents ; « go » waits on it as on every phase-1 card. No dossier : the
+   page is as before.
+
+Kev's « À changer » with a note is « Rouvrir » (`vigia dossier reopen <plan> <why…>` records it
+the same way) : revise the dossier, check, render, then `node $PD done <plan-dir> dossier "<what>"`.
+Without vigIA : write the JSON by hand — `page` runs the same check (`dossier.mjs`, the rule twice
+on purpose, both tested on `test/fixtures/dossier/example.json`).
+
 ## Files
 
 - `catalogue.mjs` — the 26 pieces (`name`, `nameFr` shown on the validation page, `phase`), the five `PHASES`, the default of each per type, the 13 facts
