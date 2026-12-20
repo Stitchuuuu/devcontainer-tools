@@ -182,7 +182,7 @@
 				</label>` : ''}
 				${c.multi ? `<button type="button" class="ok" data-ok="${c.id}">Valider la sélection</button>` : ''}
 				<p class="applied"><b>Sans réponse de ta part</b> : ${c.applied}</p>
-				${c.done ? `<p class="done"><b>Fait</b> : ${c.done}</p>` : ''}
+				${c.done ? `<p class="done"><b>Fait</b> : ${c.done}</p><p class="why">Pas encore ça ? Dis ce qui manque dans la note : la carte repasse à « à changer ».</p>` : ''}
 				<textarea data-note="${c.id}" placeholder="Une précision, une autre idée…"></textarea>
 			</section>`
 	}

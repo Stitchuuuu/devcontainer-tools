@@ -185,9 +185,29 @@ export async function handle(req, res, path) {
 		let body = ''
 		for await (const c of req) body += c
 		const saved = JSON.parse(body)
+		const before = existsSync(STATE) ? JSON.parse(readFileSync(STATE, 'utf8')) : {}
 		writeFileSync(STATE, JSON.stringify(saved, null, '\t'))
+		takeDoneOff(before, saved)
 		writeFileSync(OUT, await answersMd(saved))
 		return send(res, 200, 'application/json', JSON.stringify({ ok: true }))
 	}
 	return send(res, 404, 'text/plain', 'absent')
+}
+
+/**
+ * Kev answers a card again (its choice or its note changed) : its « Fait » comes off done.json, so the
+ * card reads « à changer » again. Another card and the free note `all` leave every « Fait ».
+ * @param {Record<string, any>} before  The answers saved until now
+ * @param {Record<string, any>} saved  The answers just saved
+ */
+function takeDoneOff(before, saved) {
+	if (!existsSync(DONE)) return
+	const done = JSON.parse(readFileSync(DONE, 'utf8'))
+	const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+	const gone = Object.keys(done).filter(
+		(id) => !same(before.choices?.[id], saved.choices?.[id]) || !same(before.notes?.[id], saved.notes?.[id]),
+	)
+	if (!gone.length) return
+	for (const id of gone) delete done[id]
+	writeFileSync(DONE, JSON.stringify(done, null, '\t'))
 }
