@@ -30,7 +30,8 @@ const VERDICTS = [
 	},
 	{ id: 'question', label: '**Question**', why: 'Écris-la dans la note : la réponse revient sur cette carte.' },
 ]
-const BLOCKING = { change: 'à changer', question: 'question', 'move-in': 'en rentrer une' }
+// `_other` is « Autre… » : no option fits, Kev's text is in the note and must be read before going on.
+const BLOCKING = { change: 'à changer', question: 'question', 'move-in': 'en rentrer une', _other: 'autre' }
 
 /**
  * @typedef {object} Card  The questions page's card format
@@ -568,6 +569,7 @@ export function blockers(design, answers, context) {
 		if (ticked && !option.pre) lines.push(`pick : ${name} — wanted by Kev, to produce before approval`)
 		if (!ticked && option.pre) lines.push(`pick : ${name} — unticked by Kev, to take out of DESIGN.md before approval`)
 	}
+	if (kept.includes('_other')) lines.push('pick : autre')
 	if (lines.length) lines[lines.length - 1] += noteOf('pick')
 	for (const card of cards.slice(1)) {
 		if (card.phase !== 'predesign') continue

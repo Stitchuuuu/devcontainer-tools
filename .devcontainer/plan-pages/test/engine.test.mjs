@@ -2,6 +2,7 @@
 // Pure functions of render.mjs (served as _render.js), driven with fake elements like tap.test.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { answered, isOpen, visibleCards, undoBody, wireLightbox, imageClick, imgBox, attachments, wireCard, OTHER, sendHint } from '../render.mjs';
 
 const opt = [{ id: 'a' }];
@@ -106,6 +107,10 @@ test('« Autre » : the reserved id, and no send without a text', () => {
   assert.equal(sendHint(OTHER, 'mon idée'), '');
   assert.equal(sendHint('a', ''), '');
   assert.equal(sendHint(null, ''), '');
+  // The page draws the line smaller : its own class and one rule.
+  const page = fs.readFileSync(new URL('../cards.html', import.meta.url), 'utf8');
+  assert.match(page, /<div class="option other"><label><input type="radio" name="[^"]*" value="\$\{OTHER\}"/);
+  assert.match(page, /\.option\.other \{[^}]*font-size/);
 });
 
 test('Envoyer on « Autre » with an empty text does not save and says why ; with a text it saves', () => {

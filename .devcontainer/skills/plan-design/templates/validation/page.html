@@ -22,6 +22,8 @@
 	a { color: var(--accent) }
 	label.option { display: grid; grid-template-columns: 22px 1fr; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; margin: 8px 0; cursor: pointer }
 	label.option:has(input:checked) { border-color: var(--accent); background: #22264a }
+	label.option.other { padding: 6px 10px; font-size: 14px; color: var(--dim) }
+	label.option.other .why { font-size: 12px; margin-top: 0 }
 	.why { color: var(--dim); font-size: 14px; display: block; margin-top: 2px }
 	.rec { color: var(--accent); font-weight: 600; font-size: 13px; margin-left: 6px }
 	.applied { font-size: 14px; color: var(--dim); margin: 10px 0 }
@@ -174,6 +176,10 @@
 							: `<input type="radio" name="${c.id}" value="${o.id}" ${state.choices[c.id] === o.id ? 'checked' : ''}>`}
 						<span>${o.label}${o.rec ? '<span class="rec">recommandé</span>' : ''}<span class="why">${o.why}</span></span>
 					</label>`).join('')}
+				${c.options.length ? `<label class="option other">
+					<input type="${c.multi ? 'checkbox' : 'radio'}" name="${c.id}" value="_other" ${[state.choices[c.id]].flat().includes('_other') ? 'checked' : ''}>
+					<span>Autre…<span class="why">aucune option ne convient : dis-le dans la note</span></span>
+				</label>` : ''}
 				${c.multi ? `<button type="button" class="ok" data-ok="${c.id}">Valider la sélection</button>` : ''}
 				<p class="applied"><b>Sans réponse de ta part</b> : ${c.applied}</p>
 				${c.done ? `<p class="done"><b>Fait</b> : ${c.done}</p>` : ''}

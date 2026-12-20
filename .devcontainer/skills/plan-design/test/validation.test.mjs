@@ -308,6 +308,29 @@ test('the page groups the cards under the phase headers, with the strip of the f
 	assert.match(html, /sur \$\{/)
 })
 
+test('approved : « Autre… » on a card of phase 1 holds the start with its note ; on go it is not ticked', () => {
+	const dir = plan('other')
+	const answers = JSON.parse(fs.readFileSync(path.join(ANSWERS, 'all-ok.json'), 'utf8'))
+	answers.choices.rules = '_other'
+	answers.choices.go = '_other'
+	answers.notes.rules = 'Aucune ne va :\nautre piste'
+	fs.writeFileSync(path.join(dir, 'design', 'validation', 'answers.json'), JSON.stringify(answers))
+	const { status, stdout } = run('approved', dir)
+	assert.equal(status, 1)
+	assert.deepEqual(stdout.trim().split('\n'), ['rules : autre — « Aucune ne va : autre piste »', 'go : autre', 'go : not ticked'])
+})
+
+test('the page draws « Autre… » last on every card with options, radio or checkbox, smaller', async () => {
+	const dir = plan('other-page')
+	run('page', dir, '--pages', PAGES)
+	const { body } = await request(dir, '/')
+	assert.match(body, /label\.option\.other \{/)
+	assert.match(body, /c\.options\.length \? `<label class="option other">/)
+	assert.match(body, /value="_other"/)
+	assert.match(body, /c\.multi \? 'checkbox' : 'radio'/)
+	assert.match(body, /aucune option ne convient : dis-le dans la note/)
+})
+
 test('approved : an out piece ticked → listed as to produce before approval', () => {
 	const { status, lines } = approved(plan('ticked'), 'out-ticked.json')
 	assert.equal(status, 1)
