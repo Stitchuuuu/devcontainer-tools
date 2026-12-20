@@ -12,21 +12,31 @@ const REMOTE = { form: 'remote', authority: 'dev-container+ab12', root: '/worksp
 const HOST = { ...REMOTE, form: 'host' };
 const FILE = { form: 'file', root: '/workspace' };
 
-test('editorLink : one case table for the three forms and every input shape', () => {
-  const r = (src, base) => editorLink(src, base)?.link;
-  assert.equal(r('plans/a/STATUS.md:3', REMOTE), 'vscode://vscode-remote/dev-container+ab12/workspace/plans/a/STATUS.md:3');
-  assert.equal(r('plans/a/STATUS.md', REMOTE), 'vscode://vscode-remote/dev-container+ab12/workspace/plans/a/STATUS.md');
-  assert.equal(r('plans/a/STATUS.md:3', HOST), 'vscode://file/Volumes/Data/dev/tools/plans/a/STATUS.md:3');
-  assert.equal(r('plans/a/STATUS.md:3', FILE), 'vscode://file/workspace/plans/a/STATUS.md:3');
-  assert.equal(r('ws:docs/x.md', REMOTE), 'vscode://vscode-remote/dev-container+ab12/workspace/docs/x.md');
-  assert.equal(r('/workspace/docs/x.md#L7', REMOTE), 'vscode://vscode-remote/dev-container+ab12/workspace/docs/x.md:7');
-  assert.equal(r('vscode://file/workspace/plans/a/r.md:12', REMOTE), 'vscode://vscode-remote/dev-container+ab12/workspace/plans/a/r.md:12');
-  assert.equal(r('vscode://file/workspace/plans/a/my%20r.md', HOST), 'vscode://file/Volumes/Data/dev/tools/plans/a/my%20r.md');
-  assert.deepEqual(editorLink('vscode://file/workspace/x/y.md:5', REMOTE), { path: '/workspace/x/y.md', line: 5, link: r('x/y.md:5', REMOTE) });
-  assert.equal(editorLink('https://e.org/a', REMOTE), null);
-  assert.equal(editorLink('vscode://vscode-remote/dev-container+x/workspace/a', REMOTE), null);
-  assert.equal(editorLink('../up.md', REMOTE), null);
-  assert.equal(editorLink('plans/a.md', null)?.link, 'vscode://file/workspace/plans/a.md');
+// The case table is vigIA's (packages/vigia/tests/files/link-cases.json), copied byte for byte : the hub works without
+// vigIA, and when vigIA is there the copy must not drift.
+const fsTable = await import('node:fs');
+const TABLE_FILE = new URL('./link-cases.json', import.meta.url);
+const TABLE = JSON.parse(fsTable.readFileSync(TABLE_FILE, 'utf8'));
+const VIGIA_TABLE = '/workspace/packages/vigia/tests/files/link-cases.json';
+
+test('editorLink : every case of the shared table, its path, line and link', () => {
+  assert.ok(TABLE.cases.length >= 20, 'the table is read');
+  for (const one of TABLE.cases) {
+    const found = editorLink(one.src, TABLE.bases[one.base]);
+    if (one.link === null) assert.equal(found, null, one.src);
+    else assert.deepEqual(found, { path: one.path, line: one.line, link: one.link }, `${one.src} (${one.base})`);
+  }
+});
+
+test('the case table is the byte copy of vigIA’s', (t) => {
+  if (!fsTable.existsSync(VIGIA_TABLE)) { t.skip(`${VIGIA_TABLE} absent : no vigIA to compare with`); return; }
+  assert.equal(fsTable.readFileSync(TABLE_FILE, 'utf8'), fsTable.readFileSync(VIGIA_TABLE, 'utf8'), 'copy vigIA’s link-cases.json here');
+});
+
+test('a remote link with no line still ends :1 — VS Code reads a remote path without :<line> as a folder', () => {
+  const link = editorLink('ws:plans/vigia/release-0-1/HOST-CHECKS.md', REMOTE).link;
+  assert.match(link, /\/HOST-CHECKS\.md:1$/);
+  assert.equal(editorLink('x.code-workspace', REMOTE).link, 'vscode://vscode-remote/dev-container+ab12/workspace');
 });
 
 test('inline : an old vscode://file/workspace/ link is rewritten and gets its copy buttons ; others untouched', () => {
@@ -43,7 +53,7 @@ test('inline : an old vscode://file/workspace/ link is rewritten and gets its co
 
 test('inline : a ws: link in card text is a workspace file (the form the card tool writes) ; without a base it stays text', () => {
   const html = inline('[r](ws:plans/a/reports/r.md)', REMOTE);
-  assert.match(html, /<a href="vscode:\/\/vscode-remote\/dev-container\+ab12\/workspace\/plans\/a\/reports\/r\.md"[^>]*>r<\/a>/);
+  assert.match(html, /<a href="vscode:\/\/vscode-remote\/dev-container\+ab12\/workspace\/plans\/a\/reports\/r\.md:1"[^>]*>r<\/a>/);
   assert.equal((html.match(/class="cp"/g) || []).length, 2);
   assert.equal(inline('[r](ws:plans/a/r.md)'), '[r](ws:plans/a/r.md)');
 });
@@ -57,7 +67,7 @@ test('attachments : a file / link attachment is linked through editorLink with t
   ], REMOTE);
   assert.match(html, /<a href="vscode:\/\/vscode-remote\/dev-container\+ab12\/workspace\/plans\/a\/STATUS\.md:3" target="_blank"[^>]*>Statut<\/a>/);
   assert.match(html, /data-copy="\/workspace\/plans\/a\/STATUS\.md:3">chemin/);
-  assert.match(html, /workspace\/plans\/a\/old\.md"[^>]*>Old<\/a>/);
+  assert.match(html, /workspace\/plans\/a\/old\.md:1"[^>]*>Old<\/a>/);
   assert.match(html, /<a href="https:\/\/e\.org\/x"[^>]*>Web<\/a><div>/);
   assert.equal((html.match(/class="cp"/g) || []).length, 4);
   assert.doesNotMatch(html, /vscode:\/\/file\/workspace/);
@@ -116,6 +126,12 @@ test('editorBase : the extension file first, else rebuilt from the host path, el
     assert.deepEqual(Object.keys(payload), ['hostPath', 'localDocker', 'settings', 'configFile']);
     assert.equal(payload.configFile.fsPath, '/Volumes/Data/dev/tools/.devcontainer/devcontainer.json');
     assert.equal(editorBase(root, env).form, 'file', 'the plain form by default : remote is opt-in');
+    assert.equal(editorBase(root, {}).form, 'file', 'no setting : the href Kev sees is unchanged');
+    assert.equal(editorBase(root, { ...env, PLAN_PAGES_LINKS: 'auto' }).form, 'file', 'auto outside a dev container');
+    fs.mkdirSync(path.join(root, '.devcontainer'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.devcontainer/devcontainer.json'), '{}');
+    assert.equal(editorBase(root, { ...env, PLAN_PAGES_LINKS: 'auto' }).form, 'remote', 'auto in a dev container : the proved remote link');
+    assert.equal(editorBase(root, env).form, 'file');
     assert.deepEqual(editorBase(root, { ...env, PLAN_PAGES_LINKS: 'remote' }), { form: 'remote', root: '/workspace', source: 'env', authority: built, host: env.HOST_WORKSPACE_PATH });
     fs.mkdirSync(path.join(root, '.devcontainer/tmp/notify'), { recursive: true });
     fs.writeFileSync(path.join(root, '.devcontainer/tmp/notify/.authority'), 'dev-container+abc123\n');

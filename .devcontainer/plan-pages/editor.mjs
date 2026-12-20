@@ -1,10 +1,12 @@
-// The link base of the cards page : which window a file link opens, and how to name it. Read once, when the hub starts.
-//   remote : the dev container's window — vscode://vscode-remote/dev-container+<hex>/workspace/<file> (default when the
-//            authority is known) ; host : a local window on the host path ; file : the plain container path.
+// The link base of the cards page : which opener a file link takes (the table is render.mjs's OPENERS). Read once, when
+// the hub starts. PLAN_PAGES_LINKS = file (unset : the plain container path, as before) | remote (the dev container's
+// window open on /workspace — vscode://vscode-remote/dev-container+<hex>/workspace/<file>:<line>) | host (a local window
+// on the host path) | auto (remote in a dev container whose authority is known, else file).
 // The authority is the extension's own (<root>/.devcontainer/tmp/notify/.authority, the file notify-queue reads), else
-// rebuilt from HOST_WORKSPACE_PATH exactly as notify-queue does. PLAN_PAGES_LINKS = auto | remote | host | file.
+// rebuilt from HOST_WORKSPACE_PATH exactly as notify-queue does.
 import fs from 'node:fs';
 import path from 'node:path';
+import { openerOf } from './render.mjs';
 
 const PREFIX = 'dev-container+';
 
@@ -35,14 +37,14 @@ export function editorBase(root, env = process.env) {
     if (cached.startsWith(PREFIX) && /^[0-9a-fA-F]+$/.test(cached.slice(PREFIX.length))) { authority = cached; source = 'file'; }
   } catch { /* no file : not an error */ }
   if (!authority) { authority = rebuildAuthority(env); if (authority) source = 'env'; }
-  const want = ['remote', 'host', 'file'].includes(env.PLAN_PAGES_LINKS) ? env.PLAN_PAGES_LINKS : 'auto';
-  // auto = the plain form until the Mac has proved which link opens the right window (a wrong
-  // remote link opened another folder and restarted Kev's container, 2026-12-20) : remote is opt-in.
-  let form = want === 'auto' ? 'file' : want;
-  if (form === 'remote' && !authority) form = 'file';
-  if (form === 'host' && !env.HOST_WORKSPACE_PATH) form = 'file';
-  const base = { form, root: '/workspace', source };
+  // Unset : the plain form until the Mac confirms the remote link (a line-less remote link replaced the folder of the
+  // /workspace window and restarted it, 2026-12-20 ; the :<line> form is proved from VS Code's source).
+  const want = env.PLAN_PAGES_LINKS || 'file';
+  const isContainer = fs.existsSync(path.join(root, '.devcontainer/devcontainer.json'));
+  const asked = want === 'auto' ? (isContainer ? 'remote' : 'file') : want;
+  const base = { form: 'file', root: '/workspace', source };
   if (authority) base.authority = authority;
   if (env.HOST_WORKSPACE_PATH) base.host = env.HOST_WORKSPACE_PATH;
+  base.form = openerOf(asked, base).setting;
   return base;
 }

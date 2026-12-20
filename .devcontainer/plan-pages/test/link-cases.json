@@ -1,0 +1,160 @@
+{
+	"about": "The file links of a card, one table for vigIA's core (tests/files/editor.test.mjs), its page (web/tests/questions.test.mjs) and the plans' hub (a byte copy in its test/link-cases.json). kind : what VS Code makes of the link (file, folder or workspace) ; lands : where it opens.",
+	"bases": {
+		"remote": {
+			"form": "remote",
+			"authority": "dev-container+ab12",
+			"root": "/workspace",
+			"host": "/Volumes/Data/dev/tools"
+		},
+		"host": {
+			"form": "host",
+			"authority": "dev-container+ab12",
+			"root": "/workspace",
+			"host": "/Volumes/Data/dev/tools"
+		},
+		"file": { "form": "file", "root": "/workspace" },
+		"none": null
+	},
+	"cases": [
+		{
+			"src": "plans/a/STATUS.md:3",
+			"base": "remote",
+			"path": "/workspace/plans/a/STATUS.md",
+			"line": 3,
+			"link": "vscode://vscode-remote/dev-container+ab12/workspace/plans/a/STATUS.md:3",
+			"kind": "file"
+		},
+		{
+			"src": "plans/vigia/release-0-1/HOST-CHECKS.md",
+			"base": "remote",
+			"path": "/workspace/plans/vigia/release-0-1/HOST-CHECKS.md",
+			"line": 0,
+			"link": "vscode://vscode-remote/dev-container+ab12/workspace/plans/vigia/release-0-1/HOST-CHECKS.md:1",
+			"kind": "file"
+		},
+		{
+			"src": "ws:docs/x.md",
+			"base": "remote",
+			"path": "/workspace/docs/x.md",
+			"line": 0,
+			"link": "vscode://vscode-remote/dev-container+ab12/workspace/docs/x.md:1",
+			"kind": "file"
+		},
+		{
+			"src": "/workspace/docs/x.md#L7-L40",
+			"base": "remote",
+			"path": "/workspace/docs/x.md",
+			"line": 7,
+			"link": "vscode://vscode-remote/dev-container+ab12/workspace/docs/x.md:7",
+			"kind": "file"
+		},
+		{
+			"src": "vscode://file/workspace/plans/a/r.md:12",
+			"base": "remote",
+			"path": "/workspace/plans/a/r.md",
+			"line": 12,
+			"link": "vscode://vscode-remote/dev-container+ab12/workspace/plans/a/r.md:12",
+			"kind": "file"
+		},
+		{
+			"src": "vscode://file/workspace/plans/a/my%20r.md",
+			"base": "remote",
+			"path": "/workspace/plans/a/my r.md",
+			"line": 0,
+			"link": "vscode://vscode-remote/dev-container+ab12/workspace/plans/a/my%20r.md:1",
+			"kind": "file"
+		},
+		{
+			"src": "docs/a:b.md",
+			"base": "remote",
+			"path": "/workspace/docs/a:b.md",
+			"line": 0,
+			"link": "vscode://vscode-remote/dev-container+ab12/workspace/docs/a:b.md:1",
+			"kind": "file"
+		},
+		{
+			"src": "docs/a#b.md",
+			"base": "remote",
+			"path": "/workspace/docs/a#b.md",
+			"line": 0,
+			"link": "vscode://vscode-remote/dev-container+ab12/workspace/docs/a%23b.md:1",
+			"kind": "file"
+		},
+		{
+			"src": "docs/a?b.md:4",
+			"base": "remote",
+			"path": "/workspace/docs/a?b.md",
+			"line": 4,
+			"link": "vscode://vscode-remote/dev-container+ab12/workspace/docs/a%3Fb.md:4",
+			"kind": "file"
+		},
+		{
+			"src": "docs/v:2:x.md",
+			"base": "remote",
+			"path": "/workspace/docs/v:2:x.md",
+			"line": 0,
+			"link": "vscode://vscode-remote/dev-container+ab12/workspace",
+			"kind": "folder"
+		},
+		{
+			"src": "tools.code-workspace",
+			"base": "remote",
+			"path": "/workspace/tools.code-workspace",
+			"line": 0,
+			"link": "vscode://vscode-remote/dev-container+ab12/workspace",
+			"kind": "folder"
+		},
+		{
+			"src": "docs/",
+			"base": "remote",
+			"path": "/workspace/docs/",
+			"line": 0,
+			"link": "vscode://vscode-remote/dev-container+ab12/workspace",
+			"kind": "folder"
+		},
+		{
+			"src": "plans/a/STATUS.md:3",
+			"base": "host",
+			"path": "/workspace/plans/a/STATUS.md",
+			"line": 3,
+			"link": "vscode://file/Volumes/Data/dev/tools/plans/a/STATUS.md:3",
+			"kind": "file"
+		},
+		{
+			"src": "vscode://file/workspace/plans/a/my%20r.md",
+			"base": "host",
+			"path": "/workspace/plans/a/my r.md",
+			"line": 0,
+			"link": "vscode://file/Volumes/Data/dev/tools/plans/a/my%20r.md",
+			"kind": "file"
+		},
+		{
+			"src": "plans/a/STATUS.md:3",
+			"base": "file",
+			"path": "/workspace/plans/a/STATUS.md",
+			"line": 3,
+			"link": "vscode://file/workspace/plans/a/STATUS.md:3",
+			"kind": "file"
+		},
+		{
+			"src": "plans/vigia/release-0-1/HOST-CHECKS.md",
+			"base": "file",
+			"path": "/workspace/plans/vigia/release-0-1/HOST-CHECKS.md",
+			"line": 0,
+			"link": "vscode://file/workspace/plans/vigia/release-0-1/HOST-CHECKS.md",
+			"kind": "file"
+		},
+		{
+			"src": "plans/a.md",
+			"base": "none",
+			"path": "/workspace/plans/a.md",
+			"line": 0,
+			"link": "vscode://file/workspace/plans/a.md",
+			"kind": "file"
+		},
+		{ "src": "https://e.org/a", "base": "remote", "link": null },
+		{ "src": "vscode://vscode-remote/dev-container+x/workspace/a", "base": "remote", "link": null },
+		{ "src": "../up.md", "base": "remote", "link": null }
+	]
+}

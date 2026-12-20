@@ -2,28 +2,49 @@
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ESCAPES[c]);
 
-// A file of the workspace named by a card : `plans/x.md:3`, `ws:plans/x.md`, `/workspace/plans/x.md#L3` or an old
+// How a file of the workspace opens : the opener table, the same as vigIA's (packages/vigia/src/files/openers.mjs) and
+// held to the same cases (test/link-cases.json, a byte copy of vigIA's). Here, not in editor.mjs : the page loads this
+// file as it is, and editor.mjs (Node) imports it. VS Code reads a `vscode://vscode-remote/<authority><path>` link as a
+// file only when the path ends in `:<line>` — without it, a folder, loaded in the last active window, which reloads
+// (app.ts getWindowOpenableFromProtocolUrl) : the container's link always carries its line, and what VS Code cannot
+// read back as a plain file (a `.code-workspace`, a folder, a `:<number>` in the name) gets the root's own folder.
+const isPlainFile = (rel) => !rel.endsWith('/') && !rel.endsWith('.code-workspace')
+  && rel.split(':').slice(1).every((seg) => Number.isNaN(Number(seg)));
+const escaped = (rel) => encodeURI(rel).replace(/[?#]/g, (mark) => encodeURIComponent(mark));
+export const OPENERS = [
+  { id: 'vscode-container', setting: 'remote', lands: 'window-on-root',
+    label: 'the window open on the root (VS Code: path ends :line → a file)',
+    link: ({ rel, line }, { authority, root }) => (isPlainFile(rel)
+      ? `vscode://vscode-remote/${authority}${root}/${escaped(rel)}:${line || 1}` : `vscode://vscode-remote/${authority}${root}`) },
+  { id: 'vscode-host', setting: 'host', lands: 'local-window', label: 'a local window on the host path',
+    link: ({ rel, line }, { host }) => `vscode://file${host.replace(/\/+$/, '')}/${encodeURI(rel)}${line ? ':' + line : ''}` },
+  { id: 'plain', setting: 'file', lands: 'unknown', label: 'the plain path, wherever the editor opens it',
+    link: ({ rel, line }, { root }) => `vscode://file${root}/${encodeURI(rel)}${line ? ':' + line : ''}` },
+];
+// The opener a form names ; the plain one for anything else, and for a form its base cannot build.
+export function openerOf(form, base = {}) {
+  const one = OPENERS.find((o) => o.setting === form);
+  if (!one || (form === 'remote' && !base.authority) || (form === 'host' && !base.host)) return OPENERS[2];
+  return one;
+}
+
+// A file of the workspace named by a card : `plans/x.md:3`, `ws:plans/x.md`, `/workspace/plans/x.md#L3-L9` or an old
 // `vscode://file/workspace/plans/x.md:3` link. editorLink gives the path as the container knows it, the line and the
-// link the editor opens ; base is the page's { form, authority?, root, host? } — `remote` : the dev container's window,
-// `host` : a local window on the host path, `file` : the plain path (no dev container). null : not a workspace file.
+// link its opener builds ; base is the page's { form, authority?, root, host? } (editor.mjs). null : not a workspace file.
 const safeDecode = (s) => { try { return decodeURI(s); } catch { return s; } };
 export function editorLink(src, base) {
-  let s = String(src ?? '').trim();
-  if (/^vscode:\/\/file\/workspace\//.test(s)) s = s.slice('vscode://file/workspace/'.length);
-  else if (/^ws:/.test(s)) s = s.slice(3).replace(/^\/?(workspace\/)?/, '');
-  else if (/^\/workspace\//.test(s)) s = s.slice('/workspace/'.length);
-  else if (/^[a-z][a-z0-9+.-]*:/i.test(s) || /^[./#]/.test(s)) return null;
-  const m = /^(.*?)(?::(\d+)|#L(\d+))?$/.exec(s);
-  const rel = safeDecode(m[1]).replace(/^\/+/, '');
-  if (!rel || rel.split('/').includes('..')) return null;
-  const line = Number(m[2] || m[3]) || 0;
-  const at = encodeURI(rel) + (line ? ':' + line : '');
   const b = base || { form: 'file', root: '/workspace' };
   const root = b.root || '/workspace';
-  const link = b.form === 'remote' && b.authority ? `vscode://vscode-remote/${b.authority}${root}/${at}`
-    : b.form === 'host' && b.host ? `vscode://file${b.host.replace(/\/+$/, '')}/${at}`
-      : `vscode://file${root}/${at}`;
-  return { path: `${root}/${rel}`, line, link };
+  let s = String(src ?? '').trim();
+  const prefix = ['vscode://file/workspace/', '/workspace/', `${root}/`].find((p) => s.startsWith(p));
+  if (prefix !== undefined) s = s.slice(prefix.length);
+  else if (/^ws:/.test(s)) s = s.slice(3).replace(/^\/?(workspace\/)?/, '');
+  else if (/^[a-z][a-z0-9+.-]*:/i.test(s) || /^[./#]/.test(s)) return null;
+  const m = /^(.*?)(?::(\d+)|#L(\d+)\S*)?$/.exec(s);
+  const rel = safeDecode(m[1]);
+  if (!rel || rel.split('/').includes('..')) return null;
+  const line = Number(m[2] || m[3]) || 0;
+  return { path: `${root}/${rel}`, line, link: openerOf(b.form, b).link({ rel, line }, { ...b, root }) };
 }
 
 // The two small buttons after a file link : the path (what Cmd+P takes) and the link. copyClick answers a click on them.

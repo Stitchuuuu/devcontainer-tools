@@ -127,13 +127,18 @@ VS Code's Cmd+P : the manual way, always works) and **lien** copies the link. An
 is rewritten the same way at drawing time ; no card file is rewritten. Never write `vscode://file/workspace/…` in a
 card : that path exists only inside the container.
 
-The link form is read once when the hub starts (`editor.mjs`, logged on the start line) :
-`remote` (default when the authority is known) `vscode://vscode-remote/dev-container+<hex>/workspace/<path>:<line>` opens
-the file in the dev container's window ; `host` `vscode://file/<HOST_WORKSPACE_PATH>/<path>` opens a local window on the
-Mac ; `file` the plain container path. The authority is `.devcontainer/tmp/notify/.authority` (the file notify-queue
-reads), else rebuilt from `HOST_WORKSPACE_PATH`. `PLAN_PAGES_LINKS=remote|host|file` forces a form. On a plain-http
-address with no clipboard, the buttons show the text in a selected read-only field instead. A hub started before this
-change keeps the plain form (and the buttons) until it restarts.
+The link form is read once when the hub starts (`editor.mjs`, logged on the start line) ; the links themselves are
+the opener table `OPENERS` of `render.mjs`, the same as vigIA's, held to the same cases (`test/link-cases.json`, a byte
+copy of vigIA's `tests/files/link-cases.json`). `PLAN_PAGES_LINKS` : unset or `file` the plain container path
+`vscode://file/workspace/<path>[:<line>]` (the default) ; `remote` the dev container's window open on `/workspace`,
+`vscode://vscode-remote/dev-container+<hex>/workspace/<path>:<line>` — always with a line, `:1` when the card names
+none : VS Code reads a remote path without `:<line>` as a folder and loads it in the last active window, which reloads
+it ; a `.code-workspace` or a folder gets `vscode://vscode-remote/dev-container+<hex>/workspace` (the window, focused) ;
+`host` `vscode://file/<HOST_WORKSPACE_PATH>/<path>` a local window on the Mac ; `auto` `remote` in a dev container
+whose authority is known, else `file`. The authority is `.devcontainer/tmp/notify/.authority` (the file notify-queue
+reads), else rebuilt from `HOST_WORKSPACE_PATH`. On a plain-http address with no clipboard, the buttons show the text
+in a selected read-only field instead. A change of `editor.mjs` waits for the hub's restart ; `render.mjs` is read at
+every request.
 
 ## cards-check
 
