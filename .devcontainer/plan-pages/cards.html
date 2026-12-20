@@ -36,6 +36,7 @@
   .recall { border-left: 3px solid var(--muted); padding: 2px 0 2px 10px; margin: 0 0 12px; font-size: 14px; color: var(--muted); }
   .recall summary { cursor: pointer; color: var(--text); }
   .recall .long { margin-top: 8px; }
+  .shot > .imgbox { margin: 0 12px; }
   .recall img, .shot img, .att img { max-width: 100%; border-radius: 6px; border: 1px solid var(--line); display: block; margin: 6px 0; }
   .shot { border: 1px dashed var(--line); border-radius: 8px; margin: 12px 0; padding: 0 0 8px; overflow-x: auto; }
   .shot > .cap { padding: 6px 12px; color: var(--muted); font-size: 13px; }
@@ -63,6 +64,22 @@
   .st.err { color: var(--bad); }
   a { color: var(--accent); }
   code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; font-size: .92em; }
+  .imgbox { position: relative; display: block; width: fit-content; max-width: 100%; }
+  .imgbox img { cursor: zoom-in; }
+  .newtab { position: absolute; top: 10px; right: 4px; width: 26px; height: 26px; border-radius: 6px; background: rgba(18,18,18,.78);
+    border: 1px solid var(--line); color: var(--text); text-decoration: none; font-size: 15px; line-height: 24px; text-align: center; }
+  .newtab:hover { color: var(--accent); border-color: var(--accent); }
+  .undo { background: var(--panel2); border: 1px dashed var(--line); border-radius: 12px; padding: 10px 18px; margin-top: 12px; font-size: 14px; color: var(--muted); }
+  .undo button { background: none; border: 1px solid var(--accent); color: var(--accent); border-radius: 8px; padding: 6px 12px; min-height: 36px; font: inherit; cursor: pointer; margin-left: 8px; }
+  #lb { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.82); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #lb[hidden] { display: none; }
+  #lb .pane { position: relative; max-width: 100%; max-height: 100%; overflow: auto; }
+  #lb img { display: block; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); object-fit: contain; margin: 0 auto; border-radius: 6px; }
+  #lb .close { position: fixed; top: 12px; right: 12px; width: 44px; height: 44px; border-radius: 22px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--text); font-size: 24px; line-height: 1; cursor: pointer; opacity: 0; transition: opacity .15s; }
+  #lb:hover .close, #lb .close:focus-visible { opacity: 1; }
+  @media (hover: none) { #lb .close { opacity: 1; } }
+  #lb .tab { position: fixed; bottom: 12px; right: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font-size: 14px; }
   .empty { color: var(--muted); }
 </style>
 <!-- A plan's own styles for its mockups (optional) : <dir>/cards.css -->
@@ -73,25 +90,28 @@
   <a class="home" href="/">Toutes les pages</a>
   <h1>{{TITLE}}</h1>
   <span id="count">…</span>
-  <label class="filter"><input type="checkbox" id="missing"> seulement les réponses manquantes</label>
+  <label class="filter"><input type="checkbox" id="showdone"> Voir les répondues (<span id="ndone">0</span>)</label>
 </header>
 <main id="main"><p class="empty">Chargement…</p></main>
+<div id="lb" hidden role="dialog" aria-modal="true" aria-label="Image en grand">
+  <div class="pane"><img alt=""></div>
+  <button type="button" class="close" aria-label="Fermer">×</button>
+  <a class="tab" href="#" target="_blank" rel="noopener">ouvrir dans un onglet</a>
+</div>
 <script type="module">
-import { esc, inline, attachments, wireCard } from './_render.js';
+import { esc, inline, attachments, wireCard, imgBox, isOpen, answered, visibleCards, undoBody, wireLightbox, imageClick, OTHER } from './_render.js';
 const TEXT = '{{TEXT}}';
 const tx = (s) => (TEXT === 'markdown' ? inline(s ?? '') : (s ?? ''));
 // A card : cards/<id>.json (format : .devcontainer/plan-pages/README.md). HTML fields are rendered as is.
-const answered = (c, a) => !!(a && (a.choice || (!(c.options || []).length && a.note)));
-const isOpen = (c, a) => !c.closed && !c.done && !answered(c, a);
-const KEY = 'plan-pages-missing:' + location.pathname;
-const remembered = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
-const remember = (v) => { try { localStorage.setItem(KEY, v ? '1' : '0'); } catch { /* no storage */ } };
 let cards = [];
 let answers = {};
-const box = document.getElementById('missing');
+const box = document.getElementById('showdone');
+const lbEl = document.getElementById('lb');
+const lb = wireLightbox({ backdrop: lbEl, img: lbEl.querySelector('img'), closeBtn: lbEl.querySelector('.close'), openLink: lbEl.querySelector('.tab') }, document);
+document.getElementById('main').addEventListener('click', (e) => imageClick(e, lb.open));
 
-const shot = (s) => (s ? `<div class="shot">${s.caption ? `<div class="cap">${esc(s.caption)}</div>` : ''}${s.image ? `<img src="${esc(s.image)}" alt="${esc(s.caption)}">` : ''}${s.html ? `<div class="mock">${s.html}</div>` : ''}</div>` : '');
-const recall = (r) => (r ? `<div class="recall"><details><summary><b>Si tu te souviens</b> : ${tx(r.short)}</summary><div class="long"><b>Rappel</b> ${tx(r.long)}${r.image ? `<img src="${esc(r.image)}" alt="">` : ''}${r.link ? `<p>Plus : ${tx(r.link)}</p>` : ''}</div></details></div>` : '');
+const shot = (s) => (s ? `<div class="shot">${s.caption ? `<div class="cap">${esc(s.caption)}</div>` : ''}${s.image ? imgBox(s.image, s.caption) : ''}${s.html ? `<div class="mock">${s.html}</div>` : ''}</div>` : '');
+const recall = (r) => (r ? `<div class="recall"><details><summary><b>Si tu te souviens</b> : ${tx(r.short)}</summary><div class="long"><b>Rappel</b> ${tx(r.long)}${r.image ? imgBox(r.image) : ''}${r.link ? `<p>Plus : ${tx(r.link)}</p>` : ''}</div></details></div>` : '');
 function status(c) {
   if (c.done) return ['done', 'Traitée'];
   if (c.closed) return ['closed', 'Fermée'];
@@ -101,30 +121,62 @@ function status(c) {
 function count() {
   const open = cards.filter((c) => isOpen(c, answers[c.id])).length;
   const el = document.getElementById('count');
-  el.innerHTML = `<b>${open} sans réponse</b> · ${cards.length - open} répondues sur ${cards.length}`;
+  el.innerHTML = `<b>${open} à répondre</b> · ${cards.length - open} répondues sur ${cards.length}`;
+  document.getElementById('ndone').textContent = cards.length - open;
   el.className = open ? '' : 'zero';
   return open;
+}
+
+const labelOf = (c) => (TEXT === 'markdown' ? c.title.replace(/[*`]/g, '') : c.title).replace(/<[^>]+>/g, '');
+async function post(c, body) {
+  const r = await fetch('api/answers/' + encodeURIComponent(c.id), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(r.status);
+  const a = await r.json();
+  if (a.choice === null && a.note === '') delete answers[c.id]; else answers[c.id] = a;
 }
 
 async function save(c, el, withChoice) {
   const st = el.querySelector('.st');
   const checked = el.querySelector('input[type=radio]:checked');
   const choice = withChoice ? (checked ? checked.value : null) : (answers[c.id]?.choice ?? null);
-  const body = { choice, note: el.querySelector('textarea').value.trim(), label: (TEXT === 'markdown' ? c.title.replace(/[*`]/g, '') : c.title).replace(/<[^>]+>/g, '') };
+  const body = { choice, note: el.querySelector('textarea').value.trim(), label: labelOf(c) };
+  const prev = answers[c.id];
   st.className = 'st'; st.textContent = 'enregistrement…';
+  let ok = false;
   try {
-    const r = await fetch('api/answers/' + encodeURIComponent(c.id), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    if (!r.ok) throw new Error(r.status);
-    const a = await r.json();
-    if (a.choice === null && a.note === '') delete answers[c.id]; else answers[c.id] = a;
-    st.textContent = 'enregistré';
+    await post(c, body);
+    st.textContent = withChoice ? 'Envoyé' : 'enregistré';
     if (withChoice) el.querySelector('button.send').hidden = true;
+    ok = true;
   } catch (e) {
     st.className = 'st err'; st.textContent = 'pas enregistré (' + e.message + ') : le serveur répond-il ? wtf plan pages';
   }
   const [cls, label] = status(c);
   const s = el.querySelector('.status'); s.className = 'status ' + cls; s.textContent = label;
   count();
+  // Sent and no longer to answer : the card leaves after a moment, an « Annuler » line takes its place.
+  if (ok && withChoice && !visibleCards([c], answers, { showAnswered: box.checked }).length) setTimeout(() => leave(c, el, prev), 1500);
+}
+
+function leave(c, el, prev) {
+  if (!el.isConnected) return;
+  const line = document.createElement('div');
+  line.className = 'undo';
+  line.innerHTML = `Envoyée : ${tx(c.title)} <button type="button">Annuler</button> <span class="st"></span>`;
+  const timer = setTimeout(() => line.remove(), 5000);
+  line.querySelector('button').onclick = async () => {
+    clearTimeout(timer);
+    try {
+      await post(c, undoBody(prev, labelOf(c)));
+      const back = cardEl(c);
+      line.replaceWith(back);
+      count();
+      back.scrollIntoView({ block: 'nearest' });
+    } catch (e) {
+      const st = line.querySelector('.st'); st.className = 'st err'; st.textContent = 'pas annulé (' + e.message + ')';
+    }
+  };
+  el.replaceWith(line);
 }
 
 function cardEl(c) {
@@ -137,6 +189,7 @@ function cardEl(c) {
     <h3>${tx(c.title)}</h3>${recall(c.recall)}<div class="ctx">${tx(c.context)}</div>${shot(c.today)}
     ${(c.options || []).map((o) => `<div class="option"><label><input type="radio" name="${esc(c.id)}" value="${esc(o.id)}" ${a.choice === o.id ? 'checked' : ''}>
       <span>${tx(o.label)}${o.rec ? '<span class="rec">recommandé</span>' : ''}<span class="why">${tx(o.why)}</span></span></label>${shot(o.mock)}</div>`).join('')}
+    ${(c.options || []).length ? `<div class="option"><label><input type="radio" name="${esc(c.id)}" value="${OTHER}" ${a.choice === OTHER ? 'checked' : ''}><span>Autre…<span class="why">Aucune option ne convient : dis-le dans la zone de texte.</span></span></label></div>` : ''}
     ${attachments(c.attachments)}
     ${c.blocks ? `<p class="blocks"><b>Débloque</b> : ${tx(c.blocks)}</p>` : ''}
     <p class="applied">${c.default === 'wait' ? '<b>Attend ta réponse</b> : rien n\'est appliqué sans elle.' : `<b>Sans réponse</b> : ${tx(c.applied) || 'l\'option recommandée.'}`}</p>
@@ -152,9 +205,9 @@ function cardEl(c) {
 function render() {
   const main = document.getElementById('main');
   main.innerHTML = '';
-  const shown = box.checked ? cards.filter((c) => isOpen(c, answers[c.id])) : cards;
+  const shown = visibleCards(cards, answers, { showAnswered: box.checked });
   if (!shown.length) {
-    main.innerHTML = cards.length ? '<p class="empty">Plus aucune réponse manquante. Décoche le filtre pour revoir toutes les cartes.</p>'
+    main.innerHTML = cards.length ? '<p class="empty">Plus rien à répondre. Coche « Voir les répondues » pour revoir les cartes.</p>'
       : '<p class="empty">Pas encore de question sur ce plan.</p>';
     return;
   }
@@ -171,10 +224,8 @@ function render() {
   answers = as;
   cards = Object.values(cs).sort((a, b) => (b.now ? 1 : 0) - (a.now ? 1 : 0) || (a.salvo ?? 0) - (b.salvo ?? 0)
     || (a.order ?? 99) - (b.order ?? 99) || a.id.localeCompare(b.id));
-  const open = count();
-  const r = remembered();
-  box.checked = r === null ? open > 0 : r === '1';
-  box.onchange = () => { remember(box.checked); render(); };
+  count();
+  box.onchange = render;
   render();
   if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
 })();

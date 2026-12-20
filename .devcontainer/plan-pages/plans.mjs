@@ -3,7 +3,7 @@
 // (wtf plan pages / wtf plans pages / wtf plan cards-check). Format : README.md.
 import fs from 'node:fs';
 import path from 'node:path';
-import { inline } from './render.mjs';
+import { inline, OTHER } from './render.mjs';
 
 export const PLANS_ROOT = path.resolve(process.env.PLANS_ROOT || '/workspace/plans');
 export const PORT = Number(process.env.PORT || 25002);
@@ -65,6 +65,7 @@ export function answersMarkdown(page) {
   const lines = ['# Réponses de Kev', '', `Copie lisible de ${path.basename(dir)}/ ; rien ne la relit.`, ''];
   for (const id of Object.keys(all).sort()) {
     const a = all[id];
+    if (a.choice === OTHER) { lines.push(`- **${id}** — ${a.label || ''} — **Ton choix** : Autre — « ${a.note} » (${a.answeredAt})`); continue; }
     const picked = a.choice ? ` → \`${a.choice}\`` : Array.isArray(a.choices) && a.choices.length ? ` → ${a.choices.map((x) => `\`${x}\``).join(', ')}` : '';
     lines.push(`- **${id}** — ${a.label || ''}${picked}${a.note ? ` — « ${a.note} »` : ''}${a.details?.text ? ` — plus de détail : ${a.details.text}` : ''} (${a.answeredAt})`);
   }

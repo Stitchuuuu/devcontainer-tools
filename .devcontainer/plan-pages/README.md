@@ -61,7 +61,7 @@ HTML fields are rendered as is (Markdown on a page with `"text": "markdown"`) ; 
 | `options` | `[{ id, label, why, rec?, mock?: { caption, html \| image } }]` — `rec` : the recommended one |
 | `recall` | `{ short, long, image?, link? }` — one line « Si tu te souviens : … » that unfolds into « Rappel » |
 | `today` | `{ caption, image?, html? }` — what exists now : a capture or a schema |
-| `attachments` | `[{ src, caption, crop? }]` — an image is shown, an `.html` (an `#anchor` allowed) is framed (`sandbox="allow-scripts"`, `crop: { y, h }` shows the band `h` px high from `y` px down, default 520) with « ouvrir en grand », anything else linked |
+| `attachments` | `[{ src, caption, crop? }]` — an image is shown, an `.html` (an `#anchor` allowed) is framed (`sandbox="allow-scripts"`, `crop: { y, h }` shows the band `h` px high from `y` px down, default 520) with « ouvrir dans un onglet », anything else linked |
 | `now: true` | in « À trancher maintenant », on top |
 | `section` / `salvo` | the heading (`section`, else « Salve N ») ; `order` sorts inside |
 | `default` | `rec` (unanswered = the recommendation, said by `applied`) or `wait` (nothing applied without an answer) |
@@ -72,6 +72,11 @@ other readers write there and the hub keeps : `choices` (a multi card : the
 list of ids ; dropped when a single `choice` is posted) and `details`
 (`{ at, text }`, a « plus de détail » request, kept when an answer is posted).
 `ANSWERS.md` prints both.
+
+A card with options also shows a last option « Autre… » (`choice: "_other"`, a reserved
+id : cards already use `other` for a real option) : ticking it focuses the card's note
+field, and « Envoyer » needs a text there (the text is the answer's `note`). `ANSWERS.md`
+prints it as `**Ton choix** : Autre — « <text> »`. It counts as answered.
 
 Answered = a choice, or a note on a card without options. Open = not
 answered, not `closed`, not `done`.
@@ -96,6 +101,22 @@ no `pages.json` entry needed (a page of its own named `suivi` wins). It reads
 
 Tests : `node --test .devcontainer/plan-pages/test/*.test.mjs` (a fixture
 plans folder, the hub on a free port).
+
+## The cards page : what leaves, what opens
+
+- Default view : only the cards to answer. Answered, `done` and `closed` cards are
+  hidden ; « Voir les répondues (N) » in the header shows them all (not remembered :
+  every load starts on the cards to answer). The header count is « N à répondre ».
+  A card with no option counts as answered once its note is sent.
+- « Envoyer » (or Cmd/Ctrl+Entrée) saves ; the card shows « Envoyé » for about 1.5 s,
+  then leaves and a 5 s « Annuler » line takes its place : it puts the card back and
+  posts the previous answer again. Typing a note also shows « Envoyer ».
+- An image of a card (attachment, `today`, option mock, recall, any `<img>`) opens in a
+  modal on click : close with a click beside it, Escape or ×
+  (visible on hover on desktop, always on touch) ; « ouvrir dans un onglet » opens it
+  in a new tab, as does the ↗ corner link of each image.
+- The decisions are pure functions of `render.mjs` (`visibleCards`, `undoBody`,
+  `wireLightbox`, `imageClick`), tested in `test/engine.test.mjs`.
 
 ## cards-check
 

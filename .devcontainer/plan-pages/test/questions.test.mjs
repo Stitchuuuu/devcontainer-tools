@@ -23,6 +23,7 @@ const json = (rel, o) => write(rel, JSON.stringify(o));
 json('p/pages.json', [{ id: 'questions', title: 'Q', kind: 'questions', dir: 'questions', text: 'markdown' }]);
 json('p/questions/cards/sAK-home.json', { id: 'sAK-home', title: 'Home', options: [{ id: 'a' }, { id: 'b' }] });
 json('p/questions/cards/multi.json', { id: 'multi', title: 'Many', multi: true, options: [{ id: 'a' }, { id: 'b' }] });
+json('p/questions/answers/oth.json', { v: 1, id: 'oth', choice: '_other', note: 'mon idée', label: 'Ou autre', answeredAt: 'x', via: 'page' });
 json('p/questions/answers/multi.json', { v: 1, id: 'multi', choice: null, choices: ['a', 'b'], note: '', label: 'Many', answeredAt: 'x', via: 'answers.json' });
 json('p/questions/answers/sAK-home.json', { v: 1, id: 'sAK-home', choice: 'a', note: 'n', label: 'Home', answeredAt: 'x', via: 'answers.json',
   details: { at: 't', text: 'more please' }, choices: ['a'] });
@@ -69,7 +70,7 @@ test('attachments : an .html is framed with its crop, an image shown, the rest l
   ]);
   assert.match(html, /<iframe sandbox="allow-scripts"[^>]*src="pictures\/idle\.html#top"[^>]*margin-top:-20px/);
   assert.match(html, /height:470px/);
-  assert.match(html, /ouvrir en grand/);
+  assert.match(html, /ouvrir dans un onglet/);
   assert.match(html, /<img src="files\/a\.png"/);
   assert.match(html, /<a href="vscode:\/\/file\/workspace\/x\.md:3"/);
 });
@@ -78,6 +79,12 @@ test('answersMarkdown : a choices array and a details request are printed', () =
   const md = answersMarkdown(readPlan(path.join(ROOT, 'p'), ROOT).pages[0]);
   assert.match(md, /\*\*multi\*\* — Many → `a`, `b`/);
   assert.match(md, /plus de détail : more please/);
+});
+
+test('answersMarkdown : an « Autre » answer reads plainly, with its text', () => {
+  const md = answersMarkdown(readPlan(path.join(ROOT, 'p'), ROOT).pages[0]);
+  assert.match(md, /\*\*oth\*\* — Ou autre — \*\*Ton choix\*\* : Autre — « mon idée »/);
+  assert.doesNotMatch(md, /_other/);
 });
 
 test('checkCard : on a Markdown page a Markdown link counts as a link', () => {
