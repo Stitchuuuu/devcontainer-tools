@@ -258,6 +258,7 @@ function phasesOf(planDir, options) {
 		console.log(JSON.stringify({ entries }, null, '\t'))
 		return 0
 	}
+	if (data.kind) console.log(`kind       ${data.kind}`)
 	for (const e of entries) {
 		let detail = e.skip || (e.declared === false ? 'non déclarée' : (e.cards || []).map((c) => c.id).join(', '))
 		if (e.holds?.length) detail += ` — holds ${e.holds.join(', ')}`

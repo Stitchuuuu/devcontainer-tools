@@ -12,6 +12,12 @@ export const FILE = 'phases.json'
 export const PHASE_IDS = PHASES.map((p) => p.id)
 export const KINDS = ['plan', 'rules', 'design', 'stack', 'mockup', 'flow', 'capture', 'changes', 'target']
 
+// The kinds of work a plan names in `kind` : vigIA's src/phases/steps.defaults.json holds
+// each one's default steps (vigIA's tests check this list equals that file's). plan-design
+// reads and keeps `kind`, `steps` and `includes` ; it never computes a step.
+export const WORK_KINDS = ['feature', 'fix', 'app', 'release', 'research', 'refactor', 'restyle', 'rules']
+const SLUG = /^[a-z0-9][a-z0-9-]*$/
+
 // What each phase holds when the file says nothing : the start, the rows its
 // `holds` names, the close of the orchestration, or nothing.
 export const BLOCKS = { predesign: 'start', mockups: 'rows', flow: 'rows', final: 'none', test: 'close' }
@@ -83,13 +89,48 @@ export function rootOf(planDir) {
 }
 
 /**
+ * Why the `steps` and `includes` of a phases.json are not lists of steps and of included
+ * plans or rows, or '' when they are
+ * @param {any} data
+ * @returns {string}
+ */
+function stepsProblem(data) {
+	const { steps, includes } = data
+	if (steps !== undefined) {
+		if (!Array.isArray(steps)) return 'steps is not a list'
+		const ids = []
+		for (let i = 0; i < steps.length; i++) {
+			const { id, label } = steps[i] ?? {}
+			const named = typeof label === 'string' || (typeof label?.fr === 'string' && typeof label?.en === 'string')
+			if (typeof id !== 'string' || !SLUG.test(id) || !named) return `steps[${i}] : each is { id: <slug>, label }`
+			if (ids.includes(id)) return `steps[${i}] : a second step « ${id} »`
+			ids.push(id)
+		}
+	}
+	if (includes !== undefined) {
+		if (!Array.isArray(includes)) return 'includes is not a list'
+		for (let i = 0; i < includes.length; i++) {
+			const { plan, row } = includes[i] ?? {}
+			if ((typeof plan === 'string') === (typeof row === 'string'))
+				return `includes[${i}] : each is { plan } or { row }`
+		}
+	}
+	return ''
+}
+
+/**
  * Why a phases.json value is not one, or '' when it is
  * @param {any} data
  * @returns {string}
  */
 export function problemOf(data) {
 	if (!data || typeof data !== 'object' || Array.isArray(data)) return 'not a JSON object'
-	if (data.v !== 1) return `v is ${JSON.stringify(data.v)}, not 1`
+	// A file written after the pre-phase proposal may say `v: 2` : the same shape.
+	if (data.v !== 1 && data.v !== 2) return `v is ${JSON.stringify(data.v)}, not 1`
+	if (data.kind !== undefined && !WORK_KINDS.includes(data.kind))
+		return `kind « ${data.kind} » is not one of ${WORK_KINDS.join(', ')}`
+	const stepProblem = stepsProblem(data)
+	if (stepProblem) return stepProblem
 	if (data.blocks !== undefined) {
 		if (!data.blocks || typeof data.blocks !== 'object') return 'blocks is not an object'
 		for (const phase in data.blocks) {
@@ -151,30 +192,36 @@ export function readPhases(planDir) {
 	return { file, data }
 }
 
+// The fields of an entry plan-design knows, in the file's order ; any other one is kept after them.
+const ENTRY_KEYS = ['phase', 'row', 'cards', 'documents', 'skip', 'holds', 'target', 'addedAt', 'by']
+
 /**
- * An entry with its fields in the file's order, the empty ones left out
+ * An entry with its fields in the file's order, the empty ones left out, the fields
+ * plan-design does not know (vigIA's `step`…) kept after them as they were
  * @param {Entry} e
  * @returns {Entry}
  */
 function tidy(e) {
 	const out = { phase: e.phase, row: e.row ?? null }
-	for (const key of ['cards', 'documents', 'skip', 'holds', 'target', 'addedAt', 'by']) {
+	for (const key of ENTRY_KEYS.slice(2)) {
 		const value = e[key]
 		if (value === undefined || (Array.isArray(value) && !value.length && key !== 'cards')) continue
 		if (key === 'cards' && (!value.length || e.skip)) continue
 		out[key] = value
 	}
+	for (const key in e) if (!ENTRY_KEYS.includes(key) && e[key] !== undefined) out[key] = e[key]
 	return out
 }
 
 /**
- * Write phases.json in one step (a temp file renamed), so a reader never sees half of it
+ * Write phases.json in one step (a temp file renamed), so a reader never sees half of it ;
+ * every top-level field is kept where it was (`kind`, `steps`, `includes`, one it does not know)
  * @param {string} file
  * @param {{v: 1, entries: Entry[]}} data
  */
 export function writePhases(file, data) {
 	const temp = `${file}.${process.pid}.tmp`
-	const out = { v: 1, ...(data.blocks ? { blocks: data.blocks } : {}), entries: data.entries.map(tidy) }
+	const out = { v: 1, ...data, entries: data.entries.map(tidy) }
 	fs.writeFileSync(temp, `${JSON.stringify(out, null, '\t')}\n`)
 	fs.renameSync(temp, file)
 }

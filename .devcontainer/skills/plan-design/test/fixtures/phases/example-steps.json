@@ -1,0 +1,174 @@
+{
+	"v": 1,
+	"kind": "release",
+	"includes": [
+		{
+			"plan": "demo/feature"
+		},
+		{
+			"row": "3"
+		}
+	],
+	"steps": [
+		{
+			"id": "bilan",
+			"label": {
+				"fr": "Bilan",
+				"en": "Summary"
+			},
+			"kind": "design",
+			"validates": [
+				"predesign"
+			]
+		},
+		{
+			"id": "ask",
+			"label": {
+				"fr": "Questions",
+				"en": "Questions"
+			},
+			"kind": "ask",
+			"salvo": "avant"
+		},
+		{
+			"id": "test",
+			"label": {
+				"fr": "Test",
+				"en": "Test"
+			},
+			"kind": "test",
+			"validates": [
+				"test"
+			]
+		},
+		{
+			"id": "notes",
+			"label": {
+				"fr": "Texte",
+				"en": "Notes"
+			},
+			"kind": "review"
+		},
+		{
+			"id": "notes-en",
+			"label": "Notes en anglais",
+			"kind": "extra",
+			"addedBy": "kev",
+			"addedAt": "2026-12-20T22:00:00.000Z"
+		},
+		{
+			"id": "discord",
+			"label": {
+				"fr": "Discord",
+				"en": "Discord"
+			},
+			"kind": "review",
+			"skip": "pas de serveur Discord"
+		},
+		{
+			"id": "choice",
+			"label": {
+				"fr": "Choix",
+				"en": "Choice"
+			},
+			"kind": "ask"
+		},
+		{
+			"id": "done",
+			"label": {
+				"fr": "Livré",
+				"en": "Delivered"
+			},
+			"kind": "done"
+		}
+	],
+	"entries": [
+		{
+			"phase": "predesign",
+			"row": null,
+			"cards": [
+				{
+					"id": "rules",
+					"in": "validation"
+				},
+				{
+					"id": "scope",
+					"in": "validation"
+				}
+			],
+			"documents": [
+				{
+					"kind": "stack",
+					"src": "apps/demo/docs/STACK.md",
+					"label": "La pile"
+				}
+			],
+			"addedAt": "2026-12-20T20:00:00.000Z",
+			"by": "plan-design"
+		},
+		{
+			"phase": "mockups",
+			"row": null,
+			"cards": [
+				{
+					"id": "piece-12",
+					"in": "validation"
+				}
+			],
+			"documents": [
+				{
+					"kind": "mockup",
+					"src": "plans/demo/design/mockups/home.html",
+					"label": "L'accueil"
+				}
+			],
+			"holds": [
+				"3"
+			],
+			"addedAt": "2026-12-20T20:00:00.000Z",
+			"by": "plan-design"
+		},
+		{
+			"phase": "flow",
+			"row": null,
+			"skip": "une seule étape pour Kev",
+			"addedAt": "2026-12-20T20:00:00.000Z",
+			"by": "plan-design"
+		},
+		{
+			"phase": "final",
+			"row": "3",
+			"cards": [
+				{
+					"id": "3-final",
+					"in": "questions"
+				}
+			],
+			"documents": [
+				{
+					"kind": "capture",
+					"src": "plans/demo/reports/session-3-home-1280.png",
+					"label": "L'accueil, 1280"
+				}
+			],
+			"addedAt": "2026-12-20T21:00:00.000Z",
+			"by": "session 3"
+		},
+		{
+			"phase": "test",
+			"row": "3",
+			"cards": [
+				{
+					"id": "3-final",
+					"in": "questions"
+				}
+			],
+			"target": "home",
+			"addedAt": "2026-12-20T21:00:00.000Z",
+			"by": "session 3",
+			"step": "test",
+			"seenBy": "a field plan-design does not know"
+		}
+	],
+	"notes": "a top-level field plan-design does not know"
+}

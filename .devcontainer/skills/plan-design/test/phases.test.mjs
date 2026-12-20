@@ -10,11 +10,12 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { entryState } from '../phases.mjs'
+import { entryState, problemOf } from '../phases.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const CLI = path.join(HERE, '..', 'plan-design.mjs')
 const EXAMPLE = path.join(HERE, 'fixtures', 'phases', 'example.json')
+const STEPS = path.join(HERE, 'fixtures', 'phases', 'example-steps.json')
 const CLEAN = fs.readFileSync(path.join(HERE, 'fixtures', 'clean.md'), 'utf8')
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'plan-design-phases-'))
 const PAGES = path.join(TMP, 'pages')
@@ -289,4 +290,67 @@ test('page twice keeps an attached document and an entry of row 3 : merge, never
 	assert.equal(of('final', '3').by, 'session 3')
 	assert.equal(of('test', '3').target, 'home')
 	assert.equal(entries.length, 5)
+})
+
+/**
+ * A plan folder TMP/<name>/plans/demo, its phases.json the example with a kind and its steps
+ * @param {string} name
+ * @returns {string}
+ */
+function withSteps(name) {
+	const dir = path.join(TMP, name, 'plans', 'demo')
+	fs.mkdirSync(dir, { recursive: true })
+	fs.copyFileSync(STEPS, path.join(dir, 'phases.json'))
+	return dir
+}
+
+/**
+ * The text of a phases.json from its `"kind"` key up to its `"entries"` key : the kind, the
+ * batch and the steps, as written
+ * @param {string} dir
+ * @returns {string}
+ */
+function stepsText(dir) {
+	const text = fs.readFileSync(path.join(dir, 'phases.json'), 'utf8')
+	return text.slice(text.indexOf('\t"kind"'), text.indexOf('\t"entries"'))
+}
+
+test('a phases.json with a kind, steps and a batch is read ; a bad kind or a step id twice is refused', () => {
+	const data = JSON.parse(fs.readFileSync(STEPS, 'utf8'))
+	assert.equal(problemOf(data), '')
+	assert.equal(problemOf({ ...data, v: 2 }), '', 'a v: 2 file is the same shape')
+	assert.match(problemOf({ ...data, kind: 'poster' }), /^kind « poster » is not one of feature, fix, app, release/)
+	const twice = { ...data, steps: [...data.steps, data.steps[0]] }
+	assert.equal(problemOf(twice), 'steps[8] : a second step « bilan »')
+	assert.equal(
+		problemOf({ ...data, steps: [{ id: 'Bad Id', label: 'x' }] }),
+		'steps[0] : each is { id: <slug>, label }',
+	)
+	assert.equal(problemOf({ ...data, includes: [{ plan: 1 }] }), 'includes[0] : each is { plan } or { row }')
+})
+
+test('attach and page keep the kind, the batch, the steps and every field they do not know', () => {
+	const dir = withSteps('keep')
+	const before = stepsText(dir)
+	assert.ok(before.includes('"notes-en"'), 'the fixture carries an added step')
+	fs.mkdirSync(path.join(dir, 'design', 'mockups'), { recursive: true })
+	fs.writeFileSync(path.join(dir, 'design', 'DESIGN.md'), CLEAN)
+	fs.writeFileSync(path.join(dir, 'design', 'mockups', 'add.html'), '<p>add</p>')
+	const src = 'plans/demo/design/mockups/add.html'
+	const out = run(['attach', dir, '--phase', 'mockups', '--kind', 'mockup', '--src', src, '--label', 'Ajout'])
+	assert.equal(out.status, 0, out.stderr)
+	assert.equal(stepsText(dir), before, 'attach')
+	assert.equal(run(['page', dir, '--pages', PAGES]).status, 0)
+	assert.equal(stepsText(dir), before, 'page')
+	const data = JSON.parse(fs.readFileSync(path.join(dir, 'phases.json'), 'utf8'))
+	assert.equal(data.notes, 'a top-level field plan-design does not know')
+	const test5 = data.entries.find((e) => e.phase === 'test')
+	assert.deepEqual([test5.step, test5.seenBy], ['test', 'a field plan-design does not know'])
+})
+
+test('phases prints the kind on its first line when the file names one', () => {
+	const { status, lines } = run(['phases', withSteps('kind')])
+	assert.equal(status, 0)
+	assert.equal(lines[0], 'kind       release')
+	assert.equal(lines[1], 'predesign  plan  shown  rules, scope')
 })

@@ -160,6 +160,15 @@ manual way** : `wtf plan phases`, `wtf plan attach …` from the plan folder, or
 by hand following the example — a hand edit in the same second as a `page` or an `attach` can be
 lost.
 
+**The steps by kind of work** sit beside the five phases : `kind` (`feature fix app release
+research refactor restyle rules`), `steps` (a plan's own list : one added, one skipped with its
+reason, one moved) and `includes` (what a release wraps). vigIA owns them — its
+`src/phases/steps.defaults.json` holds each kind's default steps, `vigia steps add | skip | move |
+kind` writes them, `vigia steps <plan>` shows each one's state ; `v` stays `1`. plan-design checks
+their shape, never computes a step, and **keeps them** : `page` and `attach` write back every
+top-level field and every entry field they do not know (an entry's `step`), as they were.
+`phases` prints the kind on its first line.
+
 ## Who draws what
 
 | Piece | Made with |
