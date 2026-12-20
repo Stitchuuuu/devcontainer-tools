@@ -98,16 +98,67 @@ validation page ; a text-only plan (bugfix, ops) skips it.
 node $PD page <plan-dir>                      # writes design/validation/, prints the address
 node $PD approved <plan-dir>                  # exit 0 only when Kev approved
 node $PD done <plan-dir> <card-id> "<what>"   # after a change : the card shows « Fait »
+node $PD phases <plan-dir> [--for start|close|row:<id>] [--json]   # each phase and its state
+node $PD attach <plan-dir> --phase <p> [--row <id>] --kind <k> --src <path|url> --label "<text>"
 ```
 
-`page` refuses a plan the check refuses. It writes the cards in order — the pick (every `out`
-line tickable « je la veux »), one card per visual piece with its picture (`ok` / `à changer` /
-`question`), the scope (`ok` / `en rentrer une`), « go » — the server stub under
-`apps/cours-kevledev/.tmp/<plan>-design/` and the address in the plan's `wtf plan pages`.
-`approved` prints one line per blocking card : a card on « à changer » or « question », a scope
-to widen, a piece ticked in or out that is not settled in `DESIGN.md`, « go » not ticked. After a
-change, `done` fills the card's « Fait » and Kev re-validates on the same page. Then hand over to
+`page` refuses a plan the check refuses. It writes the cards **by phase**, under a strip of the
+five phases (the last two dashed : they come during the orchestration, on the questions page) :
+
+- **1 · Pré-conception** — the pick (every `out` line tickable « je la veux »), **Les règles du
+  projet** (`rules` : piece 17 and the app's `docs/dev/rules/` pages), **Comment c'est conçu**
+  (`solution` : pieces 5 and 9, a link to the cards of 4, 6, 7), the visual pieces 4, 6, 7, 13,
+  **La pile et où est quoi** (`stack` : pieces 14 and 15, else the app's `STACK.md` / `WHERE.md`),
+  the scope (`ok` / `en rentrer une`). A card with no source is not made ; the three new ones are
+  marked « nouveau » until answered. The app's docs folder is the one `DESIGN.md` links (`init --docs`).
+- **2 · Maquettes** — pieces 10, 11, 12 ; **3 · Parcours** — piece 8. A phase with no card says
+  « sans objet » and why.
+- then « go ».
+
+It also writes the server stub under `apps/cours-kevledev/.tmp/<plan>-design/`, the address in the
+plan's `wtf plan pages`, and the plan-level entries of `<plan>/phases.json` (below). `approved`
+(the same as `phases --for start`) prints one line per card that holds the start : a card **of
+phase 1** on « à changer » or « question », a scope to widen, a piece ticked in or out that is not
+settled in `DESIGN.md`, « go » not ticked. A mockup or flow card on « à changer » does not hold
+« go » : it holds the rows its entry names in `holds` (`phases --for row:<id>`). After a change,
+`done` fills the card's « Fait » and Kev re-validates on the same page. Then hand over to
 `/prepare-plan`.
+
+## The phases and their record
+
+| Phase | Its pieces, its cards | What it holds (`blocks`) |
+|---|---|---|
+| `predesign` Pré-conception | every piece but 8, 10, 11, 12 ; `pick`, `rules`, `solution`, `stack`, `scope` | `start` : « go » |
+| `mockups` Maquettes | 10, 11, 12 | `rows` : the rows of its `holds` |
+| `flow` Parcours | 8 | `rows` : the rows of its `holds` |
+| `final` Affichage final | a row's « à juger » card, questions page | `none` |
+| `test` Vrai test | the same card | `close` : the end of the orchestration |
+
+`<plan>/phases.json` records what each phase declared — never a verdict, which is read from the
+answers by card id (the validation page's `design/validation/answers.json` and `done.json`, the
+questions page's `questions/answers/<id>.json` or `questions/answers.json`). Its states :
+`skipped` sans objet · `to-prepare` à préparer · `shown` montrée · `to-change` à changer ·
+`redone` refaite, à revalider · `ok` ; the picture : `plans/vigia/cadrage/proposals/validation-gates/phase-states.fr@2x.png`
+(the workspace's plans folder, not versioned).
+
+```json
+{ "v": 1, "entries": [
+	{ "phase": "mockups", "row": null, "cards": [{ "id": "piece-12", "in": "validation" }],
+	  "documents": [{ "kind": "mockup", "src": "plans/demo/design/mockups/home.html", "label": "L'accueil" }],
+	  "holds": ["3"], "addedAt": "2026-12-20T20:00:00.000Z", "by": "plan-design" },
+	{ "phase": "flow", "row": null, "skip": "une seule étape pour Kev" }
+] }
+```
+
+An entry is keyed by `(phase, row)` (`row` null : the whole plan). A document's `kind` is one of
+`plan rules design stack mockup flow capture changes target`, its `src` a path from the repository
+root or an `http(s)://` address — the plan's attachments, which grow as it goes ; the card of
+that phase shows them at its next load. `page` rewrites only its own cards and adds its documents ;
+`attach` adds one document (the same `src` twice is one) ; both write in one step. `holds` is
+written by hand or by the session that plans the rows. **Every gesture has its command and its
+manual way** : `wtf plan phases`, `wtf plan attach …` from the plan folder, or edit `phases.json`
+by hand following the example — a hand edit in the same second as a `page` or an `attach` can be
+lost.
 
 ## Who draws what
 
@@ -126,8 +177,9 @@ picture is an HTML / inline SVG page, and `.excalidraw` keeps the plain technica
 
 ## Files
 
-- `catalogue.mjs` — the 26 pieces (`name`, and `nameFr` shown on the validation page), the default of each per type, the 13 facts
+- `catalogue.mjs` — the 26 pieces (`name`, `nameFr` shown on the validation page, `phase`), the five `PHASES`, the default of each per type, the 13 facts
 - `pick.mjs` — the pick rule ; `check.mjs` — the closing check ; `plan-design.mjs` — the commands
 - `templates/DESIGN.md`, `templates/pieces/NN-<piece>.md` — what `init` writes
 - `validation.mjs` — the page's cards and the reading of the answers ; `templates/validation/` — the page `page` copies
+- `phases.mjs` — `<plan>/phases.json` : read, checked, merged, written, and the state of each entry
 - `test/` — `node --test` from this folder

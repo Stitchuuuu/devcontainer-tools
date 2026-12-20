@@ -1,0 +1,10 @@
+{
+	"v": 1,
+	"entries": [
+		{ "phase": "predesign", "row": null, "cards": [{ "id": "rules", "in": "validation" }, { "id": "scope", "in": "validation" }], "documents": [{ "kind": "stack", "src": "apps/demo/docs/STACK.md", "label": "La pile" }], "addedAt": "2026-12-20T20:00:00.000Z", "by": "plan-design" },
+		{ "phase": "mockups", "row": null, "cards": [{ "id": "piece-12", "in": "validation" }], "documents": [{ "kind": "mockup", "src": "plans/demo/design/mockups/home.html", "label": "L'accueil" }], "holds": ["3"], "addedAt": "2026-12-20T20:00:00.000Z", "by": "plan-design" },
+		{ "phase": "flow", "row": null, "skip": "une seule étape pour Kev", "addedAt": "2026-12-20T20:00:00.000Z", "by": "plan-design" },
+		{ "phase": "final", "row": "3", "cards": [{ "id": "3-final", "in": "questions" }], "documents": [{ "kind": "capture", "src": "plans/demo/reports/session-3-home-1280.png", "label": "L'accueil, 1280" }], "addedAt": "2026-12-20T21:00:00.000Z", "by": "session 3" },
+		{ "phase": "test", "row": "3", "cards": [{ "id": "3-final", "in": "questions" }], "target": "home", "addedAt": "2026-12-20T21:00:00.000Z", "by": "session 3" }
+	]
+}

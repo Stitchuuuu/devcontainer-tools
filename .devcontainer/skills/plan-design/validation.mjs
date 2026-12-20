@@ -3,12 +3,14 @@
 // questions page of the review server (port 25100) ; templates/validation/ is
 // the skill's copy of it.
 //
-// One answers file, one rule : a plan is approved when no card is on « à changer »
-// or « question », every piece Kev ticked in or out is settled, and « go » is ticked.
+// One answers file, one rule : a plan is approved when no card of phase 1
+// (Pré-conception) is on « à changer » or « question », every piece Kev ticked
+// in or out is settled, and « go » is ticked. A card of the mockups or the flow
+// holds only the rows its entry of phases.json names (`plan-design.mjs phases`).
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { PIECES, VISUAL } from './catalogue.mjs'
+import { PHASES, PIECES, PROMOTED, VISUAL } from './catalogue.mjs'
 
 export const REVIEW_APP = '/workspace/apps/cours-kevledev'
 export const PAGES = path.join(REVIEW_APP, '.tmp')
@@ -40,7 +42,32 @@ const BLOCKING = { change: 'à changer', question: 'question', 'move-in': 'en re
  * @property {{src: string, caption: string}} [picture]
  * @property {string[]} [files]  The paths, relative to design/, the page may serve for this card
  * @property {string} applied
+ * @property {string} phase  The phase the card validates (catalogue's PHASES)
+ * @property {boolean} [isNew]  A card the page marks « nouveau » until it is answered
+ * @property {{kind: string, src: string, label: string}[]} [documents]  Found by the page, `src` from the repository root
+ * @property {string[]} [kinds]  The kinds of phases.json documents shown on this card
+ * @property {string[]} [own]  The card's own links, from the repository root : never listed twice
+ * @property {Object<string, string>} [links]  The label of each of `files`
  */
+
+/**
+ * @typedef {object} Context  Where a plan lives, for the cards that link outside design/
+ * @property {string} [planDir]
+ * @property {string} [root]  The repository root, the base of a document's `src`
+ * @property {{entries: import('./phases.mjs').Entry[]}|null} [phases]
+ */
+
+// The kinds of phases.json documents each card shows, and the kind of the files a card links.
+const SHOWS = {
+	rules: ['rules'],
+	solution: ['design'],
+	stack: ['stack'],
+	'piece-8': ['flow'],
+	'piece-10': ['mockup'],
+	'piece-12': ['mockup'],
+}
+const KIND_OF = { rules: 'rules', solution: 'design', stack: 'stack', 'piece-8': 'flow' }
+const NOT_DOWN = 'Rien ne bloque : si tu approuves le plan (« go »), la pièce part telle quelle.'
 
 /**
  * `<`, `>` and `&` of a DESIGN.md text outside its code spans, so a `<plan>`
@@ -74,21 +101,113 @@ export function planSlug(planDir) {
  * One section's lines as card text : links into design/ go through the page's
  * `file/` route, and the files they name are listed for it
  * @param {{text: string}[]} body
- * @returns {{text: string, files: string[], picture?: {src: string, caption: string}}}
+ * @returns {{text: string, files: string[], labels: Object<string, string>, picture?: {src: string, caption: string}}}
  */
 function sectionText(body) {
 	const files = []
+	const labels = {}
 	let picture
 	const lines = body.map(({ text }) =>
 		escape(text).replace(LINK, (whole, label, target) => {
 			if (/^[a-z]+:|^#|^\//i.test(target)) return whole
 			const src = encodeURIComponent(target)
 			if (!files.includes(target)) files.push(target)
+			labels[target] ??= label || path.basename(target)
 			if (!picture && PICTURE.test(target)) picture = { src, caption: label || target }
 			return `[${label}](file/${src})`
 		}),
 	)
-	return { text: lines.join('<br>'), files, picture }
+	return { text: lines.join('<br>'), files, labels, picture }
+}
+
+/**
+ * The app's docs folder, from the first link of DESIGN.md to a page that outlives the plan
+ * @param {import('./check.mjs').Design} design
+ * @param {string} designDir
+ * @returns {string}  '' when no section links one
+ */
+function docsOf(design, designDir) {
+	const pages = Object.values(PROMOTED)
+	for (const id in design.sections)
+		for (const { text } of design.sections[id].body)
+			for (const [, , target] of text.matchAll(LINK))
+				if (!/^[a-z]+:|^#|^\//i.test(target) && pages.includes(path.basename(target)))
+					return path.dirname(path.resolve(designDir, target))
+	return ''
+}
+
+/**
+ * The app's rule pages, each in French when it has a twin
+ * @param {string} docs
+ * @returns {string[]}  Absolute paths
+ */
+function rulePages(docs) {
+	const dir = path.join(docs, 'dev', 'rules')
+	if (!docs || !fs.existsSync(dir)) return []
+	const names = fs.readdirSync(dir)
+	return names
+		.filter((n) => n.endsWith('.md') && !n.endsWith('.fr.md'))
+		.sort()
+		.map((n) => path.join(dir, names.includes(n.replace(/\.md$/, '.fr.md')) ? n.replace(/\.md$/, '.fr.md') : n))
+}
+
+/**
+ * The plan-level documents of one phase in phases.json, of the kinds a card shows
+ * @param {Context} context
+ * @param {string} phase
+ * @param {string[]} kinds
+ * @returns {{kind: string, src: string, label: string}[]}
+ */
+function attached(context, phase, kinds) {
+	const entry = context.phases?.entries.find((e) => e.phase === phase && e.row === null)
+	return (entry?.documents || []).filter((d) => kinds.includes(d.kind))
+}
+
+/**
+ * A text card of phase 1 with verdicts, its sources folded in ; null when it has none
+ * @param {{id: string, title: string, intro: string, parts: {text: string}[][], found: string[], context: Context, design: string, root: string}} spec
+ * @returns {Card|null}
+ */
+function textCard(spec) {
+	const { id, title, intro, parts, found, context, design, root } = spec
+	const docs = found.map((file) => ({
+		kind: KIND_OF[id],
+		src: path.relative(root, file).split(path.sep).join('/'),
+		label: path.basename(file),
+	}))
+	const live = attached(context, 'predesign', SHOWS[id])
+	const texts = parts.map((body) => sectionText(body)).filter((t) => t.text)
+	if (!texts.length && !docs.length && !live.length) return null
+	const files = texts.flatMap((t) => t.files)
+	const links = Object.assign({}, ...texts.map((t) => t.labels))
+	const text = texts.map((t) => t.text).join('<br><br>')
+	const joined = docs.length || live.length ? '<br><br>Les documents sont joints ci-dessous.' : ''
+	return {
+		id,
+		from: 'Pré-conception',
+		title,
+		context: `${intro}${text ? `<br><br>${text}` : ''}${joined}`,
+		options: VERDICTS,
+		files,
+		applied: NOT_DOWN,
+		phase: 'predesign',
+		isNew: true,
+		documents: docs,
+		kinds: SHOWS[id],
+		own: ownOf(files, design, root),
+		links,
+	}
+}
+
+/**
+ * A card's own links, from the repository root
+ * @param {string[]} files  Relative to design/
+ * @param {string} design  The design folder
+ * @param {string} root
+ * @returns {string[]}
+ */
+function ownOf(files, design, root) {
+	return files.map((f) => path.relative(root, path.resolve(design, f)).split(path.sep).join('/'))
 }
 
 /**
@@ -106,92 +225,171 @@ function items(body = []) {
 }
 
 /**
- * The cards of a plan, in the page's order : the pick, one per visual piece
- * picked in, the scope, go
+ * The cards of a plan, in the page's order : phase 1 — the pick, the rules, the
+ * solution, its visual pieces, the stack, the scope — then the mockups, the
+ * flow, and go. A card with nothing to show is not made.
  * @param {import('./check.mjs').Design} design
+ * @param {Context} [context]  Without it, nothing outside DESIGN.md is read
  * @returns {Card[]}
  */
-export function buildCards(design) {
+export function buildCards(design, context = {}) {
 	const { rows, sections, types } = design
+	const planDir = context.planDir ? path.resolve(context.planDir) : ''
+	const root = context.root || planDir
+	const designDir = planDir ? path.join(planDir, 'design') : ''
+	const docs = planDir ? docsOf(design, designDir) : ''
 	const kind = types.length ? types.join(' + ') : 'non dit'
 	const inCount = rows.filter((r) => r.pick === 'in').length
-	const cards = [
-		{
-			id: 'pick',
-			from: 'Les pièces du plan',
-			title: 'Ce qui est dans le plan, ce qui n’y est pas',
-			context: `Plan de type **${escape(kind)}**. Les ${inCount} pièces cochées sont dans le plan ; les autres en sont sorties, chacune avec sa raison. **Coche une pièce sortie si tu la veux** : elle sera faite avant l’approbation. Décoche une pièce dont tu ne veux pas.`,
-			multi: true,
-			options: rows.map(({ id, pick, why }) => {
-				const name = escape(PIECES[id - 1].nameFr)
-				const into = pick === 'in'
-				const label = into ? `**${id} · ${name}**` : `**${id} · ${name}** — hors du plan, coche : je la veux`
-				return { id: `p${id}`, pre: into, label, why: escape(why) }
-			}),
-			applied: 'Le plan garde ces pièces telles quelles.',
-		},
-	]
+	/** A visual or text piece picked in, with its section */
+	const picked = (id) => rows.some((r) => r.id === id && r.pick === 'in') && sections[id]
+	/** The sections of some pieces picked in, each under its number and name */
+	const bodies = (...ids) =>
+		ids.filter(picked).map((id) => [{ text: `**${id} · ${PIECES[id - 1].nameFr}**` }, ...sections[id].body])
+	const spec = { context, design: designDir, root }
+	const pick = {
+		id: 'pick',
+		from: 'Les pièces du plan',
+		title: 'Ce qui est dans le plan, ce qui n’y est pas',
+		context: `Plan de type **${escape(kind)}**. Les ${inCount} pièces cochées sont dans le plan ; les autres en sont sorties, chacune avec sa raison. **Coche une pièce sortie si tu la veux** : elle sera faite avant l’approbation. Décoche une pièce dont tu ne veux pas.`,
+		multi: true,
+		options: rows.map(({ id, pick, why }) => {
+			const name = escape(PIECES[id - 1].nameFr)
+			const into = pick === 'in'
+			const label = into ? `**${id} · ${name}**` : `**${id} · ${name}** — hors du plan, coche : je la veux`
+			return { id: `p${id}`, pre: into, label, why: escape(why) }
+		}),
+		applied: 'Le plan garde ces pièces telles quelles.',
+		phase: 'predesign',
+	}
+	const pieces = { predesign: [], mockups: [], flow: [] }
 	for (const id of VISUAL) {
-		const row = rows.find((r) => r.id === id)
-		const section = sections[id]
-		if (!row || row.pick !== 'in' || !section) continue
-		const { text, files, picture } = sectionText(section.body)
+		if (!picked(id)) continue
+		const { text, files, labels, picture } = sectionText(sections[id].body)
+		const cardId = `piece-${id}`
 		const card = {
-			id: `piece-${id}`,
+			id: cardId,
 			from: 'Les images du plan',
 			title: `${id} · ${escape(PIECES[id - 1].nameFr)}`,
 			context: text || 'Rien d’écrit sous cette pièce.',
 			options: VERDICTS,
 			files,
-			applied: 'Rien ne bloque : si tu approuves le plan (« go »), la pièce part telle quelle.',
+			applied: NOT_DOWN,
+			phase: PIECES[id - 1].phase,
 		}
 		if (picture) card.picture = picture
-		cards.push(card)
+		if (planDir) {
+			card.own = ownOf(files, designDir, root)
+			card.links = labels
+			if (SHOWS[cardId]) card.kinds = SHOWS[cardId]
+		}
+		pieces[card.phase].push(card)
 	}
+	const seeAlso = [4, 6, 7].filter(picked).map((id) => `[${id} · ${escape(PIECES[id - 1].nameFr)}](#piece-${id})`)
+	const rules = textCard({
+		...spec,
+		id: 'rules',
+		title: 'Les règles du projet',
+		intro:
+			'Les règles que le code de ce plan devra suivre, vérifiées par un programme avant chaque commit, et les dérogations prévues.',
+		parts: bodies(17),
+		found: rulePages(docs),
+	})
+	const solution = textCard({
+		...spec,
+		id: 'solution',
+		title: 'Comment c’est conçu',
+		intro: `La solution en clair et ce que l’extérieur en voit${seeAlso.length ? ` ; les images ont leur carte : ${seeAlso.join(' · ')}` : ''}.`,
+		parts: bodies(5, 9),
+		found: [],
+	})
+	const stackFiles = picked(14) || picked(15) || !docs ? [] : ['STACK.md', 'WHERE.md'].map((n) => path.join(docs, n))
+	const stack = textCard({
+		...spec,
+		id: 'stack',
+		title: 'La pile et où est quoi',
+		intro: 'Chaque brique avec sa version et sa raison, et l’organisation des fichiers.',
+		parts: bodies(14, 15),
+		found: stackFiles.filter((f) => fs.existsSync(f)),
+	})
 	const out = items(sections[19]?.body)
 	const accept = items(sections[20]?.body)
-	cards.push(
-		{
-			id: 'scope',
-			from: 'Le périmètre',
-			title: 'Ce que le plan ne fait pas, et comment on saura qu’il est fini',
-			context: `**Hors du plan** :<br>${out.length ? out.join('<br>') : 'rien d’écrit'}<br><br>**Acceptation** :<br>${accept.length ? accept.join('<br>') : 'rien d’écrit'}`,
-			options: [
-				{ id: 'ok', label: '**Ok**', why: 'Le périmètre me va.' },
-				{
-					id: 'move-in',
-					label: '**En rentrer une**',
-					why: 'Dis laquelle dans la note : elle entre dans le plan, avec sa ligne d’acceptation.',
-				},
-			],
-			applied: 'Le périmètre reste tel quel.',
-		},
-		{
-			id: 'go',
-			from: 'Go',
-			title: 'J’approuve le plan',
-			context:
-				'Le « go » ne compte que lorsqu’aucune carte n’est sur « à changer » ou « question » et que les pièces cochées ou décochées sont réglées : c’est le programme qui le vérifie (`plan-design.mjs approved`), la page ne fait qu’enregistrer.',
-			options: [
-				{ id: 'go', label: '**Go** — j’approuve le plan', why: 'Les sessions peuvent démarrer.' },
-				{ id: 'wait', label: '**Pas encore**', why: 'Le plan attend.' },
-			],
-			applied: 'Le plan attend : rien ne démarre sans ton « go ».',
-		},
-	)
-	return cards
+	const scope = {
+		id: 'scope',
+		from: 'Le périmètre',
+		title: 'Ce que le plan ne fait pas, et comment on saura qu’il est fini',
+		context: `**Hors du plan** :<br>${out.length ? out.join('<br>') : 'rien d’écrit'}<br><br>**Acceptation** :<br>${accept.length ? accept.join('<br>') : 'rien d’écrit'}`,
+		options: [
+			{ id: 'ok', label: '**Ok**', why: 'Le périmètre me va.' },
+			{
+				id: 'move-in',
+				label: '**En rentrer une**',
+				why: 'Dis laquelle dans la note : elle entre dans le plan, avec sa ligne d’acceptation.',
+			},
+		],
+		applied: 'Le périmètre reste tel quel.',
+		phase: 'predesign',
+	}
+	const go = {
+		id: 'go',
+		from: 'Go',
+		title: 'J’approuve le plan',
+		context:
+			'Le « go » ne compte que lorsque la phase 1 n’a plus rien sur « à changer » ou « question » et que les pièces cochées ou décochées sont réglées : c’est le programme qui le vérifie (`plan-design.mjs approved`), la page ne fait qu’enregistrer. Une carte des maquettes ou du parcours encore ouverte ne retient que les lignes qui construisent cet écran : les autres démarrent.',
+		options: [
+			{ id: 'go', label: '**Go** — j’approuve le plan', why: 'Les sessions peuvent démarrer.' },
+			{ id: 'wait', label: '**Pas encore**', why: 'Le plan attend.' },
+		],
+		applied: 'Le plan attend : rien ne démarre sans ton « go ».',
+		phase: 'predesign',
+	}
+	const first = [pick, rules, solution, ...pieces.predesign, stack, scope].filter(Boolean)
+	return [...first, ...pieces.mockups, ...pieces.flow, go]
+}
+
+/**
+ * The plan-level entries of phases 1 to 3 the page declares : its cards, the
+ * files they link that exist, or « sans objet » when no card is of that phase
+ * @param {Card[]} cards
+ * @param {Context} context
+ * @returns {import('./phases.mjs').Entry[]}
+ */
+export function planEntries(cards, context) {
+	const root = context.root
+	const design = path.join(path.resolve(context.planDir), 'design')
+	const skips = { mockups: 'aucun écran dans ce plan', flow: 'aucun échange à montrer' }
+	return PHASES.slice(0, 3).map(({ id: phase }) => {
+		const mine = cards.filter((c) => c.phase === phase && c.id !== 'go')
+		const documents = []
+		for (const card of mine) {
+			for (const doc of card.documents || []) documents.push(doc)
+			for (const file of card.files || []) {
+				const full = path.resolve(design, file)
+				const src = path.relative(root, full).split(path.sep).join('/')
+				const kind = KIND_OF[card.id] || (phase === 'predesign' ? 'design' : phase === 'flow' ? 'flow' : 'mockup')
+				const label = card.links?.[file] || path.basename(file)
+				if (fs.existsSync(full) && !documents.some((d) => d.src === src)) documents.push({ kind, src, label })
+			}
+		}
+		const entry = { phase, row: null, cards: mine.map((c) => ({ id: c.id, in: 'validation' })), documents }
+		if (!mine.length) entry.skip = skips[phase]
+		return entry
+	})
 }
 
 /**
  * The generated cards.mjs : JSON values, so no character of a DESIGN.md can break it
  * @param {string} title
  * @param {Card[]} cards
+ * @param {string} [root]  The repository root, the base of a document's `src`
  * @returns {string}
  */
-export function cardsModule(title, cards) {
+export function cardsModule(title, cards, root = '') {
+	const phases = PHASES.map(({ id, nameFr }) => ({ id, name: nameFr }))
 	return `// The validation cards of « ${title.replace(/\n/g, ' ')} », written by plan-design.mjs page.
 // Generated : edit the plan's design/DESIGN.md and run the page again.
 export const TITLE = ${JSON.stringify(title)}
+export const ROOT = ${JSON.stringify(root)}
+export const PHASES = ${JSON.stringify(phases)}
 export const CARDS = ${JSON.stringify(cards, null, '\t')}
 `
 }
@@ -256,15 +454,16 @@ export function addToPlanPages(planDir, url, title) {
 }
 
 /**
- * What still stands between the plan and its start, one line per card ; empty when approved
+ * What still stands between the plan and its start, one line per card of phase 1 ; empty when approved
  * @param {import('./check.mjs').Design} design
  * @param {{choices?: Object<string, string|string[]>, notes?: Object<string, string>}} answers
+ * @param {Context} [context]
  * @returns {string[]}
  */
-export function blockers(design, answers) {
+export function blockers(design, answers, context) {
 	const choices = answers.choices || {}
 	const notes = answers.notes || {}
-	const cards = buildCards(design)
+	const cards = buildCards(design, context)
 	const lines = []
 	/** A card's note on one line, quoted, or nothing */
 	const noteOf = (id) => {
@@ -281,6 +480,7 @@ export function blockers(design, answers) {
 	}
 	if (lines.length) lines[lines.length - 1] += noteOf('pick')
 	for (const card of cards.slice(1)) {
+		if (card.phase !== 'predesign') continue
 		const verdict = BLOCKING[choices[card.id]]
 		if (verdict) lines.push(`${card.id} : ${verdict}${noteOf(card.id)}`)
 	}

@@ -852,6 +852,56 @@
     montent qu'une fois ce check propre (skill orchestrate § 3).
   cmd: node {{ esc configdir }}/.devcontainer/plan-pages/cli.mjs check
 
+- group: plan
+  name: phases
+  desc: |
+    Dans le dossier d'un plan : ses cinq phases (pré-conception, maquettes,
+    parcours, affichage final, vrai test) lues dans son phases.json, chacune
+    avec son état et ses cartes. --for start, --for row:<id> ou --for close :
+    code 1 et une ligne par carte qui retient ce départ, cette ligne ou la
+    clôture. À la main : phases.json est du JSON simple (skill plan-design).
+      wtf plan phases --for row:3
+  flags:
+    - name: for
+      desc: start, close ou row:<id> — ce qui retient ce moment-là.
+      default: ""
+    - name: json
+      desc: Les entrées avec leur état, en JSON.
+      default: ""
+      test: "$bool"
+  cmd: >-
+    node {{ esc configdir }}/.devcontainer/skills/plan-design/plan-design.mjs phases .{{ if .for }}
+    --for {{ esc .for }}{{ end }}{{ if .json }} --json{{ end }}
+
+- group: plan
+  name: attach
+  desc: |
+    Dans le dossier d'un plan : joint un document à une phase dans son
+    phases.json (une maquette, une capture, une page de règles, une adresse)
+    — la carte de la phase le montre au prochain chargement. Le même --src
+    deux fois reste un seul document. À la main : ajoute-le dans phases.json.
+      wtf plan attach --phase mockups --kind mockup --src plans/x/design/mockups/home.html --label "L'accueil"
+  flags:
+    - name: phase
+      desc: predesign, mockups, flow, final ou test.
+      default: ""
+    - name: row
+      desc: La ligne du plan ; sans elle, le plan entier.
+      default: ""
+    - name: kind
+      desc: plan, rules, design, stack, mockup, flow, capture, changes ou target.
+      default: ""
+    - name: src
+      desc: Un chemin depuis la racine du dépôt (ou du dossier du plan), ou une adresse http(s).
+      default: ""
+    - name: label
+      desc: Le nom du document, tel que tu le lis.
+      default: ""
+  cmd: >-
+    node {{ esc configdir }}/.devcontainer/skills/plan-design/plan-design.mjs attach .
+    --phase {{ esc .phase }}{{ if .row }} --row {{ esc .row }}{{ end }} --kind {{ esc .kind }}
+    --src {{ esc .src }} --label {{ esc .label }}
+
 # ---- browser — the agent browser's pool of ports ----------------------------
 # The agent browser may open 25002 (plans' pages) and the pool 25003-25006
 # (devcontainer/browser-1…4) only : the Mac authorizes that list once.

@@ -3,11 +3,15 @@
 // the cards.mjs it generates ; it only saves, nothing is triggered by a save.
 //   GET  /            the page (page.html, read fresh)
 //   GET  /data        the cards (cards.mjs, read fresh), rendered, with the « Fait » of done.json
-//   GET  /file/<path> a file a card links, relative to design/ — those, and nothing else
+//                     and the documents of their phase in the plan's phases.json (read fresh)
+//   GET  /phases      the five phases, with what phases.json says of each for the whole plan
+//   GET  /file/<path> a file a card links, relative to design/ — those, and nothing else ;
+//                     `ws:<path>` a document a card lists, from the repository root, never
+//                     in a dot-folder or node_modules
 //   GET  /state       the saved answers
 //   POST /save        the page's whole state → answers.json (to reload) + ANSWERS.md (to read)
 import { readFileSync, writeFileSync, existsSync, statSync } from 'node:fs'
-import { join, normalize, extname, dirname } from 'node:path'
+import { join, normalize, extname, dirname, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const HERE = fileURLToPath(new URL('./', import.meta.url))
@@ -16,6 +20,7 @@ const APP = '/workspace/apps/cours-kevledev'
 const OUT = join(HERE, 'ANSWERS.md')
 const STATE = join(HERE, 'answers.json')
 const DONE = join(HERE, 'done.json')
+const PHASES = join(dirname(DESIGN), 'phases.json')
 const TYPES = {
 	'.html': 'text/html; charset=utf-8',
 	'.css': 'text/css',
@@ -31,11 +36,56 @@ const TYPES = {
 
 /**
  * The generated module, re-imported when it changes
- * @returns {Promise<{TITLE: string, CARDS: object[]}>}
+ * @returns {Promise<{TITLE: string, ROOT?: string, PHASES?: {id: string, name: string}[], CARDS: object[]}>}
  */
 async function cards() {
 	const path = join(HERE, 'cards.mjs')
 	return import(`${pathToFileURL(path).href}?t=${statSync(path).mtimeMs}`)
+}
+
+/**
+ * The plan-level entries of phases.json by phase ; none when the file is absent or broken
+ * @returns {Object<string, {documents?: object[], skip?: string, holds?: string[]}>}
+ */
+function planEntries() {
+	const out = {}
+	try {
+		for (const e of JSON.parse(readFileSync(PHASES, 'utf8')).entries) if (e.row === null) out[e.phase] = e
+	} catch {
+		// No phases.json, or one a person is editing : the cards keep what the page found.
+	}
+	return out
+}
+
+/**
+ * A card's documents : the ones the page found, then those of its phase in
+ * phases.json of a kind it shows, once each, never one of its own links
+ * @param {{phase?: string, kinds?: string[], documents?: object[], own?: string[]}} card
+ * @param {Object<string, {documents?: object[]}>} entries
+ * @param {string} [ROOT]  The repository root ; without it (a page written before phases), only addresses
+ * @returns {{kind: string, src: string, label: string, href: string}[]}
+ */
+function documentsOf(card, entries, ROOT) {
+	const out = []
+	const live = (entries[card.phase]?.documents || []).filter((d) => (card.kinds || []).includes(d.kind))
+	for (const d of [...(card.documents || []), ...live]) {
+		if (out.some((o) => o.src === d.src) || (card.own || []).includes(d.src)) continue
+		const href = /^https?:\/\//.test(d.src) ? d.src : `file/${encodeURIComponent(`ws:${d.src}`)}`
+		if (ROOT || href === d.src) out.push({ kind: d.kind, src: d.src, label: d.label, href })
+	}
+	return out
+}
+
+/**
+ * A path from the repository root the page may serve : inside it, never in a dot-folder or node_modules
+ * @param {string} ROOT
+ * @param {string} rel
+ * @returns {string}  The full path, or '' when refused
+ */
+function underRoot(ROOT, rel) {
+	if (!ROOT || rel.split('/').some((part) => !part || part.startsWith('.') || part === 'node_modules')) return ''
+	const full = normalize(join(ROOT, rel))
+	return full.startsWith(normalize(ROOT) + sep) ? full : ''
 }
 
 /**
@@ -47,8 +97,11 @@ async function data() {
 	const done = existsSync(DONE) ? JSON.parse(readFileSync(DONE, 'utf8')) : {}
 	/** One inline markdown string as HTML */
 	const md = (t) => (t ? marked.parseInline(t) : '')
-	return (await cards()).CARDS.map((c) => ({
+	const { CARDS, ROOT } = await cards()
+	const entries = planEntries()
+	return CARDS.map((c) => ({
 		...c,
+		documents: documentsOf(c, entries, ROOT),
 		context: md(c.context),
 		applied: md(c.applied),
 		done: done[c.id] ? md(done[c.id]) : '',
@@ -105,6 +158,21 @@ export async function handle(req, res, path) {
 	if (path === '/' || path === '')
 		return send(res, 200, 'text/html; charset=utf-8', readFileSync(join(HERE, 'page.html')))
 	if (path === '/data') return send(res, 200, 'application/json', JSON.stringify(await data()))
+	if (path === '/phases') {
+		const entries = planEntries()
+		const { PHASES: list = [] } = await cards()
+		const out = list.map(({ id, name }) => ({ id, name, skip: entries[id]?.skip, holds: entries[id]?.holds }))
+		return send(res, 200, 'application/json', JSON.stringify(out))
+	}
+	const ws = /^\/file\/ws:(.+)$/.exec(path)
+	if (ws) {
+		const { CARDS, ROOT } = await cards()
+		const entries = planEntries()
+		const listed = CARDS.some((c) => documentsOf(c, entries, ROOT).some((d) => d.src === ws[1]))
+		const f = listed ? underRoot(ROOT, ws[1]) : ''
+		if (!f || !existsSync(f) || statSync(f).isDirectory()) return send(res, 404, 'text/plain', 'absent')
+		return send(res, 200, TYPES[extname(f)] ?? 'application/octet-stream', readFileSync(f))
+	}
 	const file = /^\/file\/(.+)$/.exec(path)
 	if (file) {
 		const allowed = (await cards()).CARDS.some((c) => (c.files || []).includes(file[1]))

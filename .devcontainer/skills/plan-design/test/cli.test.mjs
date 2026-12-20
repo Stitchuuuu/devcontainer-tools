@@ -290,3 +290,14 @@ test('guidance in an HTML comment is not plan text, and a pick row may carry the
 	assert.deepEqual(check(CLEAN.replace('## 1 · Brief\n', '## 1 · Brief\n\n<!-- TBD : to be designed -->\n')), [])
 	assert.deepEqual(check(CLEAN.replace('| 1 Brief | in |', '| Brief | in |')), [])
 })
+
+test('a bad call prints the usage, which lists phases and attach', () => {
+	const { status, stderr } = run('later')
+	assert.equal(status, 2)
+	assert.match(stderr, /unknown command « later »/)
+	assert.match(stderr, /plan-design\.mjs phases <plan-dir> \[--for start\|close\|row:<id>\] \[--json\]/)
+	assert.match(
+		stderr,
+		/plan-design\.mjs attach <plan-dir> --phase <phase> \[--row <id>\] --kind <kind> --src <path\|url> --label "<text>"/,
+	)
+})

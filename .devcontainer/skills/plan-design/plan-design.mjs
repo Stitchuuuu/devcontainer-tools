@@ -10,6 +10,10 @@
 //   page  <plan-dir> [--pages <dir>]               the validation page of a checked DESIGN.md
 //   approved <plan-dir>                            exit 0 when Kev's answers approve the plan
 //   done  <plan-dir> <card-id> "<what changed>"    the card's « Fait », for Kev to re-validate
+//   phases <plan-dir> [--for start|close|row:<id>] [--json]
+//                                                  each phase of <plan-dir>/phases.json and its state
+//   attach <plan-dir> --phase p [--row id] --kind k --src <path|url> --label "<text>"
+//                                                  adds a document to a phase
 //
 // Exit 0 done, 1 the check found breaches or the plan is not approved, 2 a bad
 // call or a bad facts file.
@@ -21,7 +25,28 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { PIECES, PROMOTED } from './catalogue.mjs'
 import { parseTypes, readFacts, pick, renderTable, factsTemplate } from './pick.mjs'
 import { check, formatBreach, parseDesign } from './check.mjs'
-import { BASE_URL, PAGES, addToPlanPages, blockers, buildCards, cardsModule, planSlug } from './validation.mjs'
+import {
+	BASE_URL,
+	PAGES,
+	addToPlanPages,
+	blockers,
+	buildCards,
+	cardsModule,
+	planEntries,
+	planSlug,
+} from './validation.mjs'
+import {
+	KINDS,
+	PHASE_IDS,
+	attachDocument,
+	entryState,
+	holders,
+	mergePlanEntries,
+	readAnswers,
+	readPhases,
+	rootOf,
+	writePhases,
+} from './phases.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const TEMPLATES = path.join(HERE, 'templates')
@@ -32,7 +57,10 @@ const USAGE = `usage :
   plan-design.mjs check <DESIGN.md>
   plan-design.mjs page <plan-dir> [--pages <review drafts dir>]
   plan-design.mjs approved <plan-dir>
-  plan-design.mjs done <plan-dir> <card-id> "<what changed>"`
+  plan-design.mjs done <plan-dir> <card-id> "<what changed>"
+  plan-design.mjs phases <plan-dir> [--for start|close|row:<id>] [--json]
+  plan-design.mjs attach <plan-dir> --phase <phase> [--row <id>] --kind <kind> --src <path|url> --label "<text>"`
+const NOT_DECLARED = 'ce plan n’a pas déclaré ses phases'
 
 /**
  * Replace every {{key}} of a template ; an unknown key is a bug of the template
@@ -113,6 +141,7 @@ function readDesign(planDir) {
  */
 function writePage(planDir, pages) {
 	const { file, text, title, design } = readDesign(planDir)
+	const phases = readPhases(planDir)
 	const breaches = check(text)
 	if (breaches.length) {
 		for (const breach of breaches) console.log(formatBreach(file, breach))
@@ -122,10 +151,11 @@ function writePage(planDir, pages) {
 	const dir = path.join(path.dirname(file), 'validation')
 	const slug = `${planSlug(planDir)}-design`
 	const url = `${BASE_URL}${slug}/`
-	const cards = buildCards(design)
+	const context = { planDir, root: rootOf(planDir), phases: phases.data }
+	const cards = buildCards(design, context)
 	const html = title.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 	fs.mkdirSync(dir, { recursive: true })
-	fs.writeFileSync(path.join(dir, 'cards.mjs'), cardsModule(title, cards))
+	fs.writeFileSync(path.join(dir, 'cards.mjs'), cardsModule(title, cards, context.root))
 	fs.writeFileSync(
 		path.join(dir, 'page.html'),
 		fill(fs.readFileSync(path.join(TEMPLATES, 'validation', 'page.html'), 'utf8'), { title: html }),
@@ -145,11 +175,124 @@ export async function handle(req, res, path) {
 }
 `,
 	)
+	const now = new Date().toISOString()
+	writePhases(phases.file, mergePlanEntries(phases.data, planEntries(cards, context), now))
 	const wtf = addToPlanPages(planDir, url, title)
 	// Piece 26 of DESIGN.md gets the address it was waiting for.
 	if (/^- Page : TBD$/m.test(text)) fs.writeFileSync(file, text.replace(/^- Page : TBD$/m, `- Page : \`${url}\``))
 	console.log(`${url}  ${cards.length} cards — ${dir}`)
 	console.log(`wtf plan pages : ${wtf}`)
+	console.log(`phases : ${phases.file}`)
+	return 0
+}
+
+/**
+ * Where a plan's cards are read from, for the cards that link outside design/
+ * @param {string} planDir
+ * @returns {import('./validation.mjs').Context}
+ */
+function contextOf(planDir) {
+	return { planDir, root: rootOf(planDir), phases: readPhases(planDir).data }
+}
+
+/**
+ * What holds the start, from the validation page's answers : `approved`'s lines
+ * @param {string} planDir
+ * @param {{v: 1, entries: object[]}|null} data  phases.json, for the start cards of the questions page
+ * @returns {{lines: string[], said: string[]}}  `said` is printed, never counted
+ */
+function startLines(planDir, data) {
+	const answers = readAnswers(planDir)
+	const saved = path.resolve(planDir, 'design', 'validation', 'answers.json')
+	const said = fs.existsSync(saved) ? [] : ['no answer saved yet']
+	const hasDesign = fs.existsSync(path.resolve(planDir, 'design', 'DESIGN.md'))
+	if (!hasDesign && !data) readDesign(planDir)
+	const lines = []
+	if (hasDesign) {
+		const { design } = readDesign(planDir)
+		const file = fs.existsSync(saved) ? JSON.parse(fs.readFileSync(saved, 'utf8')) : {}
+		lines.push(...blockers(design, file, contextOf(planDir)))
+	}
+	if (data) {
+		const more = holders(data, answers, { gate: 'start', withValidation: !hasDesign })
+		for (const line of more) if (!lines.includes(line)) lines.push(line)
+		if (!hasDesign && answers.validation.choices.go !== 'go') lines.push('go : not ticked')
+	}
+	return { lines, said }
+}
+
+/**
+ * The `phases` verb
+ * @param {string} planDir
+ * @param {{for?: string, json?: boolean}} options
+ * @returns {number}  The exit code
+ */
+function phasesOf(planDir, options) {
+	const gate = options.for
+	const row = /^row:(.+)$/.exec(gate || '')
+	if (gate && !row && gate !== 'start' && gate !== 'close')
+		throw new Error(`--for « ${gate} » : start, close or row:<id>`)
+	const { data } = readPhases(planDir)
+	if (gate === 'start') {
+		const { lines, said } = startLines(planDir, data)
+		for (const line of [...said, ...lines]) console.log(line)
+		if (!lines.length) console.log('approved')
+		return lines.length ? 1 : 0
+	}
+	if (!data) {
+		console.log(NOT_DECLARED)
+		return 0
+	}
+	const answers = readAnswers(planDir)
+	if (gate) {
+		const lines = holders(data, answers, row ? { gate: 'rows', row: row[1] } : { gate: 'close' })
+		for (const line of lines) console.log(line)
+		if (!lines.length) console.log(row ? `row ${row[1]} : nothing holds it` : 'close : nothing holds it')
+		return lines.length ? 1 : 0
+	}
+	const entries = data.entries.map((e) => ({ ...e, state: entryState(e, answers) }))
+	for (const phase of PHASE_IDS)
+		if (!entries.some((e) => e.phase === phase))
+			entries.push({ phase, row: null, state: 'to-prepare', declared: false })
+	if (options.json) {
+		console.log(JSON.stringify({ entries }, null, '\t'))
+		return 0
+	}
+	for (const e of entries) {
+		let detail = e.skip || (e.declared === false ? 'non déclarée' : (e.cards || []).map((c) => c.id).join(', '))
+		if (e.holds?.length) detail += ` — holds ${e.holds.join(', ')}`
+		console.log(`${e.phase.padEnd(9)}  ${(e.row ?? 'plan').padEnd(4)}  ${e.state}  ${detail || '—'}`)
+	}
+	return 0
+}
+
+/**
+ * The `attach` verb : one document into the entry (phase, row)
+ * @param {string} planDir
+ * @param {{phase?: string, row?: string, kind?: string, src?: string, label?: string}} options
+ * @returns {number}  The exit code
+ */
+function attach(planDir, options) {
+	const { phase, row, kind, src, label } = options
+	if (!PHASE_IDS.includes(phase)) throw new Error(`--phase is one of ${PHASE_IDS.join(', ')}`)
+	if (!KINDS.includes(kind)) throw new Error(`--kind is one of ${KINDS.join(', ')}`)
+	if (!src || label === undefined) throw new Error('attach needs --src and --label')
+	const root = rootOf(planDir)
+	let where = src
+	if (!/^https?:\/\//.test(src)) {
+		const tries = path.isAbsolute(src) ? [src] : [path.resolve(root, src), path.resolve(src)]
+		const found = tries.find((f) => fs.existsSync(f) && !path.relative(root, f).startsWith('..'))
+		if (!found) {
+			console.error(`plan-design : ${src} does not exist under ${root}`)
+			return 1
+		}
+		where = path.relative(root, found).split(path.sep).join('/')
+	}
+	const phases = readPhases(planDir)
+	const doc = { phase, row: row ?? null, kind, src: where, label }
+	const { data, entry } = attachDocument(phases.data, doc, new Date().toISOString())
+	writePhases(phases.file, data)
+	console.log(JSON.stringify(entry, null, '\t'))
 	return 0
 }
 
@@ -170,6 +313,12 @@ export function main(argv) {
 			json: { type: 'boolean' },
 			force: { type: 'boolean' },
 			pages: { type: 'string' },
+			for: { type: 'string' },
+			phase: { type: 'string' },
+			row: { type: 'string' },
+			kind: { type: 'string' },
+			src: { type: 'string' },
+			label: { type: 'string' },
 		},
 	})
 	const [command, target] = positionals
@@ -212,20 +361,22 @@ export function main(argv) {
 	}
 	if (command === 'approved') {
 		if (!target) throw new Error('approved needs the plan directory')
-		const { file, design } = readDesign(target)
-		const saved = path.join(path.dirname(file), 'validation', 'answers.json')
-		const answers = fs.existsSync(saved) ? JSON.parse(fs.readFileSync(saved, 'utf8')) : {}
-		if (!fs.existsSync(saved)) console.log('no answer saved yet')
-		const lines = blockers(design, answers)
-		for (const line of lines) console.log(line)
-		if (!lines.length) console.log('approved')
-		return lines.length ? 1 : 0
+		readDesign(target)
+		return phasesOf(target, { for: 'start' })
+	}
+	if (command === 'phases') {
+		if (!target) throw new Error('phases needs the plan directory')
+		return phasesOf(target, values)
+	}
+	if (command === 'attach') {
+		if (!target) throw new Error('attach needs the plan directory')
+		return attach(target, values)
 	}
 	if (command === 'done') {
 		const [, , card, what] = positionals
 		if (!target || !card || !what) throw new Error('done needs the plan directory, a card id and what changed')
 		const { file, design } = readDesign(target)
-		const ids = buildCards(design).map((c) => c.id)
+		const ids = buildCards(design, contextOf(target)).map((c) => c.id)
 		if (!ids.includes(card)) throw new Error(`no card « ${card} » — the cards : ${ids.join(', ')}`)
 		const saved = path.join(path.dirname(file), 'validation', 'done.json')
 		const done = fs.existsSync(saved) ? JSON.parse(fs.readFileSync(saved, 'utf8')) : {}

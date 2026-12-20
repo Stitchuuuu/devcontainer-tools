@@ -4,7 +4,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PIECES, TYPES, TRIGGERS, SHORT_FORMS, PROMOTED, VISUAL, cell } from '../catalogue.mjs'
+import { PIECES, PHASES, TYPES, TRIGGERS, SHORT_FORMS, PROMOTED, VISUAL, cell } from '../catalogue.mjs'
 
 test('26 pieces, numbered 1 to 26, each with a name, a what, a tool and a slug', () => {
 	assert.equal(PIECES.length, 26)
@@ -137,4 +137,28 @@ test('a piece left out by a type with no trigger to speak carries the fact to ci
 test('the promoted pieces are the five that outlive the plan, the visual ones the eight with a picture', () => {
 	assert.deepEqual(Object.keys(PROMOTED).map(Number), [6, 7, 8, 14, 15])
 	assert.deepEqual(VISUAL, [4, 6, 7, 8, 10, 11, 12, 13])
+})
+
+test('every piece sits in one of the five phases : 10, 11, 12 the mockups, 8 the flow, the rest pre-design', () => {
+	assert.deepEqual(
+		PHASES.map((p) => [p.id, p.nameFr]),
+		[
+			['predesign', 'Pré-conception'],
+			['mockups', 'Maquettes'],
+			['flow', 'Parcours'],
+			['final', 'Affichage final'],
+			['test', 'Vrai test'],
+		],
+	)
+	for (const piece of PIECES)
+		assert.ok(
+			PHASES.slice(0, 3).some((p) => p.id === piece.phase),
+			`piece ${piece.id} has no phase of the plan`,
+		)
+	/** The pieces of one phase */
+	const of = (phase) => PIECES.filter((p) => p.phase === phase).map((p) => p.id)
+	assert.deepEqual(of('mockups'), [10, 11, 12])
+	assert.deepEqual(of('flow'), [8])
+	assert.equal(PIECES[0].phase, 'predesign')
+	assert.equal(of('predesign').length, 22)
 })

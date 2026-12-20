@@ -41,6 +41,19 @@
 	.card.answered .ok { background: none; color: var(--accent); border: 1px solid var(--accent) }
 	.card.answered { border-color: var(--ok) }
 	.ok-said { margin-left: 10px; color: var(--ok); font-weight: 600 }
+	.strip { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px }
+	.strip a { border: 1px solid var(--line); border-radius: 14px; padding: 2px 10px; font-size: 13px; background: var(--card); color: var(--text); text-decoration: none }
+	.strip a.later { border-style: dashed; color: var(--dim) }
+	.strip-cap { color: var(--dim); font-size: 13px; margin: 0 0 18px }
+	.ph { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 28px 0 12px; padding-bottom: 4px; border-bottom: 2px solid var(--line); scroll-margin-top: 96px }
+	.ph h2 { margin: 0; font-size: 19px }
+	.ph .n, .ph .w { color: var(--dim); font-size: 13px }
+	.ph .w { margin-left: auto }
+	.skip { color: var(--dim); margin: 0 0 22px }
+	.new { font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--accent); border: 1px solid var(--accent); border-radius: 8px; padding: 0 6px; margin-left: 6px; vertical-align: middle }
+	.docs { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 }
+	.docs a { display: flex; gap: 10px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; color: var(--text); text-decoration: none; font-size: 14px }
+	.docs .k { margin-left: auto; color: var(--dim); font-size: 12px; text-align: right }
 </style>
 <header>
 	<b id="count">Chargement…</b>
@@ -50,7 +63,7 @@
 </header>
 <main>
 	<h1>Validation du plan — {{title}}</h1>
-	<p class="intro">Le plan avant qu'il démarre : ses pièces, ses images, son périmètre, puis « go ». Mets « à changer » ou « question » avec une note sur ce qui ne te va pas : la carte revient avec « Fait » et tu revalides ici. Tout s'enregistre tout seul.</p>
+	<p class="intro">Le plan avant qu'il démarre, phase par phase : la pré-conception (ses pièces, ses règles, sa conception, sa pile, son périmètre), les maquettes, le parcours, puis « go ». Seule la phase 1 retient le « go » ; une maquette ou un parcours à changer ne retient que les lignes qui le construisent. Mets « à changer » ou « question » avec une note sur ce qui ne te va pas : la carte revient avec « Fait » et tu revalides ici. Tout s'enregistre tout seul.</p>
 	<div id="cards"></div>
 	<section class="card">
 		<h2>Autre chose ?</h2>
@@ -66,6 +79,13 @@
 	let pending = null
 	const count = document.getElementById('count')
 	const fresh = document.getElementById('fresh')
+	let phases = []
+	const NAMES = { predesign: 'Pré-conception', mockups: 'Maquettes', flow: 'Parcours', final: 'Affichage final', test: 'Vrai test' }
+	const KINDS = { plan: 'plan', rules: 'règles', design: 'conception', stack: 'pile', mockup: 'maquette', flow: 'parcours', capture: 'capture', changes: 'changements', target: 'adresse' }
+	const BEFORE = ['predesign', 'mockups', 'flow']
+	let phaseById = {}
+	const phaseOf = (c) => c.phase || 'predesign'
+	const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 	const answered = (id) => Boolean(state.choices[id] || state.notes[id]?.trim())
 
 	function tally() {
@@ -76,6 +96,11 @@
 			document.getElementById(id)?.classList.toggle('answered', on)
 			const ok = document.querySelector(`[data-ok="${id}"]`)
 			if (ok) ok.textContent = on ? 'Validé — cliquer pour revalider' : 'Valider la sélection'
+		}
+		for (const id of BEFORE) {
+			const mine = known.filter((k) => phaseById[k] === id && k !== 'go')
+			const n = mine.filter(answered).length
+			for (const el of document.querySelectorAll(`[data-count="${id}"]`)) el.textContent = mine.length ? `${n} sur ${mine.length}` : 'sans objet'
 		}
 		const total = known.length
 		count.textContent = `${yes} réponse${yes > 1 ? 's' : ''} sur ${total} · ${total - yes} à répondre`
@@ -101,19 +126,46 @@
 
 	function save() {
 		clearTimeout(timer)
-		writeLocal({ choices: state.choices, notes: state.notes, cards: readLocal()?.cards, pending: true })
+		writeLocal({ choices: state.choices, notes: state.notes, cards: readLocal()?.cards, phases: readLocal()?.phases, pending: true })
 		saved.textContent = 'Enregistrement…'
 		timer = setTimeout(push, 400)
 	}
 	setInterval(() => { if (readLocal()?.pending) push() }, 5000)
 
+	// What a phase holds, as its header says it.
+	function holds(phase, info) {
+		if (phase === 'predesign') return 'bloque le départ'
+		const rows = info?.holds || []
+		if (!rows.length) return 'retient seulement les lignes qui la construisent'
+		return rows.length > 1 ? `bloque les lignes ${rows.slice(0, -1).join(', ')} et ${rows.at(-1)}` : `bloque la ligne ${rows[0]}`
+	}
+
 	function render(cards) {
 		known = cards.map((c) => c.id)
-		box.innerHTML = cards.map((c) => `
+		phaseById = Object.fromEntries(cards.map((c) => [c.id, phaseOf(c)]))
+		const list = phases.length ? phases : Object.keys(NAMES).map((id) => ({ id, name: NAMES[id] }))
+		const strip = list.map((phase, i) => BEFORE.includes(phase.id)
+			? `<a href="#ph-${phase.id}">${i + 1} ${phase.name} · <span data-count="${phase.id}"></span></a>`
+			: `<a class="later">${i + 1} ${phase.name}</a>`).join('')
+		const groups = list.filter((phase) => BEFORE.includes(phase.id)).map((phase, i) => {
+			const mine = cards.filter((c) => phaseOf(c) === phase.id && c.id !== 'go')
+			const head = `<div class="ph" id="ph-${phase.id}"><span class="n">Phase ${i + 1}</span><h2>${phase.name}</h2>${mine.length ? `<span class="n" data-count="${phase.id}"></span><span class="w">${holds(phase.id, phase)}</span>` : ''}</div>`
+			return head + (mine.length ? mine.map(card).join('') : `<p class="skip">Sans objet${phase.skip ? ` : ${esc(phase.skip)}` : ''}.</p>`)
+		}).join('')
+		const go = cards.filter((c) => c.id === 'go')
+		box.innerHTML = `<div class="strip">${strip}</div><p class="strip-cap">Les phases 4 et 5 viennent pendant l'orchestration, ligne par ligne, sur la page des questions.</p>`
+			+ groups + (go.length ? `<div class="ph"><span class="n">Pour finir</span><h2>Go</h2></div>${go.map(card).join('')}` : '')
+		for (const t of document.querySelectorAll('textarea[data-note]')) t.value = state.notes[t.dataset.note] ?? ''
+		tally()
+	}
+
+	function card(c) {
+		return `
 			<section class="card" id="${c.id}">
 				<div class="from">${c.from}</div>
-				<h2>${c.title}</h2>
+				<h2>${c.title}${c.isNew && !answered(c.id) ? '<span class="new">nouveau</span>' : ''}</h2>
 				<p>${c.context}</p>
+				${c.documents?.length ? `<div class="docs">${c.documents.map((d) => `<a href="${esc(d.href)}" target="_blank" rel="noopener">${esc(d.label)}<span class="k">${KINDS[d.kind] || esc(d.kind)} · ${esc(d.src)}</span></a>`).join('')}</div>` : ''}
 				${c.picture ? `<figure class="picture"><iframe src="file/${c.picture.src}" loading="lazy"></iframe><figcaption>${c.picture.caption} · <a href="file/${c.picture.src}" target="_blank">ouvrir en grand</a></figcaption></figure>` : ''}
 				${c.options.map((o) => `
 					<label class="option">
@@ -126,9 +178,7 @@
 				<p class="applied"><b>Sans réponse de ta part</b> : ${c.applied}</p>
 				${c.done ? `<p class="done"><b>Fait</b> : ${c.done}</p>` : ''}
 				<textarea data-note="${c.id}" placeholder="Une précision, une autre idée…"></textarea>
-			</section>`).join('')
-		for (const t of document.querySelectorAll('textarea[data-note]')) t.value = state.notes[t.dataset.note] ?? ''
-		tally()
+			</section>`
 	}
 
 	// New cards come in while the page is open : say how many, render only on a click (never under a note being typed).
@@ -176,11 +226,12 @@
 		if (e.target.dataset.note) { state.notes[e.target.dataset.note] = e.target.value; tally(); save() }
 	})
 
-	Promise.all([fetch('state').then((r) => r.json()), fetch('data').then((r) => r.json())]).then(([s, cards]) => {
+	Promise.all([fetch('state').then((r) => r.json()), fetch('data').then((r) => r.json()), fetch('phases').then((r) => (r.ok ? r.json() : [])).catch(() => [])]).then(([s, cards, list]) => {
+		phases = list
 		const kept = readLocal()
 		// Answers given while the server was away win over the server's older copy.
 		state = kept?.pending ? { choices: kept.choices ?? {}, notes: kept.notes ?? {} } : { choices: s.choices ?? {}, notes: s.notes ?? {} }
-		writeLocal({ ...state, cards, pending: Boolean(kept?.pending) })
+		writeLocal({ ...state, cards, phases, pending: Boolean(kept?.pending) })
 		render(cards)
 		saved.textContent = 'Prêt'
 		if (kept?.pending) push()
@@ -188,6 +239,7 @@
 		const kept = readLocal()
 		if (!kept?.cards) { saved.textContent = 'Serveur arrêté, rien en mémoire sur cet appareil'; return }
 		state = { choices: kept.choices ?? {}, notes: kept.notes ?? {} }
+		phases = kept.phases ?? []
 		render(kept.cards)
 		saved.textContent = 'Hors ligne : tes réponses restent ici et partiront toutes seules'
 	})

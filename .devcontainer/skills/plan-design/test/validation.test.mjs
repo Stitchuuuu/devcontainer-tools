@@ -81,17 +81,26 @@ function approved(dir, fixture) {
 	return { status, lines: stdout.trim().split('\n') }
 }
 
-test('page writes the cards in order : the pick with 26 pieces, the visual pieces, scope, go', async () => {
+test('page writes the cards by phase : the pick with 26 pieces, rules, solution, the visual pieces, scope, go', async () => {
 	const dir = plan('order')
 	const { stdout } = run('page', dir, '--pages', PAGES)
-	assert.match(stdout, new RegExp(`^${URL}  5 cards`))
+	assert.match(stdout, new RegExp(`^${URL}  7 cards`))
 	const { body, code } = await request(dir, '/data')
 	assert.equal(code, 200)
-	const cards = JSON.parse(body)
+	const all = JSON.parse(body)
 	assert.deepEqual(
-		cards.map((c) => c.id),
-		['pick', 'piece-7', 'piece-10', 'scope', 'go'],
+		all.map((c) => [c.id, c.phase]),
+		[
+			['pick', 'predesign'],
+			['rules', 'predesign'],
+			['solution', 'predesign'],
+			['piece-7', 'predesign'],
+			['scope', 'predesign'],
+			['piece-10', 'mockups'],
+			['go', 'predesign'],
+		],
 	)
+	const cards = ['pick', 'piece-7', 'piece-10', 'scope', 'go'].map((id) => all.find((c) => c.id === id))
 	const pick = cards[0]
 	assert.equal(pick.multi, true)
 	assert.equal(pick.options.length, 26)
@@ -176,10 +185,126 @@ test('approved : every card ok and go ticked → 0', () => {
 	assert.deepEqual(lines, ['approved'])
 })
 
-test('approved : one card on « à changer » → 1, naming it with its note', () => {
+test('approved : a mockup card on « à changer » no longer holds go → 0', () => {
 	const { status, lines } = approved(plan('change'), 'one-change.json')
+	assert.equal(status, 0)
+	assert.deepEqual(lines, ['approved'])
+})
+
+test('approved : a card of phase 1 on « à changer » → 1, naming it with its note', () => {
+	const dir = plan('change-1')
+	const answers = JSON.parse(fs.readFileSync(path.join(ANSWERS, 'one-change.json'), 'utf8'))
+	answers.choices.rules = 'change'
+	answers.notes.rules = 'Ajoute la règle\ndes photos'
+	fs.writeFileSync(path.join(dir, 'design', 'validation', 'answers.json'), JSON.stringify(answers))
+	const { status, stdout } = run('approved', dir)
 	assert.equal(status, 1)
-	assert.deepEqual(lines, ['piece-10 : à changer — « Le bouton photo plus haut »'])
+	assert.deepEqual(stdout.trim().split('\n'), ['rules : à changer — « Ajoute la règle des photos »'])
+})
+
+test('the three cards of phase 1 : rules, solution, stack, each from its sources', async () => {
+	const dir = plan('three')
+	const docs = path.join(TMP, 'three', 'apps', 'prets', 'docs')
+	fs.mkdirSync(path.join(docs, 'dev', 'rules'), { recursive: true })
+	for (const name of ['tests.md', 'tests.fr.md', 'comments.md', 'STACK.md']) {
+		const file = name === 'STACK.md' ? path.join(docs, name) : path.join(docs, 'dev', 'rules', name)
+		fs.writeFileSync(file, `# ${name}`)
+	}
+	run('page', dir, '--pages', PAGES)
+	const cards = JSON.parse((await request(dir, '/data')).body)
+	assert.deepEqual(
+		cards.slice(0, 4).map((c) => c.id),
+		['pick', 'rules', 'solution', 'piece-7'],
+	)
+	const [, rules, solution] = cards
+	const stack = cards.find((c) => c.id === 'stack')
+	assert.equal(rules.title, 'Les règles du projet')
+	assert.match(rules.context, /node tools\/gate\/gate\.mjs --base main/)
+	assert.deepEqual(
+		rules.documents.map((d) => d.src),
+		['apps/prets/docs/dev/rules/comments.md', 'apps/prets/docs/dev/rules/tests.fr.md'],
+	)
+	assert.equal(solution.title, 'Comment c’est conçu')
+	assert.match(solution.context, /The add sheet gains a photo button/)
+	assert.match(solution.context, /prets-2026-12-12\.json/)
+	assert.match(solution.context, /href="#piece-7"/)
+	assert.equal(solution.isNew, true)
+	assert.equal(stack.title, 'La pile et où est quoi')
+	assert.deepEqual(stack.documents, [
+		{
+			kind: 'stack',
+			src: 'apps/prets/docs/STACK.md',
+			label: 'STACK.md',
+			href: 'file/ws%3Aapps%2Fprets%2Fdocs%2FSTACK.md',
+		},
+	])
+	assert.deepEqual(
+		stack.options.map((o) => o.id),
+		['ok', 'change', 'question'],
+	)
+	assert.equal(cards.indexOf(stack), cards.findIndex((c) => c.id === 'scope') - 1, 'stack just before scope')
+	const plain = JSON.parse((await request(plan('three-none'), '/data')).body)
+	assert.equal(
+		plain.some((c) => c.id === 'stack'),
+		false,
+		'no source, no card',
+	)
+})
+
+test('a card shows the documents attached to its phase, read at each load ; the page serves only those', async () => {
+	const dir = plan('attached')
+	const root = path.join(TMP, 'attached')
+	fs.mkdirSync(path.join(dir, 'design', 'mockups'), { recursive: true })
+	fs.writeFileSync(path.join(dir, 'design', 'mockups', 'home.html'), '<p>home</p>')
+	fs.writeFileSync(path.join(root, 'secret.md'), 'no')
+	fs.mkdirSync(path.join(root, '.git'))
+	fs.writeFileSync(path.join(root, '.git', 'config'), 'no')
+	const src = 'plans/prets-photo/design/mockups/home.html'
+	const { status, stderr } = run(
+		'attach',
+		dir,
+		'--phase',
+		'mockups',
+		'--kind',
+		'mockup',
+		'--src',
+		src,
+		'--label',
+		'Accueil',
+	)
+	assert.equal(status, 0, stderr)
+	const card = JSON.parse((await request(dir, '/data')).body).find((c) => c.id === 'piece-10')
+	assert.deepEqual(
+		card.documents.map((d) => d.label),
+		['Accueil'],
+		'the card’s own wireframe is not listed twice',
+	)
+	const href = card.documents[0].href
+	assert.equal(href, `file/${encodeURIComponent(`ws:${src}`)}`)
+	const served = await request(dir, `/${decodeURIComponent(href)}`)
+	assert.equal(served.code, 200)
+	assert.equal(served.body, '<p>home</p>')
+	for (const bad of ['ws:secret.md', 'ws:.git/config', `ws:${src}/../../../../../secret.md`, 'ws:../x'])
+		assert.equal((await request(dir, `/file/${bad}`)).code, 404, bad)
+	const phases = JSON.parse((await request(dir, '/phases')).body)
+	assert.deepEqual(
+		phases.map((p) => [p.id, p.name, p.skip ?? '']),
+		[
+			['predesign', 'Pré-conception', ''],
+			['mockups', 'Maquettes', ''],
+			['flow', 'Parcours', 'aucun échange à montrer'],
+			['final', 'Affichage final', ''],
+			['test', 'Vrai test', ''],
+		],
+	)
+})
+
+test('the page groups the cards under the phase headers, with the strip of the five phases', async () => {
+	const html = (await request(plan('headers'), '/')).body
+	assert.match(html, /class="strip"/)
+	assert.match(html, /pendant l'orchestration/)
+	assert.match(html, /phaseOf\(c\) === phase\.id/)
+	assert.match(html, /sur \$\{/)
 })
 
 test('approved : an out piece ticked → listed as to produce before approval', () => {
@@ -214,11 +339,13 @@ test('done fills the card « Fait » on the page ; an unknown card is a bad call
 	const dir = plan('done')
 	assert.equal(run('done', dir, 'piece-10', 'Le bouton est en haut').status, 0)
 	const cards = JSON.parse((await request(dir, '/data')).body)
-	assert.equal(cards[2].done, 'Le bouton est en haut')
-	assert.equal(cards[1].done, '')
+	/** The card `id` */
+	const of = (id) => cards.find((c) => c.id === id)
+	assert.equal(of('piece-10').done, 'Le bouton est en haut')
+	assert.equal(of('piece-7').done, '')
 	const bad = run('done', dir, 'nope', 'x')
 	assert.equal(bad.status, 2)
-	assert.match(bad.stderr, /no card « nope » — the cards : pick, piece-7, piece-10, scope, go/)
+	assert.match(bad.stderr, /no card « nope » — the cards : pick, rules, solution, piece-7, scope, piece-10, go/)
 })
 
 test('the address goes into the nearest wtf plan pages, after « À répondre : »', () => {
