@@ -35,3 +35,15 @@ export function attachments(list) {
   });
   return `<div class="att">${out.join('')}</div>`;
 }
+
+// Wires a card's inputs. A tap on an option only marks it and shows the send button ; `save(true)` (the choice goes
+// with it) runs from that button or from Cmd/Ctrl+Enter in the textarea ; the note autosaves `delay` ms after a
+// keystroke with `save(false)` (the already-saved choice, never an unsent tap).
+export function wireCard(el, save, delay = 700) {
+  const btn = el.querySelector('button.send');
+  for (const r of el.querySelectorAll('input[type=radio], input[type=checkbox]')) r.onchange = () => { btn.hidden = false; };
+  btn.onclick = () => save(true);
+  const ta = el.querySelector('textarea');
+  ta.onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); clearTimeout(ta._t); save(true); } };
+  ta.oninput = () => { clearTimeout(ta._t); ta._t = setTimeout(() => save(false), delay); };
+}
