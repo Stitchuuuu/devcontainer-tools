@@ -64,15 +64,36 @@ function world() {
  * @param {{local: string, env: Object<string, string>}} w
  * @param {string} status `busy` or `idle`
  * @param {string} name
+ * @param {number} [idleMin] minutes since the status last changed
  * @returns {import('node:child_process').ChildProcess}
  */
-function session(w, status, name) {
+function session(w, status, name, idleMin = 3) {
 	const p = spawn('sleep', ['120'], { stdio: 'ignore' })
 	sleepers.push(p)
-	const entry = { pid: p.pid, sessionId: `${name}-0000-0000`, status, statusUpdatedAt: Date.now() - 180e3, name }
+	const entry = {
+		pid: p.pid,
+		sessionId: `${name}-0000-0000`,
+		status,
+		statusUpdatedAt: Date.now() - idleMin * 60e3,
+		name,
+	}
 	fs.writeFileSync(path.join(w.local, 'sessions', `${p.pid}.json`), JSON.stringify(entry))
 	w.env.STUB_PIDS = `${w.env.STUB_PIDS} ${p.pid}`.trim()
 	return p
+}
+
+/**
+ * A sub-agent of a session, as the CLI writes it : `meta.json` and a `.jsonl` touched now
+ * @param {{local: string}} w
+ * @param {string} name the session's name (its id is `<name>-0000-0000`)
+ * @param {boolean} finished
+ * @returns {void}
+ */
+function subagent(w, name, finished) {
+	const dir = path.join(w.local, 'projects', 'p', `${name}-0000-0000`, 'subagents')
+	fs.mkdirSync(dir, { recursive: true })
+	fs.writeFileSync(path.join(dir, 'agent-a1.meta.json'), JSON.stringify(finished ? { finished: true } : {}))
+	fs.writeFileSync(path.join(dir, 'agent-a1.jsonl'), '{}\n')
 }
 
 /**
@@ -342,4 +363,92 @@ test('interrupted while waiting, the run says the stop line stays', async () => 
 	assert.match(r.out, /interrupted \(SIGTERM\) : nothing was switched/)
 	assert.equal(fs.readFileSync(path.join(w.plan, 'CONTROL'), 'utf8'), 'stop account:meitogi\n')
 	assert.equal(calls(w).filter((c) => c.startsWith('use')).length, 0)
+})
+
+/**
+ * Three sessions for the idle tests : busy, idle 5 min, idle 60 min
+ * @param {ReturnType<typeof world>} w
+ * @returns {{busy: any, fresh: any, old: any}}
+ */
+function trio(w) {
+	return { busy: session(w, 'busy', 'job'), fresh: session(w, 'idle', 'fresh', 5), old: session(w, 'idle', 'old', 60) }
+}
+
+test('idle names each tab and what end-idle would do, touching nothing', async () => {
+	const w = world()
+	const t = trio(w)
+	const r = await start(['idle', '--min', '30'], w.env).done
+	assert.equal(r.code, 0, r.out)
+	assert.match(r.out, new RegExp(`pid ${t.old.pid} · idle 60 min[^\n]*would end`))
+	assert.match(r.out, new RegExp(`pid ${t.fresh.pid} · idle 5 min[^\n]*kept \\(idle < 30 min\\)`))
+	assert.match(r.out, new RegExp(`pid ${t.busy.pid} · busy[^\n]*kept \\(busy\\)`))
+	assert.match(r.out, /1 would be ended by end-idle --min 30/)
+	assert.match(r.out, /kill <pid>/)
+	for (const p of Object.values(t)) assert.equal(p.signalCode, null)
+	assert.deepEqual(calls(w), [], 'idle called claude-account')
+})
+
+test('idle --json is the same verdicts as data', async () => {
+	const w = world()
+	const t = trio(w)
+	const r = await start(['idle', '--json'], w.env).done
+	const rows = JSON.parse(r.out)
+	assert.equal(rows.find((x) => x.pid === t.old.pid).verdict, 'would end')
+	assert.equal(rows.find((x) => x.pid === t.busy.pid).verdict, 'kept (busy)')
+})
+
+test('end-idle --min 30 ends the 60-minute tab only', async () => {
+	const w = world()
+	const t = trio(w)
+	const r = await start(['end-idle', '--min', '30'], w.env).done
+	assert.equal(r.code, 0, r.out)
+	assert.match(r.out, new RegExp(`ended pid ${t.old.pid}`))
+	assert.match(r.out, /1 session\(s\) ended/)
+	await new Promise((x) => setTimeout(x, 200))
+	assert.equal(t.old.signalCode, 'SIGTERM')
+	assert.equal(t.fresh.signalCode, null)
+	assert.equal(t.busy.signalCode, null)
+	assert.deepEqual(calls(w), [])
+})
+
+test('a tab whose sub-agent still runs is kept ; a finished one is not', async () => {
+	const w = world()
+	const run = session(w, 'idle', 'run', 60)
+	const done = session(w, 'idle', 'done', 60)
+	subagent(w, 'run', false)
+	subagent(w, 'done', true)
+	const r = await start(['end-idle', '--min', '30'], w.env).done
+	assert.match(
+		r.out,
+		new RegExp(`pid ${run.pid} · idle 60 min · sub-agents running[^\n]*kept \\(sub-agents running\\)`),
+	)
+	await new Promise((x) => setTimeout(x, 200))
+	assert.equal(run.signalCode, null)
+	assert.equal(done.signalCode, 'SIGTERM')
+})
+
+test('end-idle --dry-run kills nothing ; a bad --min exits 2', async () => {
+	const w = world()
+	const t = trio(w)
+	const r = await start(['end-idle', '--min', '30', '--dry-run'], w.env).done
+	assert.equal(r.code, 0)
+	assert.match(r.out, /would end pid/)
+	await new Promise((x) => setTimeout(x, 200))
+	assert.equal(t.old.signalCode, null)
+	for (const cmd of ['idle', 'end-idle']) {
+		const bad = await start([cmd, '--min', 'abc'], w.env).done
+		assert.equal(bad.code, 2, bad.out)
+	}
+})
+
+test('run --end-idle keeps a session whose sub-agents run and names it at the timeout', async () => {
+	const w = world()
+	const kept = session(w, 'idle', 'kept', 60)
+	const gone = session(w, 'idle', 'gone', 60)
+	subagent(w, 'kept', false)
+	const r = await start(['run', '--to', 'default', '--plan', w.plan, '--end-idle', '--timeout', '1'], w.env).done
+	assert.equal(r.code, 1)
+	assert.equal(gone.signalCode, 'SIGTERM')
+	assert.equal(kept.signalCode, null)
+	assert.match(r.out, new RegExp(`TIMEOUT[^]*pid ${kept.pid} · idle 60 min · sub-agents running`))
 })

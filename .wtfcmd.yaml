@@ -486,6 +486,43 @@
     [ -f "$d/.devcontainer/host-helpers/session.sh" ] || { echo "wtf session: .devcontainer/host-helpers/session.sh not found above $PWD" >&2; exit 1; }
     bash "$d/.devcontainer/host-helpers/session.sh" restore{{ if .all }} --all{{ end }}{{ if .match }} --match {{ esc .match }}{{ end }}{{ if .yes }} --yes{{ end }}{{ range .ids }} {{ esc . }}{{ end }}
 
+- group: session
+  name: idle
+  desc: |
+    List the Claude tabs open in this container — one line each, what it is
+    doing, and whether `wtf session end-idle` would end it (idle for at least
+    --min minutes, no sub-agent running, never this session). Touches nothing.
+    By hand : close the tab in VS Code or type /exit ; in a terminal,
+    `cat ~/.claude/sessions/<pid>.json` shows its status, `kill <pid>` ends it.
+  flags:
+    - name: min
+      desc: Minutes a tab must have been idle to count as really idle.
+      default: "30"
+  cmd: |
+    d="$PWD"; while [ "$d" != / ] && [ ! -f "$d/.devcontainer/skills/account-switch/account-switch.mjs" ]; do d=$(dirname "$d"); done
+    [ -f "$d/.devcontainer/skills/account-switch/account-switch.mjs" ] || { echo "wtf session: account-switch.mjs not found above $PWD" >&2; exit 1; }
+    node "$d/.devcontainer/skills/account-switch/account-switch.mjs" idle --min {{ esc .min }}
+
+- group: session
+  name: end-idle
+  desc: |
+    End the Claude tabs that are really idle (idle for at least --min minutes,
+    no sub-agent running, never a busy one, never this session). The tab stays
+    in VS Code, shows its process ended, and its next message resumes the
+    conversation. Try --dry-run first. By hand : close the tab or type /exit.
+  flags:
+    - name: min
+      desc: Minutes a tab must have been idle.
+      default: "30"
+    - name: dry-run
+      desc: Say which tabs would be ended, end none.
+      default: ""
+      test: "$bool"
+  cmd: |
+    d="$PWD"; while [ "$d" != / ] && [ ! -f "$d/.devcontainer/skills/account-switch/account-switch.mjs" ]; do d=$(dirname "$d"); done
+    [ -f "$d/.devcontainer/skills/account-switch/account-switch.mjs" ] || { echo "wtf session: account-switch.mjs not found above $PWD" >&2; exit 1; }
+    node "$d/.devcontainer/skills/account-switch/account-switch.mjs" end-idle --min {{ esc .min }}{{ if .dry_run }} --dry-run{{ end }}
+
 # ---- agent-browser — the agent's own headless Chromium on the Mac ---------
 # HOST ONLY (the Mac's Terminal), except handoff (container). devcontainer-
 # sandbox 1.17.1 : a LaunchAgent keeps a headless Chromium on the Mac's GPU
