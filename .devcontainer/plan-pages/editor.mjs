@@ -1,7 +1,7 @@
 // The link base of the cards page : which opener a file link takes (the table is render.mjs's OPENERS). Read once, when
-// the hub starts. PLAN_PAGES_LINKS = file (unset : the plain container path, as before) | remote (the dev container's
-// window open on /workspace — vscode://vscode-remote/dev-container+<hex>/workspace/<file>:<line>) | host (a local window
-// on the host path) | auto (remote in a dev container whose authority is known, else file).
+// the hub starts. PLAN_PAGES_LINKS = auto (unset : remote in a dev container whose authority is known, else file) |
+// remote (the dev container's window open on /workspace — vscode://vscode-remote/dev-container+<hex>/workspace/<file>:<line>)
+// | host (a local window on the host path) | file (the plain container path).
 // The authority is the extension's own (<root>/.devcontainer/tmp/notify/.authority, the file notify-queue reads), else
 // rebuilt from HOST_WORKSPACE_PATH exactly as notify-queue does.
 import fs from 'node:fs';
@@ -37,9 +37,9 @@ export function editorBase(root, env = process.env) {
     if (cached.startsWith(PREFIX) && /^[0-9a-fA-F]+$/.test(cached.slice(PREFIX.length))) { authority = cached; source = 'file'; }
   } catch { /* no file : not an error */ }
   if (!authority) { authority = rebuildAuthority(env); if (authority) source = 'env'; }
-  // Unset : the plain form until the Mac confirms the remote link (a line-less remote link replaced the folder of the
-  // /workspace window and restarted it, 2026-12-20 ; the :<line> form is proved from VS Code's source).
-  const want = env.PLAN_PAGES_LINKS || 'file';
+  // Unset : auto, as vigIA's links.editor (a line-less remote link once replaced the folder of the /workspace window ;
+  // the :<line> form is proved from VS Code's source and the Mac confirmed it opens in the window, 2026-12-20).
+  const want = env.PLAN_PAGES_LINKS || 'auto';
   const isContainer = fs.existsSync(path.join(root, '.devcontainer/devcontainer.json'));
   const asked = want === 'auto' ? (isContainer ? 'remote' : 'file') : want;
   const base = { form: 'file', root: '/workspace', source };

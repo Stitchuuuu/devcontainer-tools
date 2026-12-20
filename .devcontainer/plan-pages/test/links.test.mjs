@@ -125,13 +125,14 @@ test('editorBase : the extension file first, else rebuilt from the host path, el
     const payload = JSON.parse(Buffer.from(built.slice('dev-container+'.length), 'hex').toString());
     assert.deepEqual(Object.keys(payload), ['hostPath', 'localDocker', 'settings', 'configFile']);
     assert.equal(payload.configFile.fsPath, '/Volumes/Data/dev/tools/.devcontainer/devcontainer.json');
-    assert.equal(editorBase(root, env).form, 'file', 'the plain form by default : remote is opt-in');
-    assert.equal(editorBase(root, {}).form, 'file', 'no setting : the href Kev sees is unchanged');
+    assert.equal(editorBase(root, env).form, 'file', 'unset = auto : the plain form outside a dev container');
+    assert.equal(editorBase(root, {}).form, 'file', 'unset, no host path : the plain form');
     assert.equal(editorBase(root, { ...env, PLAN_PAGES_LINKS: 'auto' }).form, 'file', 'auto outside a dev container');
     fs.mkdirSync(path.join(root, '.devcontainer'), { recursive: true });
     fs.writeFileSync(path.join(root, '.devcontainer/devcontainer.json'), '{}');
     assert.equal(editorBase(root, { ...env, PLAN_PAGES_LINKS: 'auto' }).form, 'remote', 'auto in a dev container : the proved remote link');
-    assert.equal(editorBase(root, env).form, 'file');
+    assert.equal(editorBase(root, env).form, 'remote', 'unset = auto : the dev container window');
+    assert.equal(editorBase(root, { ...env, PLAN_PAGES_LINKS: 'file' }).form, 'file', 'a hub started with file keeps it');
     assert.deepEqual(editorBase(root, { ...env, PLAN_PAGES_LINKS: 'remote' }), { form: 'remote', root: '/workspace', source: 'env', authority: built, host: env.HOST_WORKSPACE_PATH });
     fs.mkdirSync(path.join(root, '.devcontainer/tmp/notify'), { recursive: true });
     fs.writeFileSync(path.join(root, '.devcontainer/tmp/notify/.authority'), 'dev-container+abc123\n');
