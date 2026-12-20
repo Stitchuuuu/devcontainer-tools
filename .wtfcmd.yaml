@@ -902,6 +902,18 @@
     claude --model <alias>.
   cmd: NOTIFY_SUPPRESS_SESSION=1 node {{ esc configdir }}/packages/vigia/src/cli/vigia.mjs models
 
+- group: vigia
+  name: session
+  desc: |
+    A session of the running core, or one of its sub-agents :
+      wtf vigia session -- show <sid> [<agentId>]
+    By hand : ~/.claude/projects/<folder>/<sid>/subagents/agent-<id>.jsonl.
+  cmd: node {{ esc configdir }}/packages/vigia/src/cli/vigia.mjs session {{ range .args }}{{ esc . }} {{ end }}
+  args:
+    - name: args
+      desc: show, then the session id and optionally a sub-agent id.
+      is_array: true
+
 # ---- plans — plans « à trier », for Kev (nothing goes into a Claude session) ---
 # Replaces the rollout-debt SessionStart signal (gone from the image since
 # 1.18.0). The zsh login prints
