@@ -1,0 +1,40 @@
+{
+	"v": 1,
+	"choice": {
+		"title": "mflux + diffusers, un seul processus",
+		"why": "La plus petite surface.",
+		"detail": "Un seul processus local, sous un compte caché, sans port ouvert.",
+		"alternatives": [{ "title": "sd.cpp sd-server", "verdict": "gardé en secours", "why": "Un modèle par processus." }]
+	},
+	"ruledOut": [
+		{
+			"id": "comfy",
+			"what": "Comfy",
+			"why": "À verrouiller avant tout usage.",
+			"detail": "Une page sans authentification, des nœuds qui exécutent du code.",
+			"reasons": [
+				{ "tag": "time", "why": "Le verrouiller est un chantier.", "detail": "Installer, verrouiller, écrire le client, tester." },
+				{ "tag": "security", "why": "Une faille notée 9.8 sans authentification." }
+			]
+		},
+		{
+			"id": "minimax",
+			"what": "MiniMax",
+			"why": "Aucun droit en UE.",
+			"detail": "La licence exclut l'UE, le Royaume-Uni et les États-Unis.",
+			"reasons": [{ "tag": "legal", "why": "La licence.", "detail": "Le texte de la licence." }],
+			"sources": ["https://example.com/licence"]
+		}
+	],
+	"diagrams": [{ "src": "/etc/engine.svg", "label": "Le moteur" }],
+	"libs": {
+		"used": [{ "name": "mflux", "why": "Le moteur MLX.", "detail": "Sur la puce du Mac, sans conversion." }],
+		"notUsed": [{ "name": "InvokeAI", "detail": "Une application complète avec sa propre interface." }]
+	},
+	"rules": { "reuse": { "set": "le kit, JS / TS / Svelte", "from": "rule-gate/kit" }, "why": "Le kit couvre le JavaScript.", "detail": "Copié dans docs/dev/rules/." },
+	"naming": [{ "what": "variables", "rule": "camelCase", "example": "modelPath", "why": "Le nom dit ce que c'est.", "detail": "Pas de nom d'une lettre." }],
+	"research": [{ "tool": "WebSearch", "query": "typed by hand" }],
+	"firewall": [],
+	"holds": [],
+	"reopened": []
+}

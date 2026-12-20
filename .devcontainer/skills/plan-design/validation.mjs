@@ -11,6 +11,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { PHASES, PIECES, PROMOTED, VISUAL } from './catalogue.mjs'
+import { readDossier, TAG_NAMES } from './dossier.mjs'
 
 export const REVIEW_APP = '/workspace/apps/cours-kevledev'
 export const PAGES = path.join(REVIEW_APP, '.tmp')
@@ -61,12 +62,13 @@ const BLOCKING = { change: 'à changer', question: 'question', 'move-in': 'en re
 const SHOWS = {
 	rules: ['rules'],
 	solution: ['design'],
+	dossier: ['design'],
 	stack: ['stack'],
 	'piece-8': ['flow'],
 	'piece-10': ['mockup'],
 	'piece-12': ['mockup'],
 }
-const KIND_OF = { rules: 'rules', solution: 'design', stack: 'stack', 'piece-8': 'flow' }
+const KIND_OF = { rules: 'rules', solution: 'design', dossier: 'design', stack: 'stack', 'piece-8': 'flow' }
 const NOT_DOWN = 'Rien ne bloque : si tu approuves le plan (« go »), la pièce part telle quelle.'
 
 /**
@@ -224,6 +226,91 @@ function items(body = []) {
 	return out
 }
 
+// How a cost range says who estimated it.
+const ESTIMATED = { hours: 'estimé avec hours', hand: 'estimé à la main' }
+
+/**
+ * « n thing(s) », the plural on the noun
+ * @param {number} count
+ * @param {string} one
+ * @param {string} many
+ * @returns {string}
+ */
+const counted = (count, one, many) => `${count} ${count > 1 ? many : one}`
+
+/**
+ * The dossier card, in the place of `solution` : the choice and its why, one line per
+ * ruled-out item with its tags and its cost, the counts, the check's faults as « ! »
+ * lines ; DOSSIER.md and the diagrams as its documents. Null without design/dossier.json
+ * @param {string} planDir
+ * @param {string} root
+ * @returns {Card|null}
+ */
+function dossierCard(planDir, root) {
+	const found = readDossier(planDir, root)
+	if (!found) return null
+	const { dossier, faults, research } = found
+	const { choice = {}, libs = {}, rules, naming = [], firewall = [] } = dossier || {}
+	const used = (libs.used || []).length
+	const notUsed = (libs.notUsed || []).length
+	/** A path from the plan's folder, from the repository root */
+	const fromRoot = (src) => path.relative(root, path.resolve(planDir, src)).split(path.sep).join('/')
+	const lines = [`**Le choix** : **${escape(choice.title || '?')}** — ${escape(choice.why || '')}`]
+	const others = choice.alternatives || []
+	if (others.length)
+		lines.push('', '**Les autres voies** :', ...others.map((a) => `${escape(a.title)} — ${escape(a.verdict || '')}`))
+	const out = dossier?.ruledOut || []
+	if (out.length) lines.push('', '**Écarté** :')
+	for (const item of out) {
+		const tags = (item.reasons || []).map((r) => TAG_NAMES[r.tag] || r.tag).join(' · ')
+		const cost = item.costHours
+		const hours = cost
+			? ` — ≈ ${cost.low}–${cost.high} h (${(cost.counts || []).join(', ')}), ${ESTIMATED[cost.by] || cost.by}`
+			: ''
+		lines.push(escape(`${item.what} — ${tags} — ${item.why || ''}${hours}`))
+	}
+	const ruleSet = rules?.reuse
+		? `règles reprises : ${rules.reuse.set}`
+		: rules?.propose
+			? `règles proposées pour ${rules.propose.language}`
+			: 'pas de règles dites'
+	const counts = [
+		counted(used, 'lib utilisée', 'libs utilisées'),
+		counted(notUsed, 'pas utilisée', 'pas utilisées'),
+		ruleSet,
+		counted(naming.length, 'ligne de nommage', 'lignes de nommage'),
+		counted(research, 'recherche', 'recherches'),
+		counted(firewall.length, 'site', 'sites'),
+	]
+	lines.push('', `**Le dossier compte** : ${escape(counts.join(' · '))}`)
+	if (faults.length) lines.push('', ...faults.map((f) => `! ${escape(f.reason)}`))
+	lines.push(
+		'',
+		'Chaque élément a son explication complète dans DOSSIER.md, joint ci-dessous. « À changer » avec ta note : c’est « Rouvrir » (`vigia dossier reopen`) ; « plus de détail » pour en savoir plus sans le rouvrir.',
+	)
+	const documents = []
+	if (fs.existsSync(path.join(planDir, 'design', 'DOSSIER.md')))
+		documents.push({ kind: 'design', src: fromRoot('design/DOSSIER.md'), label: 'DOSSIER.md' })
+	for (const { src, label } of dossier?.diagrams || [])
+		if (typeof src === 'string' && !fromRoot(src).startsWith('..') && fs.existsSync(path.resolve(planDir, src)))
+			documents.push({ kind: 'design', src: fromRoot(src), label: label || path.basename(src) })
+	return {
+		id: 'dossier',
+		from: 'Pré-conception',
+		title: 'Le dossier de pré-conception',
+		context: lines.join('<br>'),
+		options: VERDICTS,
+		files: [],
+		applied: NOT_DOWN,
+		phase: 'predesign',
+		isNew: true,
+		documents,
+		kinds: SHOWS.dossier,
+		own: [],
+		links: {},
+	}
+}
+
 /**
  * The cards of a plan, in the page's order : phase 1 — the pick, the rules, the
  * solution, its visual pieces, the stack, the scope — then the mockups, the
@@ -294,14 +381,17 @@ export function buildCards(design, context = {}) {
 		parts: bodies(17),
 		found: rulePages(docs),
 	})
-	const solution = textCard({
-		...spec,
-		id: 'solution',
-		title: 'Comment c’est conçu',
-		intro: `La solution en clair et ce que l’extérieur en voit${seeAlso.length ? ` ; les images ont leur carte : ${seeAlso.join(' · ')}` : ''}.`,
-		parts: bodies(5, 9),
-		found: [],
-	})
+	const dossier = planDir ? dossierCard(planDir, root) : null
+	const solution =
+		dossier ||
+		textCard({
+			...spec,
+			id: 'solution',
+			title: 'Comment c’est conçu',
+			intro: `La solution en clair et ce que l’extérieur en voit${seeAlso.length ? ` ; les images ont leur carte : ${seeAlso.join(' · ')}` : ''}.`,
+			parts: bodies(5, 9),
+			found: [],
+		})
 	const stackFiles = picked(14) || picked(15) || !docs ? [] : ['STACK.md', 'WHERE.md'].map((n) => path.join(docs, n))
 	const stack = textCard({
 		...spec,

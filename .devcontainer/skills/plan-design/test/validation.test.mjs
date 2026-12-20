@@ -10,6 +10,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseDesign } from '../check.mjs'
+import { checkDossier } from '../dossier.mjs'
 import { addToPlanPages, planSlug } from '../validation.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -362,4 +363,141 @@ test('the address goes into the nearest wtf plan pages, after « À répondre : 
 	)
 	assert.equal(fs.existsSync(path.join(dir, '.wtfcmd.yaml')), false)
 	assert.equal(planSlug(dir), 'x-release')
+})
+
+const DOSSIER = path.join(HERE, 'fixtures', 'dossier')
+const EXAMPLE = JSON.parse(fs.readFileSync(path.join(DOSSIER, 'example.json'), 'utf8'))
+
+/**
+ * A plan with a design/dossier.json (and its DOSSIER.md), its page written again
+ * @param {string} name
+ * @param {object} dossier
+ * @returns {string}  The plan folder
+ */
+function withDossier(name, dossier) {
+	const dir = plan(name)
+	fs.writeFileSync(path.join(dir, 'design', 'dossier.json'), JSON.stringify(dossier, null, '\t'))
+	fs.writeFileSync(path.join(dir, 'design', 'DOSSIER.md'), '# Dossier\n')
+	fs.mkdirSync(path.join(dir, 'design', 'diagrams'))
+	fs.writeFileSync(path.join(dir, 'design', 'diagrams', 'engine.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+	const { status, stderr } = run('page', dir, '--pages', PAGES)
+	assert.equal(status, 0, stderr)
+	return dir
+}
+
+test('the shared dossier : the same faults as vigIA’s check finds in it', () => {
+	assert.deepEqual(
+		checkDossier(EXAMPLE).map(({ level, path: at, reason }) => `${level} ${at} — ${reason}`),
+		[
+			'error research — le journal se lit, il ne s’écrit pas : il vient de design/research.jsonl',
+			'error choice.alternatives[0] — autre voie « sd.cpp sd-server » : sans `detail` — l’explication complète',
+			'error ruledOut[0].reasons[1] — Comfy · sécurité : sans `detail` — l’explication complète',
+			'error ruledOut[0] — Comfy : écarté pour le temps, sans estimation',
+			'warning ruledOut[0] — Comfy : écarté sans source',
+			'error ruledOut[1].reasons[0] — MiniMax : raison inconnue `legal` — une de time, security, licence, no-direction, impossible, cost, quality',
+			'error diagrams[0] — /etc/engine.svg : hors du dépôt',
+			'warning libs.used[0] — mflux : sans `version` ni `readAt` — la version lue sur le registre, et quand',
+			'error libs.notUsed[0] — InvokeAI (pas utilisée) : sans `why` — la raison en une ligne',
+		],
+	)
+})
+
+test('with a dossier, its card takes the place of « Comment c’est conçu » : the choice, each ruled-out line, the counts, the faults', async () => {
+	const dossier = structuredClone(EXAMPLE)
+	dossier.ruledOut[0].costHours = {
+		low: 16,
+		high: 28,
+		counts: ['install', 'tests'],
+		by: 'hand',
+	}
+	dossier.diagrams = [{ src: 'design/diagrams/engine.svg', label: 'Le moteur' }]
+	const dir = withDossier('dossier', dossier)
+	const cards = JSON.parse((await request(dir, '/data')).body)
+	assert.deepEqual(
+		cards.slice(0, 4).map((c) => c.id),
+		['pick', 'rules', 'dossier', 'piece-7'],
+	)
+	assert.equal(
+		cards.some((c) => c.id === 'solution'),
+		false,
+	)
+	const card = cards[2]
+	assert.equal(card.title, 'Le dossier de pré-conception')
+	assert.equal(card.phase, 'predesign')
+	assert.deepEqual(
+		card.options.map((o) => o.id),
+		['ok', 'change', 'question'],
+	)
+	const raw = fs.readFileSync(path.join(dir, 'design', 'validation', 'cards.mjs'), 'utf8')
+	const context = JSON.parse(raw.slice(raw.indexOf('export const CARDS = ') + 21)).find(
+		(c) => c.id === 'dossier',
+	).context
+	assert.match(context, /\*\*mflux \+ diffusers, un seul processus\*\* — La plus petite surface\./)
+	assert.match(
+		context,
+		/Comfy — temps · sécurité — À verrouiller avant tout usage\. — ≈ 16–28 h \(install, tests\), estimé à la main/,
+	)
+	assert.match(context, /MiniMax — legal — Aucun droit en UE\./)
+	assert.match(
+		context,
+		/1 lib utilisée · 1 pas utilisée · règles reprises : le kit, JS \/ TS \/ Svelte · 1 ligne de nommage · 0 recherche · 0 site/,
+	)
+	assert.match(context, /! Comfy · sécurité : sans `detail`/)
+	assert.match(context, /« À changer » avec ta note : c’est « Rouvrir »/)
+	assert.doesNotMatch(context, /<ul>|^- /m, 'text, never a list')
+	assert.deepEqual(
+		card.documents.map(({ kind, src, label }) => [kind, src, label]),
+		[
+			['design', 'plans/prets-photo/design/DOSSIER.md', 'DOSSIER.md'],
+			['design', 'plans/prets-photo/design/diagrams/engine.svg', 'Le moteur'],
+		],
+	)
+	const phases = JSON.parse(fs.readFileSync(path.join(dir, 'phases.json'), 'utf8'))
+	const predesign = phases.entries.find((e) => e.phase === 'predesign' && e.row === null)
+	assert.ok(predesign.cards.some((c) => c.id === 'dossier' && c.in === 'validation'))
+	assert.ok(predesign.documents.some((d) => d.src === 'plans/prets-photo/design/DOSSIER.md'))
+})
+
+test('a clean dossier shows no « ! » line ; « à changer » on it holds the go', () => {
+	const dossier = structuredClone(EXAMPLE)
+	delete dossier.research
+	dossier.choice.alternatives[0].detail = 'Un modèle par processus.'
+	dossier.ruledOut[0].reasons[1].detail = 'La surface.'
+	dossier.ruledOut[0].costHours = {
+		low: 16,
+		high: 28,
+		counts: ['install'],
+		by: 'hours',
+	}
+	dossier.ruledOut[0].sources = ['https://example.com/advisory']
+	dossier.ruledOut[1].reasons[0].tag = 'licence'
+	dossier.diagrams = []
+	dossier.libs.used[0] = {
+		...dossier.libs.used[0],
+		version: '0.24',
+		readAt: '2026-12-14',
+	}
+	dossier.libs.notUsed[0].why = 'Pensé pour la main.'
+	assert.deepEqual(checkDossier(dossier), [])
+	const dir = withDossier('dossier-clean', dossier)
+	const raw = fs.readFileSync(path.join(dir, 'design', 'validation', 'cards.mjs'), 'utf8')
+	assert.doesNotMatch(raw, /! /)
+	assert.match(raw, /estimé avec hours/)
+	const answers = JSON.parse(fs.readFileSync(path.join(ANSWERS, 'all-ok.json'), 'utf8'))
+	answers.choices.dossier = 'change'
+	answers.notes.dossier = 'Pourquoi pas Comfy ?'
+	fs.writeFileSync(path.join(dir, 'design', 'validation', 'answers.json'), JSON.stringify(answers))
+	const { status, stdout } = run('approved', dir)
+	assert.equal(status, 1)
+	assert.deepEqual(stdout.trim().split('\n'), ['dossier : à changer — « Pourquoi pas Comfy ? »'])
+})
+
+test('without a dossier, the cards are byte for byte the ones written before the dossier existed', () => {
+	const dir = plan('no-dossier')
+	const written = fs.readFileSync(path.join(dir, 'design', 'validation', 'cards.mjs'), 'utf8')
+	const kept = written
+		.split('\n')
+		.filter((line) => !line.startsWith('export const ROOT'))
+		.join('\n')
+	assert.equal(kept, fs.readFileSync(path.join(DOSSIER, 'cards-without.txt'), 'utf8'))
 })

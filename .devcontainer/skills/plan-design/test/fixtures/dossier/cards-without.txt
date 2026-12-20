@@ -1,0 +1,357 @@
+// The validation cards of « Prêts — a photo on a loan », written by plan-design.mjs page.
+// Generated : edit the plan's design/DESIGN.md and run the page again.
+export const TITLE = "Prêts — a photo on a loan"
+export const PHASES = [{"id":"predesign","name":"Pré-conception"},{"id":"mockups","name":"Maquettes"},{"id":"flow","name":"Parcours"},{"id":"final","name":"Affichage final"},{"id":"test","name":"Vrai test"}]
+export const CARDS = [
+	{
+		"id": "pick",
+		"from": "Les pièces du plan",
+		"title": "Ce qui est dans le plan, ce qui n’y est pas",
+		"context": "Plan de type **feature**. Les 14 pièces cochées sont dans le plan ; les autres en sont sorties, chacune avec sa raison. **Coche une pièce sortie si tu la veux** : elle sera faite avant l’approbation. Décoche une pièce dont tu ne veux pas.",
+		"multi": true,
+		"options": [
+			{
+				"id": "p1",
+				"pre": true,
+				"label": "**1 · En bref**",
+				"why": "always"
+			},
+			{
+				"id": "p2",
+				"pre": false,
+				"label": "**2 · Cause et correctif** — hors du plan, coche : je la veux",
+				"why": "not a bugfix : no defect to reproduce"
+			},
+			{
+				"id": "p3",
+				"pre": true,
+				"label": "**3 · L'existant**",
+				"why": "in the default set of type feature"
+			},
+			{
+				"id": "p4",
+				"pre": false,
+				"label": "**4 · Propositions comparées** — hors du plan, coche : je la veux",
+				"why": "only one viable way"
+			},
+			{
+				"id": "p5",
+				"pre": true,
+				"label": "**5 · Solution technique, simplement**",
+				"why": "in the default set of type feature"
+			},
+			{
+				"id": "p6",
+				"pre": false,
+				"label": "**6 · Schéma d'architecture** — hors du plan, coche : je la veux",
+				"why": "no part is added, removed or moved"
+			},
+			{
+				"id": "p7",
+				"pre": true,
+				"label": "**7 · Modèle de données**",
+				"why": "adds the `Loan.photo` field to the stored document"
+			},
+			{
+				"id": "p8",
+				"pre": false,
+				"label": "**8 · Schéma de séquence ou d'états** — hors du plan, coche : je la veux",
+				"why": "one part, no async work, no object with states"
+			},
+			{
+				"id": "p9",
+				"pre": true,
+				"label": "**9 · Interfaces**",
+				"why": "a route, command, file format or event is added or changes"
+			},
+			{
+				"id": "p10",
+				"pre": true,
+				"label": "**10 · Maquettes filaires**",
+				"why": "the add sheet gains a field"
+			},
+			{
+				"id": "p11",
+				"pre": false,
+				"label": "**11 · Question de style** — hors du plan, coche : je la veux",
+				"why": "no new app with a UI : the style in place is kept"
+			},
+			{
+				"id": "p12",
+				"pre": false,
+				"label": "**12 · Maquettes** — hors du plan, coche : je la veux",
+				"why": "the look does not change, the field reuses the existing input"
+			},
+			{
+				"id": "p13",
+				"pre": false,
+				"label": "**13 · Graphique des chiffres** — hors du plan, coche : je la veux",
+				"why": "no measurement decides anything here"
+			},
+			{
+				"id": "p14",
+				"pre": false,
+				"label": "**14 · Stack et doc de stack** — hors du plan, coche : je la veux",
+				"why": "no new dependency, no new runtime"
+			},
+			{
+				"id": "p15",
+				"pre": false,
+				"label": "**15 · Docs et organisation des fichiers** — hors du plan, coche : je la veux",
+				"why": "no new folder, 5 new files or fewer"
+			},
+			{
+				"id": "p16",
+				"pre": true,
+				"label": "**16 · Stratégie de tests**",
+				"why": "in the default set of type feature"
+			},
+			{
+				"id": "p17",
+				"pre": true,
+				"label": "**17 · Garde-fou des règles**",
+				"why": "in the default set of type feature"
+			},
+			{
+				"id": "p18",
+				"pre": true,
+				"label": "**18 · Risques et inconnues**",
+				"why": "in the default set of type feature"
+			},
+			{
+				"id": "p19",
+				"pre": true,
+				"label": "**19 · Hors périmètre**",
+				"why": "always"
+			},
+			{
+				"id": "p20",
+				"pre": true,
+				"label": "**20 · Critères d'acceptation**",
+				"why": "always"
+			},
+			{
+				"id": "p21",
+				"pre": true,
+				"label": "**21 · Questions ouvertes et hypothèses**",
+				"why": "always"
+			},
+			{
+				"id": "p22",
+				"pre": false,
+				"label": "**22 · Migration et retour arrière** — hors du plan, coche : je la veux",
+				"why": "no existing data must be converted ; every step can be undone"
+			},
+			{
+				"id": "p23",
+				"pre": false,
+				"label": "**23 · Sessions, modèles, coût** — hors du plan, coche : je la veux",
+				"why": "a single session"
+			},
+			{
+				"id": "p24",
+				"pre": true,
+				"label": "**24 · Étapes sur l'hôte et vérifs de Kev**",
+				"why": "only Kev can do or judge a step"
+			},
+			{
+				"id": "p25",
+				"pre": false,
+				"label": "**25 · Note sécurité et vie privée** — hors du plan, coche : je la veux",
+				"why": "no personal data, no account, no network path"
+			},
+			{
+				"id": "p26",
+				"pre": true,
+				"label": "**26 · Page de validation**",
+				"why": "in the default set of type feature"
+			}
+		],
+		"applied": "Le plan garde ces pièces telles quelles.",
+		"phase": "predesign"
+	},
+	{
+		"id": "rules",
+		"from": "Pré-conception",
+		"title": "Les règles du projet",
+		"context": "Les règles que le code de ce plan devra suivre, vérifiées par un programme avant chaque commit, et les dérogations prévues.<br><br>**17 · Garde-fou des règles**<br>- Rules : `docs/dev/rules/` (comments, code style, structure, tests)<br>- Gate : `node tools/gate/gate.mjs --base main`<br>- Runs : at the end of each session and before each commit<br>- Expected waivers : none",
+		"options": [
+			{
+				"id": "ok",
+				"label": "**Ok**",
+				"why": "La pièce me va telle quelle."
+			},
+			{
+				"id": "change",
+				"label": "**À changer**",
+				"why": "Dis quoi dans la note : la pièce est reprise, puis revient ici avec « Fait »."
+			},
+			{
+				"id": "question",
+				"label": "**Question**",
+				"why": "Écris-la dans la note : la réponse revient sur cette carte."
+			}
+		],
+		"files": [],
+		"applied": "Rien ne bloque : si tu approuves le plan (« go »), la pièce part telle quelle.",
+		"phase": "predesign",
+		"isNew": true,
+		"documents": [],
+		"kinds": [
+			"rules"
+		],
+		"own": [],
+		"links": {}
+	},
+	{
+		"id": "solution",
+		"from": "Pré-conception",
+		"title": "Comment c’est conçu",
+		"context": "La solution en clair et ce que l’extérieur en voit ; les images ont leur carte : [7 · Modèle de données](#piece-7).<br><br>**5 · Solution technique, simplement**<br>The add sheet gains a photo button. The picture is shrunk in the browser and saved inside the<br>loan, in the same document as everything else ; the export file carries it.<br>- the add sheet : shows the button and the preview<br>- the model : shrinks the picture to 640 px and writes `Loan.photo`<br>- the store : unchanged, the document only grows<br><br>**9 · Interfaces**<br>- Export file : `prets-2026-12-12.json`, `{ \"format\": 1, \"loans\": [{ \"id\": \"…\", \"photo\": \"data:image/jpeg;base64,…\" }] }` ;<br>  a loan without a photo has no `photo` key",
+		"options": [
+			{
+				"id": "ok",
+				"label": "**Ok**",
+				"why": "La pièce me va telle quelle."
+			},
+			{
+				"id": "change",
+				"label": "**À changer**",
+				"why": "Dis quoi dans la note : la pièce est reprise, puis revient ici avec « Fait »."
+			},
+			{
+				"id": "question",
+				"label": "**Question**",
+				"why": "Écris-la dans la note : la réponse revient sur cette carte."
+			}
+		],
+		"files": [],
+		"applied": "Rien ne bloque : si tu approuves le plan (« go »), la pièce part telle quelle.",
+		"phase": "predesign",
+		"isNew": true,
+		"documents": [],
+		"kinds": [
+			"design"
+		],
+		"own": [],
+		"links": {}
+	},
+	{
+		"id": "piece-7",
+		"from": "Les images du plan",
+		"title": "7 · Modèle de données",
+		"context": "- Page : [DATA.md](file/..%2F..%2F..%2Fapps%2Fprets%2Fdocs%2FDATA.md)<br>- What this plan adds or changes in it : `Loan.photo`, a JPEG data URL of 640 px at most, or absent ;<br>  the format stays 1, a field is added and none is renamed",
+		"options": [
+			{
+				"id": "ok",
+				"label": "**Ok**",
+				"why": "La pièce me va telle quelle."
+			},
+			{
+				"id": "change",
+				"label": "**À changer**",
+				"why": "Dis quoi dans la note : la pièce est reprise, puis revient ici avec « Fait »."
+			},
+			{
+				"id": "question",
+				"label": "**Question**",
+				"why": "Écris-la dans la note : la réponse revient sur cette carte."
+			}
+		],
+		"files": [
+			"../../../apps/prets/docs/DATA.md"
+		],
+		"applied": "Rien ne bloque : si tu approuves le plan (« go »), la pièce part telle quelle.",
+		"phase": "predesign",
+		"own": [
+			"apps/prets/docs/DATA.md"
+		],
+		"links": {
+			"../../../apps/prets/docs/DATA.md": "DATA.md"
+		}
+	},
+	{
+		"id": "scope",
+		"from": "Le périmètre",
+		"title": "Ce que le plan ne fait pas, et comment on saura qu’il est fini",
+		"context": "**Hors du plan** :<br>Several photos per loan → backlog<br>Cropping or editing a photo → backlog<br><br>**Acceptation** :<br>a photo is shrunk to 640 px — check : `npm test` (tests/model/photo.test.js)<br>a loan keeps its photo after a reload — check : `npm test` (tests/store/persist.test.js)<br>the gate passes — check : `node tools/gate/gate.mjs --base main`<br>the thumbnail reads well in the list — Kev's eyes : a machine cannot judge whether the object is recognisable",
+		"options": [
+			{
+				"id": "ok",
+				"label": "**Ok**",
+				"why": "Le périmètre me va."
+			},
+			{
+				"id": "move-in",
+				"label": "**En rentrer une**",
+				"why": "Dis laquelle dans la note : elle entre dans le plan, avec sa ligne d’acceptation."
+			}
+		],
+		"applied": "Le périmètre reste tel quel.",
+		"phase": "predesign"
+	},
+	{
+		"id": "piece-10",
+		"from": "Les images du plan",
+		"title": "10 · Maquettes filaires",
+		"context": "- Add sheet with the photo button : [phone](file/wireframes%2Fadd-phone.svg) · [desktop](file/wireframes%2Fadd-desktop.svg)",
+		"options": [
+			{
+				"id": "ok",
+				"label": "**Ok**",
+				"why": "La pièce me va telle quelle."
+			},
+			{
+				"id": "change",
+				"label": "**À changer**",
+				"why": "Dis quoi dans la note : la pièce est reprise, puis revient ici avec « Fait »."
+			},
+			{
+				"id": "question",
+				"label": "**Question**",
+				"why": "Écris-la dans la note : la réponse revient sur cette carte."
+			}
+		],
+		"files": [
+			"wireframes/add-phone.svg",
+			"wireframes/add-desktop.svg"
+		],
+		"applied": "Rien ne bloque : si tu approuves le plan (« go »), la pièce part telle quelle.",
+		"phase": "mockups",
+		"picture": {
+			"src": "wireframes%2Fadd-phone.svg",
+			"caption": "phone"
+		},
+		"own": [
+			"plans/prets-photo/design/wireframes/add-phone.svg",
+			"plans/prets-photo/design/wireframes/add-desktop.svg"
+		],
+		"links": {
+			"wireframes/add-phone.svg": "phone",
+			"wireframes/add-desktop.svg": "desktop"
+		},
+		"kinds": [
+			"mockup"
+		]
+	},
+	{
+		"id": "go",
+		"from": "Go",
+		"title": "J’approuve le plan",
+		"context": "Le « go » ne compte que lorsque la phase 1 n’a plus rien sur « à changer » ou « question » et que les pièces cochées ou décochées sont réglées : c’est le programme qui le vérifie (`plan-design.mjs approved`), la page ne fait qu’enregistrer. Une carte des maquettes ou du parcours encore ouverte ne retient que les lignes qui construisent cet écran : les autres démarrent.",
+		"options": [
+			{
+				"id": "go",
+				"label": "**Go** — j’approuve le plan",
+				"why": "Les sessions peuvent démarrer."
+			},
+			{
+				"id": "wait",
+				"label": "**Pas encore**",
+				"why": "Le plan attend."
+			}
+		],
+		"applied": "Le plan attend : rien ne démarre sans ton « go ».",
+		"phase": "predesign"
+	}
+]
