@@ -55,6 +55,10 @@
   .done { border-left: 3px solid var(--ok); padding-left: 10px; margin: 10px 0 0; font-size: 14px; }
   textarea { width: 100%; min-height: 44px; resize: vertical; background: var(--bg); color: var(--text); border: 1px solid var(--line);
     border-radius: 8px; padding: 8px; font: inherit; font-size: 14px; margin-top: 10px; }
+  button.send { background: var(--accent); color: #0b1a2b; border: 0; border-radius: 8px; padding: 10px 18px; min-height: 44px;
+    font: inherit; font-weight: 600; margin-top: 10px; cursor: pointer; }
+  button.send[hidden] { display: none; }
+  .hint { font-size: 12px; color: var(--muted); }
   .st { font-size: 12px; color: var(--muted); min-height: 16px; }
   .st.err { color: var(--bad); }
   a { color: var(--accent); }
@@ -73,7 +77,7 @@
 </header>
 <main id="main"><p class="empty">Chargement…</p></main>
 <script type="module">
-import { esc, inline, attachments } from './_render.js';
+import { esc, inline, attachments, wireCard } from './_render.js';
 const TEXT = '{{TEXT}}';
 const tx = (s) => (TEXT === 'markdown' ? inline(s ?? '') : (s ?? ''));
 // A card : cards/<id>.json (format : .devcontainer/plan-pages/README.md). HTML fields are rendered as is.
@@ -102,10 +106,11 @@ function count() {
   return open;
 }
 
-async function save(c, el) {
+async function save(c, el, withChoice) {
   const st = el.querySelector('.st');
   const checked = el.querySelector('input[type=radio]:checked');
-  const body = { choice: checked ? checked.value : null, note: el.querySelector('textarea').value.trim(), label: (TEXT === 'markdown' ? c.title.replace(/[*`]/g, '') : c.title).replace(/<[^>]+>/g, '') };
+  const choice = withChoice ? (checked ? checked.value : null) : (answers[c.id]?.choice ?? null);
+  const body = { choice, note: el.querySelector('textarea').value.trim(), label: (TEXT === 'markdown' ? c.title.replace(/[*`]/g, '') : c.title).replace(/<[^>]+>/g, '') };
   st.className = 'st'; st.textContent = 'enregistrement…';
   try {
     const r = await fetch('api/answers/' + encodeURIComponent(c.id), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -113,6 +118,7 @@ async function save(c, el) {
     const a = await r.json();
     if (a.choice === null && a.note === '') delete answers[c.id]; else answers[c.id] = a;
     st.textContent = 'enregistré';
+    if (withChoice) el.querySelector('button.send').hidden = true;
   } catch (e) {
     st.className = 'st err'; st.textContent = 'pas enregistré (' + e.message + ') : le serveur répond-il ? wtf plan pages';
   }
@@ -136,12 +142,10 @@ function cardEl(c) {
     <p class="applied">${c.default === 'wait' ? '<b>Attend ta réponse</b> : rien n\'est appliqué sans elle.' : `<b>Sans réponse</b> : ${tx(c.applied) || 'l\'option recommandée.'}`}</p>
     ${c.detailed ? `<p class="done"><b>Détails ajoutés</b>${c.detailedNote ? ' : ' + tx(c.detailedNote) : ''}</p>` : ''}
     ${c.done ? `<p class="done"><b>Fait</b> : ${tx(c.done)}</p>` : ''}
-    <textarea placeholder="${(c.options || []).length ? 'Une précision, une autre idée… (facultatif)' : 'Ta réponse'}"></textarea><div class="st"></div>`;
+    <textarea placeholder="${(c.options || []).length ? 'Une précision, une autre idée… (facultatif)' : 'Ta réponse'}"></textarea><button type="button" class="send" hidden>Envoyer</button> <span class="hint">ou Cmd/Ctrl+Entrée dans la zone de texte</span><div class="st"></div>`;
   const ta = el.querySelector('textarea');
   ta.value = a.note || '';
-  for (const r of el.querySelectorAll('input[type=radio]')) r.onchange = () => save(c, el);
-  let t;
-  ta.oninput = () => { clearTimeout(t); t = setTimeout(() => save(c, el), 700); };
+  wireCard(el, (withChoice) => save(c, el, withChoice));
   return el;
 }
 
