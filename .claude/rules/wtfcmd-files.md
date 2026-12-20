@@ -5,7 +5,7 @@ paths:
   - "**/.wtfcmd.json*"
 ---
 
-# `.wtfcmd` files — tested before « c'est bon »
+# `.wtfcmd` files — read by `wtf` before they are called done
 
 - **A `.wtfcmd` file is not done until `wtf` has read it** : after every
   edit, run `wtf --help` in its folder (and the changed command with
@@ -20,4 +20,4 @@ paths:
 
 *Why* : a `- name: n` arg passed every test in the container and broke
 `wtf` on the Mac mini (« [25].args[0].name : must be a string or an array
-of strings »), after « c'est bon ».
+of strings »), after it had been reported as working.
