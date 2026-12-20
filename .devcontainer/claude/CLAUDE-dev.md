@@ -17,6 +17,10 @@ almost every task needs ; cite its sections by title, not by number.
 
 <!-- The general rules (plan, scope, done, commits, links…) come from /opt/claude-general/CLAUDE.md, imported by ~/.claude/CLAUDE.md. This file keeps only what is true in this workspace. -->
 
+- In `classic` mode (`claude-general status` shows the switch) no general
+  rule loads and this file is incomplete : say so, and read the full text
+  with `git show d47cf99^:.devcontainer/claude/CLAUDE-dev.md`.
+
 <!-- workspace-only : left out of the portable copy `wtf rules sync` writes into each app repo (re-run it after editing this file) -->
 ## Workspace
 

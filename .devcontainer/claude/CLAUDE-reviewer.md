@@ -2,7 +2,7 @@
 
 ## Project-Specific Rules
 
-See `CLAUDE-dev.md` for generic dev guidelines (plan mode, simplicity, surgical changes, verification, commits) and `CLAUDE-project.md` for project-specific conventions (stack, repo layout, environment, wizard).
+See `/opt/claude-general/CLAUDE.md` for generic dev guidelines (plan mode, simplicity, surgical changes, verification, commits), `CLAUDE-dev.md` for what is true in this workspace only, and `CLAUDE-project.md` for project-specific conventions (stack, repo layout, environment, wizard).
 These rules apply in reviewer mode as well.
 
 If `CLAUDE-project.md` has not been configured yet (first-run wizard not done), follow the wizard there first.
