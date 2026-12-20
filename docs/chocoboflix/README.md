@@ -145,6 +145,8 @@ Jellyfin 12 n'injecte pas le Custom CSS du Branding dans le tableau de bord (adm
 (`themes/dark/theme.css`, `themes/light/theme.css`) y est chargée. Le dépôt `server-furie-eclair` monte donc,
 par-dessus ces deux fichiers, leur version d'origine suivie du CSS ChocoFlix. Le Custom CSS du Branding devient
 alors un doublon inutile.
+Il monte aussi les deux images de l'écran de démarrage (le logo affiché avant que l'interface se charge,
+`banner-light.<hash>.png` et `icon-transparent.<hash>.png`), qu'aucun CSS n'atteint.
 
 1. Sur le Mac mini : dans `~/Developer/server-furie-eclair`, `git pull` (après le push depuis le poste de travail).
 2. Vérifier que `jellyfin/web/themes/dark/theme.css` et `light/theme.css` sont là, puis `wtf svc up jellyfin`
@@ -202,3 +204,4 @@ et le résultat serait partiel.
 | Fond (bois sombre) | `#15110b`, surfaces `#231c12`, en-tête `#1c160e` |
 | Prairie du ranch | `#4f7a2b`, `#3a5c1f` |
 | Texte | `#fff8e7` |
+| Thème clair | fond `#fbf5e6`, surfaces `#f1e7cc`, texte `#2a2012`, miel `#8f6208` (texte et boutons, ≥ 4,5:1), vert `#4a7318` |
