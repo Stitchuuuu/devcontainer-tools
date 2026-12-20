@@ -139,6 +139,26 @@ curl -X POST http://<serveur>:8096/System/Configuration/branding -H "Authorizati
 Réponse attendue : `204`. Relire : `curl http://<serveur>:8096/Branding/Configuration`.
 `SplashscreenEnabled` reste à `false` (valeur actuelle de la page de test) : à relire avant d'écraser si le serveur réel l'a changé.
 
+**Le même thème dans le tableau de bord (fichiers montés)**
+
+Jellyfin 12 n'injecte pas le Custom CSS du Branding dans le tableau de bord (admin) : seule la feuille du thème
+(`themes/dark/theme.css`, `themes/light/theme.css`) y est chargée. Le dépôt `server-furie-eclair` monte donc,
+par-dessus ces deux fichiers, leur version d'origine suivie du CSS ChocoFlix. Le Custom CSS du Branding devient
+alors un doublon inutile.
+
+1. Sur le Mac mini : dans `~/Developer/server-furie-eclair`, `git pull` (après le push depuis le poste de travail).
+2. Vérifier que `jellyfin/web/themes/dark/theme.css` et `light/theme.css` sont là, puis `wtf svc up jellyfin`
+   (recrée le conteneur : courte coupure).
+3. Vérifier : `curl -s https://flix.du.ranchchoco.boo/web/themes/dark/theme.css | grep -c "Ranch Chocobo"` doit afficher `1`.
+4. Navigateur : recharger avec Cmd+Maj+R. Avatar → Paramètres → Affichage : **Thème** et **Thème du tableau de bord**
+   sur **Dark** ou **Light** (deux réglages séparés). Ouvrir le tableau de bord : l'icône Jellyfin du menu est un chocobo.
+5. Quand c'est bon : vider **Custom CSS code** dans Dashboard → Général → Branding (garder **Login disclaimer**,
+   qui n'est pas un fichier) → Save.
+6. Retour en arrière : retirer les deux lignes `themes/…/theme.css` du compose, `wtf svc up jellyfin`.
+
+Après un changement du CSS ou une mise à jour de Jellyfin : recopier le CSS dans `jellyfin/chocoflix-theme.css`
+du dépôt serveur, lancer `jellyfin/build-theme.sh`, commiter, puis refaire les étapes 1 et 2.
+
 **Enlever le thème** : Dashboard → Général → Branding → vider **Custom CSS code** (et **Login disclaimer**) → Save.
 Par l'API : même appel avec `{"LoginDisclaimer":"","CustomCss":"","SplashscreenEnabled":false}`.
 
