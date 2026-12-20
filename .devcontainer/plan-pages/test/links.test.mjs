@@ -115,7 +115,8 @@ test('editorBase : the extension file first, else rebuilt from the host path, el
     const payload = JSON.parse(Buffer.from(built.slice('dev-container+'.length), 'hex').toString());
     assert.deepEqual(Object.keys(payload), ['hostPath', 'localDocker', 'settings', 'configFile']);
     assert.equal(payload.configFile.fsPath, '/Volumes/Data/dev/tools/.devcontainer/devcontainer.json');
-    assert.deepEqual(editorBase(root, env), { form: 'remote', root: '/workspace', source: 'env', authority: built, host: env.HOST_WORKSPACE_PATH });
+    assert.equal(editorBase(root, env).form, 'file', 'the plain form by default : remote is opt-in');
+    assert.deepEqual(editorBase(root, { ...env, PLAN_PAGES_LINKS: 'remote' }), { form: 'remote', root: '/workspace', source: 'env', authority: built, host: env.HOST_WORKSPACE_PATH });
     fs.mkdirSync(path.join(root, '.devcontainer/tmp/notify'), { recursive: true });
     fs.writeFileSync(path.join(root, '.devcontainer/tmp/notify/.authority'), 'dev-container+abc123\n');
     assert.equal(editorBase(root, env).authority, 'dev-container+abc123');

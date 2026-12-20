@@ -36,7 +36,9 @@ export function editorBase(root, env = process.env) {
   } catch { /* no file : not an error */ }
   if (!authority) { authority = rebuildAuthority(env); if (authority) source = 'env'; }
   const want = ['remote', 'host', 'file'].includes(env.PLAN_PAGES_LINKS) ? env.PLAN_PAGES_LINKS : 'auto';
-  let form = want === 'auto' ? (authority ? 'remote' : 'file') : want;
+  // auto = the plain form until the Mac has proved which link opens the right window (a wrong
+  // remote link opened another folder and restarted Kev's container, 2026-12-20) : remote is opt-in.
+  let form = want === 'auto' ? 'file' : want;
   if (form === 'remote' && !authority) form = 'file';
   if (form === 'host' && !env.HOST_WORKSPACE_PATH) form = 'file';
   const base = { form, root: '/workspace', source };
