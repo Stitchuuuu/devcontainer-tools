@@ -38,6 +38,7 @@ SOURCES=(
   "$CLAUDE_DIR/plans"
   "$CLAUDE_DIR/commands"
   "$CLAUDE_DIR/settings.json"
+  "/opt/claude-memory"        # auto memory once autoMemoryDirectory points into its volume
   "/commandhistory"
 )
 
