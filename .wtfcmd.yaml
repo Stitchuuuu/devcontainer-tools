@@ -915,6 +915,20 @@
       is_array: true
 
 - group: vigia
+  name: reading
+  desc: |
+    How old the running core's reading of the plans is, how long the last one
+    took, its state (fresh, reading, stale, down) and the reader's restarts ;
+    `wtf vigia reading -- --again` reads now. Still stuck : the setting
+    core.reading "inline", then restart the core. Without wtf :
+    node packages/vigia/src/cli/vigia.mjs reading
+  cmd: node {{ esc configdir }}/packages/vigia/src/cli/vigia.mjs reading {{ range .args }}{{ esc . }} {{ end }}
+  args:
+    - name: args
+      desc: Nothing, or --again, or --json.
+      is_array: true
+
+- group: vigia
   name: link
   desc: |
     The link that opens a file of the workspace in VS Code, in each form
