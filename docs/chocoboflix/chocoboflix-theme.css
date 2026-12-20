@@ -65,19 +65,19 @@
 
 /* 1b. Light theme: the same ranch by day — cream background, honey yellow, Gysahl green */
 :root[data-theme="light"] {
-    --jf-palette-primary-main: #c88a0c;
-    --jf-palette-primary-mainChannel: 200 138 12;
-    --jf-palette-primary-dark: #9a6a08;
-    --jf-palette-primary-darkChannel: 154 106 8;
-    --jf-palette-primary-light: #e8a91a;
-    --jf-palette-primary-lightChannel: 232 169 26;
-    --jf-palette-primary-contrastText: #2a2012;
-    --jf-palette-primary-contrastTextChannel: 42 32 18;
+    --jf-palette-primary-main: #8f6208;
+    --jf-palette-primary-mainChannel: 143 98 8;
+    --jf-palette-primary-dark: #6f4c06;
+    --jf-palette-primary-darkChannel: 111 76 6;
+    --jf-palette-primary-light: #c88a0c;
+    --jf-palette-primary-lightChannel: 200 138 12;
+    --jf-palette-primary-contrastText: #ffffff;
+    --jf-palette-primary-contrastTextChannel: 255 255 255;
 
-    --jf-palette-secondary-main: #5f8a22;
-    --jf-palette-secondary-mainChannel: 95 138 34;
-    --jf-palette-secondary-dark: #44651a;
-    --jf-palette-secondary-light: #8bb54a;
+    --jf-palette-secondary-main: #4a7318;
+    --jf-palette-secondary-mainChannel: 74 115 24;
+    --jf-palette-secondary-dark: #365512;
+    --jf-palette-secondary-light: #6f9a2e;
     --jf-palette-secondary-contrastText: #ffffff;
 
     --jf-palette-background-default: #fbf5e6;
@@ -91,7 +91,7 @@
     --jf-palette-text-secondaryChannel: 42 32 18;
     --jf-palette-divider: rgba(90, 65, 20, 0.2);
 
-    --jf-palette-action-hover: rgba(200, 138, 12, 0.12);
+    --jf-palette-action-hover: rgba(200, 138, 12, 0.14);
     --jf-palette-action-focus: rgba(200, 138, 12, 0.26);
 
     --jf-palette-AppBar-defaultBg: #f1e7cc;
@@ -138,9 +138,9 @@
 
 [data-theme="light"] .defaultCardBackground1 { background-color: #d9b777; }
 [data-theme="light"] .defaultCardBackground2 { background-color: #e8a91a; }
-[data-theme="light"] .defaultCardBackground3 { background-color: #8bb54a; }
+[data-theme="light"] .defaultCardBackground3 { background-color: #a9c76e; }
 [data-theme="light"] .defaultCardBackground4 { background-color: #c49a55; }
-[data-theme="light"] .defaultCardBackground5 { background-color: #7fae45; }
+[data-theme="light"] .defaultCardBackground5 { background-color: #8fbf55; }
 
 [data-theme="light"] ::-webkit-scrollbar-track-piece { background-color: #efe4c4; }
 [data-theme="light"] ::-webkit-scrollbar-thumb:horizontal,
@@ -154,7 +154,17 @@
 
 [data-theme="light"] .pageTitleWithDefaultLogo::after,
 [data-theme="light"] .MuiAppBar-root .MuiButton-root:has(> .MuiButton-startIcon img)::after {
-    color: #b07a0c;
+    color: #8f6208;
+}
+
+/* Light login page: the full logo's "hoco" is cream, so it sits on a dark-wood plate */
+[data-theme="light"] #loginPage > .padded-left.padded-right::before {
+    box-sizing: border-box;
+    padding: 0.9em 1.2em;
+    background-origin: content-box;
+    background-color: #2a2012;
+    border-radius: 1.2em;
+    box-shadow: 0 0.3em 1em rgba(42, 32, 18, 0.25);
 }
 
 [data-theme="light"] #loginPage .loginDisclaimer {
@@ -189,9 +199,9 @@ img[src*="icon-transparent"] {
     background: none;
 }
 
-/* Placeholder colours of cards without artwork: ranch tones */
+/* Placeholder colours of cards without artwork: ranch tones ; the text on them is the theme text colour (cream on dark, brown on light), ≥ 4.5:1 */
 [data-theme="dark"] .defaultCardBackground1 { background-color: #5a4320; }
-[data-theme="dark"] .defaultCardBackground2 { background-color: #c8901c; }
+[data-theme="dark"] .defaultCardBackground2 { background-color: #9a6a08; }
 [data-theme="dark"] .defaultCardBackground3 { background-color: #3a5c1f; }
 [data-theme="dark"] .defaultCardBackground4 { background-color: #7a5a2c; }
 [data-theme="dark"] .defaultCardBackground5 { background-color: #4f7a2b; }
