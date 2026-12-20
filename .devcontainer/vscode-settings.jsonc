@@ -1,4 +1,8 @@
 {
+	// Moving or renaming a .md (or its folder) in the Explorer rewrites its links
+	// and the links pointing to it — a link survives the move without a prompt.
+	"markdown.updateLinksOnFileMove.enabled": "always",
+
 	// ─────────────────────────────────────────────────────────────
 	// Docker FS overflow guard — TIER 1 ON
 	// ─────────────────────────────────────────────────────────────
