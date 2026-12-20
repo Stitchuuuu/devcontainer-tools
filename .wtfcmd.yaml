@@ -894,6 +894,14 @@
       desc: Le plan, ou un geste (check, render, reopen) puis le plan et ses mots.
       is_array: true
 
+- group: vigia
+  name: models
+  desc: |
+    The models the installed Claude Code offers, with their version, the
+    default marked ; no prompt sent, no token spent. By hand :
+    claude --model <alias>.
+  cmd: NOTIFY_SUPPRESS_SESSION=1 node {{ esc configdir }}/packages/vigia/src/cli/vigia.mjs models
+
 # ---- plans — plans « à trier », for Kev (nothing goes into a Claude session) ---
 # Replaces the rollout-debt SessionStart signal (gone from the image since
 # 1.18.0). The zsh login prints
