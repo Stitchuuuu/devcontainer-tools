@@ -1,8 +1,8 @@
 # ChocoFlix — thème « Ranch Chocobo » et passage à Jellyfin 12.4
 
 Serveur : `flix.du.ranchchoco.boo` (Mac mini Furie Éclair, conteneur
-`chocoboflix-jellyfin-1` dans la VM Colima), aujourd'hui en **10.11.11** (lu le
-2026-12-19 sur `/System/Info/Public`). Dernière stable : **12.4**
+`chocoboflix-jellyfin-1` dans la VM Colima), aujourd'hui en **12.4.0** (passé de 10.11.11
+le 2026-12-20, lu sur `/System/Info/Public`). 12.4 est la dernière stable
 (2026-10-26). Jellyfin a abandonné le « 10. » : après 10.11 vient 12.0.
 
 ## Fichiers
@@ -12,7 +12,7 @@ Serveur : `flix.du.ranchchoco.boo` (Mac mini Furie Éclair, conteneur
 | [chocoboflix-icon.svg](docs/chocoboflix/chocoboflix-icon.svg) | icône 512×512 retenue : poussin chocobo accroché à une télé du ranch qui affiche un play |
 | [chocoboflix-mark.svg](docs/chocoboflix/chocoboflix-mark.svg) | le même dessin sans fond, pour le logo de l'en-tête et de la page de connexion |
 | [propals/](docs/chocoboflix/propals/) | les 4 propositions d'icône 512×512 (planche : [planche.svg](docs/chocoboflix/propals/planche.svg)) |
-| [chocoboflix-theme.css](docs/chocoboflix/chocoboflix-theme.css) | Custom CSS pour 12.x, posé sur le thème Dark |
+| [chocoboflix-theme.css](docs/chocoboflix/chocoboflix-theme.css) | Custom CSS pour 12.x, posé sur les thèmes Dark et Light |
 | [login-disclaimer.html](docs/chocoboflix/login-disclaimer.html) | slogan affiché sous la page de connexion |
 | [chocoboflix-logo-full.png](docs/chocoboflix/chocoboflix-logo-full.png) | logo complet (le C sur la télé + « hocoFlix »), pour la page de connexion |
 | [icons/](docs/chocoboflix/icons/) | icônes du navigateur générées depuis l'icône SVG : `favicon.ico`, `touchicon*.png`, `manifest.json` « ChocoFlix » |
@@ -86,7 +86,7 @@ demande de l'attention :
 
 ## Ce que le thème change
 
-Sur le thème Dark de Jellyfin 12.4, en mise en page Modern comme Legacy.
+Sur les thèmes Dark et Light de Jellyfin 12.4, en mise en page Modern comme Legacy. Dark : bois sombre ; Light : fond crème, jaune miel (mêmes dessins). Le tableau de bord (admin) montre aussi le chocobo à la place de l'icône Jellyfin.
 
 | Où | Avant (Jellyfin) | Avec ChocoFlix |
 |---|---|---|
@@ -126,8 +126,8 @@ Prérequis : le serveur tourne en 12.4 (`/System/Info/Public` → `Version` comm
 3. **Login disclaimer** : coller le contenu de
    [login-disclaimer.html](docs/chocoboflix/login-disclaimer.html).
 4. **Save** (en bas de la page). Pas de redémarrage ; recharger l'onglet (Cmd+Maj+R).
-5. Chaque utilisateur : avatar → **Paramètres** → **Affichage** → **Thème** = **Dark**
-   (c'est la valeur par défaut). Le CSS ne s'applique qu'à ce thème : les autres thèmes restent ceux de Jellyfin.
+5. Chaque utilisateur : avatar → **Paramètres** → **Affichage** → **Thème** = **Dark** (valeur par défaut)
+   ou **Light**. Le CSS ne s'applique qu'à ces deux thèmes : les autres restent ceux de Jellyfin.
 
 **Par l'API (même effet)**, avec une clé créée dans Dashboard → **Clés API** :
 
