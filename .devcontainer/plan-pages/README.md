@@ -120,8 +120,8 @@ plans folder, the hub on a free port).
 
 ## File links (cards page)
 
-A file of the workspace named by a card — an attachment `{ "kind": "file", "src": "plans/x/STATUS.md:3" }` (`kind`
-`file` or `link`, a plain workspace path, an optional `:line`), or `[text](ws:plans/x/r.md:12)` in a text — is drawn as
+A file of the workspace named by a card — an attachment `{ "kind": "file", "src": "ws:plans/x/STATUS.md:3" }` (`kind`
+`file` or `link`, a workspace path with `ws:` — a plain one works on this page too —, an optional `:line`), or `[text](ws:plans/x/r.md:12)` in a text — is drawn as
 a link that opens the file, followed by two small buttons : **chemin** copies `/workspace/<path>[:line]` (paste it in
 VS Code's Cmd+P : the manual way, always works) and **lien** copies the link. An old `vscode://file/workspace/…` link
 is rewritten the same way at drawing time ; no card file is rewritten. Never write `vscode://file/workspace/…` in a
