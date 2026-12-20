@@ -95,6 +95,7 @@ export function checkCard(c) {
   if (earlier.length && !c.recall && !linked) issues.push(`nomme ${earlier.map((x) => `« ${x} »`).join(', ')} sans rappel (recall) ni lien`);
   const ids = uniq([...text.matchAll(ID_REF)].filter((m) => m[2] !== c.id).map((m) => m[0]));
   if (ids.length && !linked) issues.push(`${ids.map((x) => `« ${x} »`).join(', ')} sans lien`);
+  if (/^\s*si tu te souviens/i.test(strip(c.recall?.short || ''))) issues.push('recall.short commence par « Si tu te souviens » : la page l’ajoute déjà, il s’affiche deux fois');
   const today = c.today;
   const pictured = !!(today?.image || today?.html || options.some((o) => o.mock)
     || attachments.some((x) => /\.(png|jpe?g|svg|gif|webp)$/i.test(x.src || '')) || /<(img|svg|pre)\b/i.test(html));
