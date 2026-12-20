@@ -82,7 +82,7 @@
 - group: image
   name: release-check
   desc: |
-    Full release gate before a minor/major version bump : --no-cache build,
+    Release gate before a version bump : --no-cache build,
     content + suite checks, scratch scaffold, VS Code Reopen (fresh boot +
     reattach-to-running for defect 6's one reachable path), collection,
     verdict.
@@ -108,7 +108,17 @@
         PARTIEL, exit 2.
       default: ""
       test: "$bool"
-  cmd: bash ./packages/devcontainer-sandbox/test/release-check.sh{{ if .no_purge }} --no-purge{{ end }}
+    - name: full
+      desc: |
+        Step 2-3 runs every suite. Without it : the suites the files changed
+        since the previous release concern (a shared file still runs them
+        all ; no release tag reachable runs them all, and says so).
+      default: ""
+      test: "$bool"
+    - name: since
+      desc: Step 2-3 runs the suites changed since this ref instead of the previous release.
+      default: ""
+  cmd: bash ./packages/devcontainer-sandbox/test/release-check.sh{{ if .no_purge }} --no-purge{{ end }}{{ if .full }} --full{{ end }}{{ if .since }} --since {{ esc .since }}{{ end }}
 
 - group: image
   name: bare
