@@ -372,6 +372,24 @@ test('done fills the card « Fait » on the page ; an unknown card is a bad call
 	assert.match(bad.stderr, /no card « nope » — the cards : pick, rules, solution, piece-7, scope, piece-10, go/)
 })
 
+test('a « Fait » stays until Kev answers that card again : its choice or note changes, not the free note', async () => {
+	const dir = plan('done-again')
+	const donePath = path.join(dir, 'design', 'validation', 'done.json')
+	const save = (state) => request(dir, '/save', JSON.stringify(state))
+	/** The cards' « Fait » texts, by card id */
+	const doneOf = async () => Object.fromEntries(JSON.parse((await request(dir, '/data')).body).map((c) => [c.id, c.done]))
+	assert.equal((await save({ choices: { 'piece-10': 'change', 'piece-7': 'ok' }, notes: { 'piece-10': 'plus haut' } })).code, 200)
+	assert.equal(run('done', dir, 'piece-10', 'Monté').status, 0)
+	assert.equal(run('done', dir, 'piece-7', 'Gardé').status, 0)
+	await save({ choices: { 'piece-10': 'change', 'piece-7': 'ok' }, notes: { 'piece-10': 'plus haut', all: 'libre' } })
+	assert.equal((await doneOf())['piece-10'], 'Monté', 'the free note leaves it')
+	await save({ choices: { 'piece-10': 'change', 'piece-7': 'ok' }, notes: { 'piece-10': 'encore plus haut' } })
+	const after = await doneOf()
+	assert.equal(after['piece-10'], '', 'a new note takes it off')
+	assert.equal(after['piece-7'], 'Gardé', 'the other card keeps its own')
+	assert.deepEqual(JSON.parse(fs.readFileSync(donePath, 'utf8')), { 'piece-7': 'Gardé' })
+})
+
 test('the address goes into the nearest wtf plan pages, after « À répondre : »', () => {
 	const root = path.join(TMP, 'parent')
 	const dir = path.join(root, 'plans', 'x', 'release')

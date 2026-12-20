@@ -121,7 +121,7 @@ plan's `wtf plan pages`, and the plan-level entries of `<plan>/phases.json` (bel
 phase 1** on « à changer » or « question », a scope to widen, a piece ticked in or out that is not
 settled in `DESIGN.md`, « go » not ticked. A mockup or flow card on « à changer » does not hold
 « go » : it holds the rows its entry names in `holds` (`phases --for row:<id>`). After a change,
-`done` fills the card's « Fait » and Kev re-validates on the same page. Then hand over to
+`done` fills the card's « Fait » and Kev re-validates on the same page ; when Kev answers that card again (its choice or its note changes), its « Fait » comes off `done.json` and the card reads « à changer » (a note still being typed when `done` runs takes it off at its next keystroke). Then hand over to
 `/prepare-plan`.
 
 ## The phases and their record
