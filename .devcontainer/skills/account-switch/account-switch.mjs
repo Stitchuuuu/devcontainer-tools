@@ -3,13 +3,19 @@
 // dependency : the skill beside this file only says when to call it.
 //
 //   plan --to <slot> [--plan <plan-dir>]…     prints what `run` would do, touches nothing
-//   run  --to <slot> --plan <plan-dir>… [--detach] [--end-idle]
+//   run  --to <slot> --plan <plan-dir>… [--detach] [--end-idle] [--min <m>]
 //        [--timeout <s>] [--heartbeat <s>] [--then <command>]
+//   idle [--min <m>] [--json]                 lists the open tabs, which ones end-idle would end
+//   end-idle [--min <m>] [--dry-run]          ends the really idle ones : idle >= m min (30),
+//                                             no sub-agent running, never this session
 //
 // `run` appends `stop account:<active>` to each plan's CONTROL, waits until no
 // Claude session is live in this container, calls `claude-account use <slot>`
 // (never `--yes` : its guard stays the last judge), removes the line, prints
-// what to relaunch. It never reads a credentials file.
+// what to relaunch. It never reads a credentials file. `idle` and `end-idle`
+// need neither `claude-account` nor a plan : they read the CLI's own registry.
+// (vigIA reads the same registry on its own, `src/sessions/registry.mjs` : each
+// is installable alone, so the pid / procStart rule exists twice on purpose.)
 //
 // Exit 0 switched or already there, 1 not switched (timeout, or the account
 // tool refused), 2 a bad call. LOCAL_DIR moves `~/.claude` (the tests).
@@ -23,9 +29,13 @@ import { fileURLToPath } from 'node:url'
 const SELF = fileURLToPath(import.meta.url)
 const NAME_RE = /^[a-z0-9][a-z0-9_-]*$/
 const NET_MS = 500
+const HELPER_FRESH_MS = 600e3
+const DEFAULT_MIN = 30
 const USAGE = `usage :
   account-switch.mjs plan --to <slot> [--plan <plan-dir>]…
-  account-switch.mjs run  --to <slot> --plan <plan-dir>… [--detach] [--end-idle] [--timeout <s>] [--heartbeat <s>] [--then <command>]`
+  account-switch.mjs run  --to <slot> --plan <plan-dir>… [--detach] [--end-idle] [--min <m>] [--timeout <s>] [--heartbeat <s>] [--then <command>]
+  account-switch.mjs idle [--min <minutes>] [--json]
+  account-switch.mjs end-idle [--min <minutes>] [--dry-run]`
 
 /**
  * The folder the Claude CLI keeps its state in — `claude-account`'s own override
@@ -98,9 +108,43 @@ function alive(pid) {
 }
 
 /**
+ * Whether a sub-agent of a session is running : a `meta.json` not marked
+ * `finished` whose `.jsonl` changed in the last 10 minutes
+ * @param {string} dir the CLI's state folder
+ * @param {string} sid the session's full id
+ * @param {number} now ms
+ * @returns {boolean}
+ */
+function subagentsBusy(dir, sid, now) {
+	if (!sid) return false
+	let projects = []
+	try {
+		projects = fs.readdirSync(path.join(dir, 'projects'))
+	} catch {}
+	for (const proj of projects) {
+		const folder = path.join(dir, 'projects', proj, sid, 'subagents')
+		let files = []
+		try {
+			files = fs.readdirSync(folder)
+		} catch {
+			continue
+		}
+		for (const f of files) {
+			if (!f.endsWith('.meta.json')) continue
+			try {
+				if (JSON.parse(fs.readFileSync(path.join(folder, f), 'utf8')).finished === true) continue
+				const log = path.join(folder, f.replace(/\.meta\.json$/, '.jsonl'))
+				if (now - fs.statSync(log).mtimeMs < HELPER_FRESH_MS) return true
+			} catch {}
+		}
+	}
+	return false
+}
+
+/**
  * The live Claude sessions of this container, from the CLI's own registry
  * @param {string} dir the CLI's state folder
- * @returns {{pid: number, status: string, idleMin: number, id: string, name: string}[]}
+ * @returns {{pid: number, status: string, idleMin: number, id: string, sid: string, helpers: boolean, name: string}[]}
  */
 function liveSessions(dir) {
 	const folder = path.join(dir, 'sessions')
@@ -126,18 +170,27 @@ function liveSessions(dir) {
 		const status = d.status || 'unknown'
 		const since = d.statusUpdatedAt || d.updatedAt || 0
 		const idleMin = status === 'idle' && since ? Math.floor((now - since) / 60000) : -1
-		rows.push({ pid, status, idleMin, id: String(d.sessionId || '').slice(0, 8), name: d.name || '' })
+		const sid = String(d.sessionId || '')
+		rows.push({
+			pid,
+			status,
+			idleMin,
+			id: sid.slice(0, 8),
+			sid,
+			helpers: subagentsBusy(dir, sid, now),
+			name: d.name || '',
+		})
 	}
 	return rows.sort((a, b) => a.pid - b.pid)
 }
 
 /**
  * One session as a line a reader can act on
- * @param {{pid: number, status: string, idleMin: number, id: string, name: string}} s
+ * @param {{pid: number, status: string, idleMin: number, id: string, helpers?: boolean, name: string}} s
  * @returns {string}
  */
 function sessionLine(s) {
-	const state = s.idleMin >= 0 ? `idle ${s.idleMin} min` : s.status
+	const state = (s.idleMin >= 0 ? `idle ${s.idleMin} min` : s.status) + (s.helpers ? ' · sub-agents running' : '')
 	return `pid ${s.pid} · ${state} · ${s.id || '—'} · ${s.name || '(no name)'}`
 }
 
@@ -151,6 +204,23 @@ function ownSession(sessions) {
 		const hit = sessions.find((s) => s.pid === pid)
 		if (hit) return hit
 	}
+	return null
+}
+
+/**
+ * Why a session is kept, or null when it is really idle : idle for at least
+ * `minMin` minutes, no sub-agent running, not the session running this program
+ * @param {{pid: number, status: string, idleMin: number, helpers: boolean}} s
+ * @param {number} minMin
+ * @param {number} ownPid 0 when none
+ * @returns {string|null} the reason, `kept (…)`, or null : it may be ended
+ */
+function keptReason(s, minMin, ownPid) {
+	if (s.status === 'busy') return 'kept (busy)'
+	if (s.status !== 'idle') return 'kept (status unknown)'
+	if (s.pid === ownPid) return 'kept (this session)'
+	if (s.idleMin < minMin) return `kept (idle < ${minMin} min)`
+	if (s.helpers) return 'kept (sub-agents running)'
 	return null
 }
 
@@ -223,11 +293,11 @@ function relaunchList(planDir, since) {
 /**
  * Wait until no session is live : pushed by a watch on the registry, with a
  * 0.5 s check underneath for a process that died without touching it
- * @param {{dir: string, endIdle: boolean, timeoutMs: number, heartbeatMs: number}} o
+ * @param {{dir: string, endIdle: boolean, minMin: number, timeoutMs: number, heartbeatMs: number}} o
  * @returns {Promise<{pid: number, status: string}[]>} the sessions still live at the timeout, or none
  */
 function waitHandover(o) {
-	const { dir, endIdle, timeoutMs, heartbeatMs } = o
+	const { dir, endIdle, minMin, timeoutMs, heartbeatMs } = o
 	const started = Date.now()
 	const told = {}
 	return new Promise((resolve) => {
@@ -242,7 +312,7 @@ function waitHandover(o) {
 			if (endIdle) {
 				for (const s of left) {
 					const pid = s.pid
-					if (s.status !== 'idle' || told[pid]) continue
+					if (keptReason(s, minMin, 0) !== null || told[pid]) continue
 					told[pid] = true
 					say(`ending the idle session ${sessionLine(s)}`)
 					try {
@@ -326,13 +396,99 @@ function cmdPlan(v) {
 	console.log(
 		`  2. wait until the ${sessions.length} live session(s) have ended (--timeout, default 1800 s ; a line every --heartbeat, default 30 s)`,
 	)
-	console.log('     an idle one is ended only with --end-idle ; a busy one is never touched')
+	console.log('     an idle one is ended only with --end-idle ; a busy one, or one whose sub-agents run, never')
+	for (const s of sessions)
+		console.log(`     with --end-idle : pid ${s.pid} ${keptReason(s, minOf(v, 0), 0) ?? 'would end'}`)
 	console.log(`  3. claude-account use ${target} — without --yes : its guard refuses while a session is live`)
 	console.log(`  4. remove \`${stop}\` from CONTROL`)
 	console.log('  5. print what to relaunch, then start --then <command> if one was given')
 	for (const p of plans)
 		console.log(`     newest orchestrator file today : ${relaunchList(p, Infinity).next ?? '(none)'}`)
 	return 0
+}
+
+/**
+ * The `--min` option as a number of minutes
+ * @param {Object<string, any>} v
+ * @param {number} fallback used when the option is absent
+ * @returns {number}
+ */
+function minOf(v, fallback) {
+	if (v.min === undefined) return fallback
+	if (!/^\d+(\.\d+)?$/.test(v.min)) bad('--min is a number of minutes, 0 or more')
+	return Number(v.min)
+}
+
+/**
+ * The open tabs with the verdict of `end-idle` on each
+ * @param {Object<string, any>} v
+ * @returns {{dir: string, minMin: number, rows: (ReturnType<typeof liveSessions>[number] & {verdict: string})[]}}
+ */
+function verdicts(v) {
+	const minMin = minOf(v, DEFAULT_MIN)
+	const dir = localDir()
+	const sessions = liveSessions(dir)
+	const own = ownSession(sessions)?.pid ?? 0
+	const rows = sessions.map((s) => ({ ...s, verdict: keptReason(s, minMin, own) ?? 'would end' }))
+	return { dir, minMin, rows }
+}
+
+/**
+ * `idle` : list the open tabs and what `end-idle` would do. Touches nothing
+ * @param {Object<string, any>} v
+ * @returns {number} exit code
+ */
+function cmdIdle(v) {
+	const { minMin, rows } = verdicts(v)
+	if (v.json) return console.log(JSON.stringify(rows, null, 2)) ?? 0
+	console.log(
+		`open Claude tabs : ${rows.length} (idle means : no turn running for at least ${minMin} min, no sub-agent working)`,
+	)
+	for (const s of rows) console.log(`  ${sessionLine(s)}  → ${s.verdict}`)
+	const n = rows.filter((s) => s.verdict === 'would end').length
+	console.log(`${n} would be ended by end-idle --min ${minMin}`)
+	console.log(
+		'By hand : close the tab in VS Code or type /exit in it ; in a terminal `kill <pid>` ends one (never one busy).',
+	)
+	return 0
+}
+
+/**
+ * `end-idle` : SIGTERM to each really idle session, re-checked just before each
+ * @param {Object<string, any>} v
+ * @returns {number} exit code
+ */
+function cmdEndIdle(v) {
+	const { dir, minMin, rows } = verdicts(v)
+	const dry = Boolean(v['dry-run'])
+	let ended = 0
+	let failed = 0
+	for (const s of rows) {
+		if (s.verdict !== 'would end') {
+			console.log(`${sessionLine(s)}  → ${s.verdict}`)
+			continue
+		}
+		if (dry) {
+			console.log(`would end ${sessionLine(s)}`)
+			ended++
+			continue
+		}
+		const now = liveSessions(dir).find((x) => x.pid === s.pid && x.sid === s.sid)
+		if (!now || keptReason(now, minMin, 0) !== null) {
+			console.log(`skipped pid ${s.pid} : it changed since the list`)
+			continue
+		}
+		try {
+			process.kill(s.pid, 'SIGTERM')
+			console.log(`ended ${sessionLine(s)}`)
+			ended++
+		} catch (e) {
+			console.log(`FAILED pid ${s.pid} : ${e.code}`)
+			failed++
+		}
+	}
+	console.log(dry ? `${ended} would be ended` : `${ended} session(s) ended`)
+	return failed ? 1 : 0
 }
 
 /**
@@ -361,6 +517,7 @@ async function cmdRun(v) {
 	const heartbeatMs = Number(v.heartbeat ?? 30) * 1000
 	if (!(timeoutMs > 0) || !(heartbeatMs >= 50 && heartbeatMs <= 3600e3))
 		bad('--timeout is seconds above 0 ; --heartbeat is seconds, 0.05 to 3600')
+	const minMin = minOf(v, 0)
 	const { dir, active, target, plans, sessions } = context(v, true)
 	if (target === active) return say(`already on « ${active} » : nothing to do`) ?? 0
 	const detached = process.env.ACCOUNT_SWITCH_DETACHED === '1'
@@ -387,7 +544,7 @@ async function cmdRun(v) {
 		})
 	}
 	say(`waiting for ${sessions.length} live session(s) to end, at most ${timeoutMs / 1000} s`)
-	const left = await waitHandover({ dir, endIdle: Boolean(v['end-idle']), timeoutMs, heartbeatMs })
+	const left = await waitHandover({ dir, endIdle: Boolean(v['end-idle']), minMin, timeoutMs, heartbeatMs })
 	if (left.length) {
 		say(`TIMEOUT after ${timeoutMs / 1000} s — still running :`)
 		for (const s of left) say(`  ${sessionLine(s)}`)
@@ -440,6 +597,9 @@ async function main() {
 				plan: { type: 'string', multiple: true },
 				detach: { type: 'boolean' },
 				'end-idle': { type: 'boolean' },
+				'dry-run': { type: 'boolean' },
+				json: { type: 'boolean' },
+				min: { type: 'string' },
 				timeout: { type: 'string' },
 				heartbeat: { type: 'string' },
 				then: { type: 'string' },
@@ -451,6 +611,8 @@ async function main() {
 	const cmd = parsed.positionals[0]
 	if (cmd === 'plan') return cmdPlan(parsed.values)
 	if (cmd === 'run') return cmdRun(parsed.values)
+	if (cmd === 'idle') return cmdIdle(parsed.values)
+	if (cmd === 'end-idle') return cmdEndIdle(parsed.values)
 	return bad(cmd ? `unknown command « ${cmd} »` : 'a command is required')
 }
 
