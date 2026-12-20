@@ -16,9 +16,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
+import { editorBase } from './editor.mjs';
 import { PORT, PLANS_ROOT, findPlans, readJsonDir, cardsDir, answersDir, questionState, checkPlan, statusOf, answersMarkdown } from './plans.mjs';
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
+// The base of a file link on the cards page (which window opens, see editor.mjs), read once at start.
+const EDITOR = editorBase(path.resolve(HERE, '../..'));
 const PORT_SH = path.resolve(HERE, '../scripts/port.sh');
 const PROXY_SLOTS = ['plans-proxy-1', 'plans-proxy-2', 'plans-proxy-3', 'plans-proxy-4'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -83,7 +86,7 @@ function questions(req, res, plan, page, rest) {
   if (rest === '' || rest === 'index.html') {
     const title = `${plan.path} — ${page.title}`;
     return send(res, 200, fs.readFileSync(path.join(HERE, 'cards.html'), 'utf8').replaceAll('{{TITLE}}', esc(title))
-      .replaceAll('{{TEXT}}', page.text === 'markdown' ? 'markdown' : 'html'), TYPES['.html']);
+      .replaceAll('{{TEXT}}', page.text === 'markdown' ? 'markdown' : 'html').replaceAll('{{EDITOR}}', encodeURIComponent(JSON.stringify(EDITOR))), TYPES['.html']);
   }
   if (rest === '_render.js') return send(res, 200, fs.readFileSync(path.join(HERE, 'render.mjs')), TYPES['.js']);
   sendFile(res, page.abs, rest);
@@ -202,4 +205,4 @@ http.createServer((req, res) => {
   if (page.kind === 'questions') return questions(req, res, plan, page, rest);
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'method' });
   sendFile(res, page.abs, rest);
-}).listen(PORT, '127.0.0.1', () => console.log(`plans' pages (${PLANS_ROOT}) on http://localhost:${PORT}/`));
+}).listen(PORT, '127.0.0.1', () => console.log(`plans' pages (${PLANS_ROOT}) on http://localhost:${PORT}/ ; file links : ${EDITOR.form} (authority from ${EDITOR.source})`));

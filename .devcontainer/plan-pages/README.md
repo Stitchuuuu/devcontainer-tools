@@ -118,6 +118,23 @@ plans folder, the hub on a free port).
 - The decisions are pure functions of `render.mjs` (`visibleCards`, `undoBody`,
   `wireLightbox`, `imageClick`), tested in `test/engine.test.mjs`.
 
+## File links (cards page)
+
+A file of the workspace named by a card — an attachment `{ "kind": "file", "src": "plans/x/STATUS.md:3" }` (`kind`
+`file` or `link`, a plain workspace path, an optional `:line`), or `[text](ws:plans/x/r.md:12)` in a text — is drawn as
+a link that opens the file, followed by two small buttons : **chemin** copies `/workspace/<path>[:line]` (paste it in
+VS Code's Cmd+P : the manual way, always works) and **lien** copies the link. An old `vscode://file/workspace/…` link
+is rewritten the same way at drawing time ; no card file is rewritten. Never write `vscode://file/workspace/…` in a
+card : that path exists only inside the container.
+
+The link form is read once when the hub starts (`editor.mjs`, logged on the start line) :
+`remote` (default when the authority is known) `vscode://vscode-remote/dev-container+<hex>/workspace/<path>:<line>` opens
+the file in the dev container's window ; `host` `vscode://file/<HOST_WORKSPACE_PATH>/<path>` opens a local window on the
+Mac ; `file` the plain container path. The authority is `.devcontainer/tmp/notify/.authority` (the file notify-queue
+reads), else rebuilt from `HOST_WORKSPACE_PATH`. `PLAN_PAGES_LINKS=remote|host|file` forces a form. On a plain-http
+address with no clipboard, the buttons show the text in a selected read-only field instead. A hub started before this
+change keeps the plain form (and the buttons) until it restarts.
+
 ## cards-check
 
 The cold-read rule of the `orchestrate` skill § 3, on the open cards : a

@@ -1,0 +1,148 @@
+// File links of a card : one rule (editorLink) turns a workspace path, or an old vscode://file/workspace/ link, into
+// the link the editor opens ; a « chemin » / « lien » pair beside it copies either, whatever the link form.
+//   node --test .devcontainer/plan-pages/test/links.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+delete process.env.PLANS_ROOT;
+delete process.env.PORT;
+const { editorLink, inline, attachments, copyClick } = await import('../render.mjs');
+
+const REMOTE = { form: 'remote', authority: 'dev-container+ab12', root: '/workspace', host: '/Volumes/Data/dev/tools' };
+const HOST = { ...REMOTE, form: 'host' };
+const FILE = { form: 'file', root: '/workspace' };
+
+test('editorLink : one case table for the three forms and every input shape', () => {
+  const r = (src, base) => editorLink(src, base)?.link;
+  assert.equal(r('plans/a/STATUS.md:3', REMOTE), 'vscode://vscode-remote/dev-container+ab12/workspace/plans/a/STATUS.md:3');
+  assert.equal(r('plans/a/STATUS.md', REMOTE), 'vscode://vscode-remote/dev-container+ab12/workspace/plans/a/STATUS.md');
+  assert.equal(r('plans/a/STATUS.md:3', HOST), 'vscode://file/Volumes/Data/dev/tools/plans/a/STATUS.md:3');
+  assert.equal(r('plans/a/STATUS.md:3', FILE), 'vscode://file/workspace/plans/a/STATUS.md:3');
+  assert.equal(r('ws:docs/x.md', REMOTE), 'vscode://vscode-remote/dev-container+ab12/workspace/docs/x.md');
+  assert.equal(r('/workspace/docs/x.md#L7', REMOTE), 'vscode://vscode-remote/dev-container+ab12/workspace/docs/x.md:7');
+  assert.equal(r('vscode://file/workspace/plans/a/r.md:12', REMOTE), 'vscode://vscode-remote/dev-container+ab12/workspace/plans/a/r.md:12');
+  assert.equal(r('vscode://file/workspace/plans/a/my%20r.md', HOST), 'vscode://file/Volumes/Data/dev/tools/plans/a/my%20r.md');
+  assert.deepEqual(editorLink('vscode://file/workspace/x/y.md:5', REMOTE), { path: '/workspace/x/y.md', line: 5, link: r('x/y.md:5', REMOTE) });
+  assert.equal(editorLink('https://e.org/a', REMOTE), null);
+  assert.equal(editorLink('vscode://vscode-remote/dev-container+x/workspace/a', REMOTE), null);
+  assert.equal(editorLink('../up.md', REMOTE), null);
+  assert.equal(editorLink('plans/a.md', null)?.link, 'vscode://file/workspace/plans/a.md');
+});
+
+test('inline : an old vscode://file/workspace/ link is rewritten and gets its copy buttons ; others untouched', () => {
+  const html = inline('voir [le rapport](vscode://file/workspace/plans/a/r.md:12) et [x](https://e.org/)', REMOTE);
+  assert.match(html, /<a href="vscode:\/\/vscode-remote\/dev-container\+ab12\/workspace\/plans\/a\/r\.md:12" target="_blank"[^>]*>le rapport<\/a>/);
+  assert.match(html, /<button type="button" class="cp" data-copy="\/workspace\/plans\/a\/r\.md:12">chemin<\/button>/);
+  assert.match(html, /<button type="button" class="cp" data-copy="vscode:\/\/vscode-remote\/dev-container\+ab12\/workspace\/plans\/a\/r\.md:12">lien<\/button>/);
+  assert.equal((html.match(/class="cp"/g) || []).length, 2);
+  assert.doesNotMatch(html, /vscode:\/\/file\/workspace/);
+  assert.match(html, /<a href="https:\/\/e\.org\/"[^>]*>x<\/a>$/);
+  assert.equal(inline('[x](vscode://file/workspace/a.md:3)'), inline('[x](vscode://file/workspace/a.md:3)', null));
+  assert.doesNotMatch(inline('[x](vscode://file/workspace/a.md:3)'), /class="cp"/);
+});
+
+test('inline : a ws: link in card text is a workspace file (the form the card tool writes) ; without a base it stays text', () => {
+  const html = inline('[r](ws:plans/a/reports/r.md)', REMOTE);
+  assert.match(html, /<a href="vscode:\/\/vscode-remote\/dev-container\+ab12\/workspace\/plans\/a\/reports\/r\.md"[^>]*>r<\/a>/);
+  assert.equal((html.match(/class="cp"/g) || []).length, 2);
+  assert.equal(inline('[r](ws:plans/a/r.md)'), '[r](ws:plans/a/r.md)');
+});
+
+test('attachments : a file / link attachment is linked through editorLink with two copy buttons, an image gets none', () => {
+  const html = attachments([
+    { kind: 'file', src: 'plans/a/STATUS.md:3', caption: 'Statut' },
+    { kind: 'link', src: 'vscode://file/workspace/plans/a/old.md', caption: 'Old' },
+    { kind: 'link', src: 'https://e.org/x', caption: 'Web' },
+    { src: 'files/a.png', caption: 'Shot' },
+  ], REMOTE);
+  assert.match(html, /<a href="vscode:\/\/vscode-remote\/dev-container\+ab12\/workspace\/plans\/a\/STATUS\.md:3" target="_blank"[^>]*>Statut<\/a>/);
+  assert.match(html, /data-copy="\/workspace\/plans\/a\/STATUS\.md:3">chemin/);
+  assert.match(html, /workspace\/plans\/a\/old\.md"[^>]*>Old<\/a>/);
+  assert.match(html, /<a href="https:\/\/e\.org\/x"[^>]*>Web<\/a><div>/);
+  assert.equal((html.match(/class="cp"/g) || []).length, 4);
+  assert.doesNotMatch(html, /vscode:\/\/file\/workspace/);
+});
+
+// A button and its parent, as little DOM as copyClick needs.
+function fakeButton(text) {
+  const added = [];
+  const parent = { appendChild: (n) => added.push(n) };
+  const btn = { textContent: 'lien', parentNode: parent, getAttribute: (k) => (k === 'data-copy' ? text : null),
+    closest: (sel) => (sel === 'button.cp' ? btn : null) };
+  return { btn, added };
+}
+
+test('copyClick : the clipboard gets the text and the button says « copié » for 1.5 s', async () => {
+  const { btn } = fakeButton('vscode://x');
+  const got = [];
+  const timers = [];
+  const handled = copyClick({ target: btn, preventDefault() {} }, { clipboard: { writeText: async (t) => { got.push(t); } } }, { createElement: () => ({}) },
+    (fn, ms) => timers.push([fn, ms]));
+  assert.equal(await handled, true);
+  assert.deepEqual(got, ['vscode://x']);
+  assert.equal(btn.textContent, 'copié');
+  assert.equal(timers[0][1], 1500);
+  timers[0][0]();
+  assert.equal(btn.textContent, 'lien');
+});
+
+test('copyClick : no clipboard (plain http on a phone) shows a selected read-only field, the copy is never lost', async () => {
+  const { btn, added } = fakeButton('/workspace/a.md:3');
+  const field = { selected: false, select() { this.selected = true; } };
+  const handled = await copyClick({ target: btn, preventDefault() {} }, {}, { createElement: () => field }, () => {});
+  assert.equal(handled, true);
+  assert.equal(added[0], field);
+  assert.equal(field.value, '/workspace/a.md:3');
+  assert.equal(field.readOnly, true);
+  assert.equal(field.selected, true);
+});
+
+test('copyClick : a click elsewhere is left alone', async () => {
+  assert.equal(await copyClick({ target: { closest: () => null } }, {}, {}, () => {}), false);
+});
+
+const { editorBase, rebuildAuthority } = await import('../editor.mjs');
+const fs = await import('node:fs');
+const os = await import('node:os');
+const path = await import('node:path');
+
+test('editorBase : the extension file first, else rebuilt from the host path, else the plain form', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'plan-pages-editor-'));
+  try {
+    const env = { HOST_WORKSPACE_PATH: '/Volumes/Data/dev/tools' };
+    const built = rebuildAuthority(env);
+    assert.match(built, /^dev-container\+[0-9a-f]+$/);
+    const payload = JSON.parse(Buffer.from(built.slice('dev-container+'.length), 'hex').toString());
+    assert.deepEqual(Object.keys(payload), ['hostPath', 'localDocker', 'settings', 'configFile']);
+    assert.equal(payload.configFile.fsPath, '/Volumes/Data/dev/tools/.devcontainer/devcontainer.json');
+    assert.deepEqual(editorBase(root, env), { form: 'remote', root: '/workspace', source: 'env', authority: built, host: env.HOST_WORKSPACE_PATH });
+    fs.mkdirSync(path.join(root, '.devcontainer/tmp/notify'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.devcontainer/tmp/notify/.authority'), 'dev-container+abc123\n');
+    assert.equal(editorBase(root, env).authority, 'dev-container+abc123');
+    assert.equal(editorBase(root, env).source, 'file');
+    assert.equal(editorBase(root, { ...env, PLAN_PAGES_LINKS: 'host' }).form, 'host');
+    fs.rmSync(path.join(root, '.devcontainer'), { recursive: true });
+    assert.deepEqual(editorBase(root, {}), { form: 'file', root: '/workspace', source: 'none' });
+    assert.equal(editorBase(root, { PLAN_PAGES_LINKS: 'remote' }).form, 'file');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('hub : the cards page carries the link base, URL-encoded, in place of {{EDITOR}}', async () => {
+  const { spawn } = await import('node:child_process');
+  const net = await import('node:net');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'plan-pages-links-'));
+  fs.mkdirSync(path.join(root, 'p/questions/cards'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'p/pages.json'), JSON.stringify([{ id: 'questions', title: 'Q', kind: 'questions', dir: 'questions' }]));
+  const port = await new Promise((ok) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
+  const hub = spawn(process.execPath, [new URL('../hub.mjs', import.meta.url).pathname],
+    { env: { ...process.env, PLANS_ROOT: root, PORT: String(port), HOST_WORKSPACE_PATH: '/Volumes/Data/dev/tools', PLAN_PAGES_LINKS: 'host' }, stdio: ['ignore', 'pipe', 'inherit'] });
+  try {
+    await new Promise((ok, ko) => { hub.stdout.once('data', ok); hub.once('exit', () => ko(new Error('hub exited'))); });
+    const html = await (await fetch(`http://127.0.0.1:${port}/p/questions/`)).text();
+    assert.doesNotMatch(html, /\{\{EDITOR\}\}/);
+    const base = JSON.parse(decodeURIComponent(/decodeURIComponent\('([^']*)'\)/.exec(html)[1]));
+    assert.equal(base.form, 'host');
+    assert.equal(base.host, '/Volumes/Data/dev/tools');
+    assert.equal(base.root, '/workspace');
+  } finally { hub.kill(); fs.rmSync(root, { recursive: true, force: true }); }
+});

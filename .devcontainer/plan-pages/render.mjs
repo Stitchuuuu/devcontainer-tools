@@ -2,18 +2,77 @@
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ESCAPES[c]);
 
+// A file of the workspace named by a card : `plans/x.md:3`, `ws:plans/x.md`, `/workspace/plans/x.md#L3` or an old
+// `vscode://file/workspace/plans/x.md:3` link. editorLink gives the path as the container knows it, the line and the
+// link the editor opens ; base is the page's { form, authority?, root, host? } — `remote` : the dev container's window,
+// `host` : a local window on the host path, `file` : the plain path (no dev container). null : not a workspace file.
+const safeDecode = (s) => { try { return decodeURI(s); } catch { return s; } };
+export function editorLink(src, base) {
+  let s = String(src ?? '').trim();
+  if (/^vscode:\/\/file\/workspace\//.test(s)) s = s.slice('vscode://file/workspace/'.length);
+  else if (/^ws:/.test(s)) s = s.slice(3).replace(/^\/?(workspace\/)?/, '');
+  else if (/^\/workspace\//.test(s)) s = s.slice('/workspace/'.length);
+  else if (/^[a-z][a-z0-9+.-]*:/i.test(s) || /^[./#]/.test(s)) return null;
+  const m = /^(.*?)(?::(\d+)|#L(\d+))?$/.exec(s);
+  const rel = safeDecode(m[1]).replace(/^\/+/, '');
+  if (!rel || rel.split('/').includes('..')) return null;
+  const line = Number(m[2] || m[3]) || 0;
+  const at = encodeURI(rel) + (line ? ':' + line : '');
+  const b = base || { form: 'file', root: '/workspace' };
+  const root = b.root || '/workspace';
+  const link = b.form === 'remote' && b.authority ? `vscode://vscode-remote/${b.authority}${root}/${at}`
+    : b.form === 'host' && b.host ? `vscode://file${b.host.replace(/\/+$/, '')}/${at}`
+      : `vscode://file${root}/${at}`;
+  return { path: `${root}/${rel}`, line, link };
+}
+
+// The two small buttons after a file link : the path (what Cmd+P takes) and the link. copyClick answers a click on them.
+const copyButtons = (e) => `<span class="cps"><button type="button" class="cp" data-copy="${esc(e.path + (e.line ? ':' + e.line : ''))}">chemin</button>`
+  + `<button type="button" class="cp" data-copy="${esc(e.link)}">lien</button></span>`;
+const fileLink = (e, label, base) => `<a href="${esc(e.link)}" target="_blank" rel="noopener">${label}</a>${base ? copyButtons(e) : ''}`;
+
 // A page with `"text": "markdown"` in pages.json : inline Markdown, escaped first. Marks : `code`, **bold**, *italic*,
-// <br>, [text](url) with an http(s) / vscode:// address or a relative path ; anything else stays text.
+// <br>, [text](url) with an http(s) / vscode:// address or a relative path ; anything else stays text. With `editor` (the
+// page's base), a link to a workspace file is rebuilt by editorLink and followed by its copy buttons.
 const HOLD = '\u0000';
-export function inline(text) {
+export function inline(text, editor = null) {
   const codes = [];
   const html = esc(text).replace(/`([^`]+)`/g, (_, code) => HOLD + (codes.push(code) - 1) + HOLD)
-    .replace(/\[([^\]]+)\]\(((?:https?:|vscode:)\/\/[^\s)]+|[\w.][\w./#%~-]*)\)/g,
-      (_, label, url) => `<a href="${url}"${/^[\w.]/.test(url) && !/^(https?|vscode):/.test(url) ? '' : ' target="_blank" rel="noopener"'}>${label}</a>`)
+    .replace(/\[([^\]]+)\]\(((?:https?:|vscode:)\/\/[^\s)]+|ws:[\w./#%~-]+(?::\d+)?|[\w.][\w./#%~-]*)\)/g, (_, label, url) => {
+      const file = editor && /^(vscode:\/\/file\/workspace\/|ws:)/.test(url) ? editorLink(url.replaceAll('&amp;', '&'), editor) : null;
+      if (file) return fileLink(file, label, editor);
+      if (url.startsWith('ws:')) return `[${label}](${url})`;
+      return `<a href="${url}"${/^[\w.]/.test(url) && !/^(https?|vscode):/.test(url) ? '' : ' target="_blank" rel="noopener"'}>${label}</a>`;
+    })
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*\s][^*]*)\*/g, '<em>$1</em>')
     .replace(/&lt;br\s*\/?&gt;/g, '<br>');
   return html.replace(new RegExp(`${HOLD}(\\d+)${HOLD}`, 'g'), (_, i) => `<code>${codes[i]}</code>`);
+}
+
+// A click on a copy button : the clipboard gets its text and the button says « copié » for 1.5 s. No clipboard (a page on a
+// plain http address) : a read-only field with the text, selected, is shown beside it — the copy is never lost.
+// Returns (a promise of) true when the click was a copy button's.
+export async function copyClick(e, nav, doc, later = setTimeout) {
+  const btn = e.target?.closest?.('button.cp');
+  if (!btn) return false;
+  e.preventDefault?.();
+  const text = btn.getAttribute('data-copy');
+  try {
+    if (!nav?.clipboard?.writeText) throw new Error('no clipboard');
+    await nav.clipboard.writeText(text);
+    const was = btn.textContent;
+    btn.textContent = 'copié';
+    later(() => { btn.textContent = was; }, 1500);
+  } catch {
+    const field = doc.createElement('input');
+    field.readOnly = true;
+    field.value = text;
+    field.className = 'cpfield';
+    btn.parentNode.appendChild(field);
+    field.select?.();
+  }
+  return true;
 }
 
 // An image of a card : a click opens it in the modal ; the corner link opens it in a new tab.
@@ -22,10 +81,12 @@ export const imgBox = (src, alt = '') => `<span class="imgbox"><img src="${esc(s
 
 // attachments : [{ src, caption, crop? }] — an .html (an optional #anchor) in a sandboxed frame (crop { y, h } : the band
 // h px high from y px down), an image shown, anything else linked.
-export function attachments(list) {
+export function attachments(list, editor = null) {
   if (!list || !list.length) return '';
   const out = list.map((x) => {
     const src = esc(x.src);
+    const file = editor && (x.kind === 'file' || x.kind === 'link' || /^vscode:\/\/file\/workspace\//.test(x.src)) ? editorLink(x.src, editor) : null;
+    if (file) return fileLink(file, esc(x.caption || file.path.slice(editor.root?.length + 1 || 0)), editor);
     const caption = esc(x.caption || x.src);
     if (/\.html?(#.*)?$/i.test(x.src)) {
       const y = Number(x.crop?.y) || 0;

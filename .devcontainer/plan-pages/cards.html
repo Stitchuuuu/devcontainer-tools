@@ -49,6 +49,11 @@
   .rec { color: var(--warn); font-weight: 600; font-size: 13px; margin-left: 6px; white-space: nowrap; }
   .att { margin-top: 8px; font-size: 14px; }
   .att a { color: var(--accent); margin-right: 12px; }
+  .cps { white-space: nowrap; margin: 0 12px 0 -6px; }
+  .cp { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 6px; padding: 0 7px; margin-right: 4px;
+    font: inherit; font-size: 12px; line-height: 20px; cursor: pointer; }
+  .cp:hover { color: var(--accent); border-color: var(--accent); }
+  .cpfield { font: inherit; font-size: 12px; background: var(--bg); color: var(--text); border: 1px solid var(--accent); border-radius: 6px; padding: 1px 6px; width: min(100%, 520px); }
   .frame-box { margin: 8px 0; }
   .frame { border: 1px solid var(--line); border-radius: 6px; background: #fff; }
   .applied, .blocks { font-size: 14px; color: var(--muted); margin: 10px 0 0; }
@@ -99,16 +104,18 @@
   <a class="tab" href="#" target="_blank" rel="noopener">ouvrir dans un onglet</a>
 </div>
 <script type="module">
-import { esc, inline, attachments, wireCard, imgBox, isOpen, answered, visibleCards, undoBody, wireLightbox, imageClick, OTHER } from './_render.js';
+import { esc, inline, attachments, wireCard, imgBox, isOpen, answered, visibleCards, undoBody, wireLightbox, imageClick, OTHER, copyClick } from './_render.js';
 const TEXT = '{{TEXT}}';
-const tx = (s) => (TEXT === 'markdown' ? inline(s ?? '') : (s ?? ''));
+// The link base of file links ({{EDITOR}} : the hub's, URL-encoded JSON). A hub that predates it leaves the marker : the plain form.
+const EDITOR = (() => { try { return JSON.parse(decodeURIComponent('{{EDITOR}}')); } catch { return { form: 'file', root: '/workspace' }; } })();
+const tx = (s) => (TEXT === 'markdown' ? inline(s ?? '', EDITOR) : (s ?? ''));
 // A card : cards/<id>.json (format : .devcontainer/plan-pages/README.md). HTML fields are rendered as is.
 let cards = [];
 let answers = {};
 const box = document.getElementById('showdone');
 const lbEl = document.getElementById('lb');
 const lb = wireLightbox({ backdrop: lbEl, img: lbEl.querySelector('img'), closeBtn: lbEl.querySelector('.close'), openLink: lbEl.querySelector('.tab') }, document);
-document.getElementById('main').addEventListener('click', (e) => imageClick(e, lb.open));
+document.getElementById('main').addEventListener('click', (e) => { if (!imageClick(e, lb.open)) copyClick(e, navigator, document); });
 
 const shot = (s) => (s ? `<div class="shot">${s.caption ? `<div class="cap">${esc(s.caption)}</div>` : ''}${s.image ? imgBox(s.image, s.caption) : ''}${s.html ? `<div class="mock">${s.html}</div>` : ''}</div>` : '');
 const recall = (r) => (r ? `<div class="recall"><details><summary><b>Si tu te souviens</b> : ${tx(r.short)}</summary><div class="long"><b>Rappel</b> ${tx(r.long)}${r.image ? imgBox(r.image) : ''}${r.link ? `<p>Plus : ${tx(r.link)}</p>` : ''}</div></details></div>` : '');
@@ -190,7 +197,7 @@ function cardEl(c) {
     ${(c.options || []).map((o) => `<div class="option"><label><input type="radio" name="${esc(c.id)}" value="${esc(o.id)}" ${a.choice === o.id ? 'checked' : ''}>
       <span>${tx(o.label)}${o.rec ? '<span class="rec">recommandé</span>' : ''}<span class="why">${tx(o.why)}</span></span></label>${shot(o.mock)}</div>`).join('')}
     ${(c.options || []).length ? `<div class="option"><label><input type="radio" name="${esc(c.id)}" value="${OTHER}" ${a.choice === OTHER ? 'checked' : ''}><span>Autre…<span class="why">Aucune option ne convient : dis-le dans la zone de texte.</span></span></label></div>` : ''}
-    ${attachments(c.attachments)}
+    ${attachments(c.attachments, EDITOR)}
     ${c.blocks ? `<p class="blocks"><b>Débloque</b> : ${tx(c.blocks)}</p>` : ''}
     <p class="applied">${c.default === 'wait' ? '<b>Attend ta réponse</b> : rien n\'est appliqué sans elle.' : `<b>Sans réponse</b> : ${tx(c.applied) || 'l\'option recommandée.'}`}</p>
     ${c.detailed ? `<p class="done"><b>Détails ajoutés</b>${c.detailedNote ? ' : ' + tx(c.detailedNote) : ''}</p>` : ''}
