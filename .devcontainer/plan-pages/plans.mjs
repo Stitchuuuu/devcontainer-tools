@@ -139,7 +139,8 @@ export const pageUrl = (plan, page, port = PORT) => `http://localhost:${port}/${
 // ---- Suivi : a plan's progress, read from its STATUS.md (built-in page /<plan-path>/suivi/) ----
 // The first table with a Status (Statut, État) column : one row per lane / session ; the row id is the
 // first cell, the state the first emoji of the Status cell. The % is the « **Delivered** : N / M » line,
-// else ✅ rows / rows. The salvos come from the plan's questions pages (each card's `salvo`).
+// else ✅ rows / rows. The salvos come from the plan's questions pages (each card's `salvo`). An « En bref »
+// (In short) column, when the table has one, is the row's sentence for a reader : the Suivi's hover.
 const STATES = ['✅', '🚧', '📋', '⚠️', '❌'];
 const cells = (line) => line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
 const plain = (s) => String(s ?? '').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim();
@@ -154,6 +155,7 @@ export function parseStatus(text) {
     const st = colOf(head, /^(status|statut|état)$/i);
     if (st < 0) continue;
     const brief = colOf(head, /^(brief|description|quoi)$/i);
+    const short = colOf(head, /^(en bref|in short)$/i);
     const wave = colOf(head, /^(wave|vague)$/i);
     const model = colOf(head, /^(model|modèle)$/i);
     const restart = colOf(head, /^restart/i);
@@ -163,6 +165,7 @@ export function parseStatus(text) {
       const status = c[st] || '';
       const state = STATES.find((e) => status.startsWith(e)) || STATES.find((e) => status.includes(e)) || '';
       rows.push({ id: plain(c[0]), head: head[0] ? plain(head[0]) : '', brief: brief < 0 ? '' : plain(c[brief]),
+        inShort: short < 0 ? '' : plain(c[short]),
         wave: wave < 0 ? '' : plain(c[wave]), model: model < 0 ? '' : plain(c[model]),
         restart: restart < 0 ? '' : plain(c[restart]), state, status: plain(status.slice(state.length)) });
     }

@@ -65,6 +65,13 @@ test('parseStatus : rows, escaped pipes, bold ids, the first Status table only',
   assert.equal(s.rows[4].status, 'waits on H');
 });
 
+test('parseStatus : an « En bref » column is the row\'s inShort, read by name ; none is an empty inShort', () => {
+  const s = parseStatus('| Session | En bref | Brief | Status |\n|---|---|---|---|\n| 1 | La page **montre** le plan. | page — x | ✅ |\n| 2 |  | core | 📋 |\n');
+  assert.deepEqual(s.rows.map((r) => [r.id, r.inShort, r.brief]), [['1', 'La page montre le plan.', 'page — x'], ['2', '', 'core']]);
+  assert.equal(parseStatus('| Session | In short | Status |\n|---|---|---|\n| 1 | Shows it. | ✅ |\n').rows[0].inShort, 'Shows it.');
+  assert.equal(parseStatus(STATUS).rows[0].inShort, '');
+});
+
 test('parseStatus : the Delivered counter wins over the ✅ count, H row, next focus', () => {
   const s = parseStatus(STATUS);
   assert.deepEqual([s.done, s.total, s.pct, s.delivered.unit], [3, 12, 25, 'lanes']);
