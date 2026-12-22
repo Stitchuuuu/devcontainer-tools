@@ -37,6 +37,26 @@
     echo "-> docker exec -it -u 0 into $container"
     docker exec -it -u 0 "$container" /usr/local/bin/reload-firewall
 
+- group: firewall
+  name: local
+  desc: |
+    Ce que la couche locale du pare-feu ouvre en plus : chaque site de
+    domains.local.txt avec sa date, sa raison, son plan et sa carte fw-<site>
+    (une section écrite par vigIA après une réponse), « sans date, sans
+    raison » pour une ligne écrite à la main, « aussi permanent » quand
+    domains.d/ le garde aussi ; les réponses pas encore appliquées. Lit
+    seulement, n'applique rien (c'est « wtf firewall reload », sur le Mac).
+      wtf firewall local
+      wtf firewall local -- --upstream
+    Sans wtf : node packages/vigia/src/cli/vigia.mjs firewall list ; à la
+    main : lis .devcontainer/firewall/domains.local.txt.
+  cwd: ./
+  cmd: node {{ esc configdir }}/../packages/vigia/src/cli/vigia.mjs firewall list --root {{ esc configdir }}/.. {{ range .args }}{{ esc . }} {{ end }}
+  args:
+    - name: args
+      desc: Les options de vigia firewall list (--upstream, --json).
+      is_array: true
+
 # ---- studio — reach the Mac Studio's gateway from the container ----------
 # Same block as in the mac-studio app's README ("Dans un projet"). Runs on the
 # MacBook : the container firewall rejects every private address and only
