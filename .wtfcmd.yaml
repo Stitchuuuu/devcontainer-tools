@@ -903,6 +903,23 @@
   cmd: NOTIFY_SUPPRESS_SESSION=1 node {{ esc configdir }}/packages/vigia/src/cli/vigia.mjs models
 
 - group: vigia
+  name: jump
+  desc: |
+    What the header's palette (Rechercher, aller à…, ⌘K) opens : projects,
+    plans, rows of active plans, sessions, open questions, each with its
+    address ; words keep what they find, best first.
+      wtf vigia jump -- SQ
+      wtf vigia jump -- --json
+    Without wtf : node packages/vigia/src/cli/vigia.mjs jump [words] [--json] ;
+    by hand : open the address it prints (/plans/<id>#<row>, /sessions?s=<sid>,
+    /questions?plan=<id>#<card>) on the core's page.
+  cmd: node {{ esc configdir }}/packages/vigia/src/cli/vigia.mjs jump {{ range .args }}{{ esc . }} {{ end }}
+  args:
+    - name: args
+      desc: The words to find, or --json for the whole list.
+      is_array: true
+
+- group: vigia
   name: session
   desc: |
     A session of the running core, or one of its sub-agents :
