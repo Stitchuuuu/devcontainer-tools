@@ -100,26 +100,95 @@ export async function copyClick(e, nav, doc, later = setTimeout) {
 export const imgBox = (src, alt = '') => `<span class="imgbox"><img src="${esc(src)}" alt="${esc(alt)}">`
   + `<a class="newtab" href="${esc(src)}" target="_blank" rel="noopener" title="ouvrir dans un onglet" aria-label="ouvrir dans un onglet">\u2197</a></span>`;
 
-// attachments : [{ src, caption, crop? }] — an .html (an optional #anchor) in a sandboxed frame (crop { y, h } : the band
-// h px high from y px down), an image shown, anything else linked.
-export function attachments(list, editor = null) {
+// A text attachment the page reads and draws in place : a diff, a text, a JSON, a Markdown or a log.
+const TEXT_FILE = /\.(diff|patch|txt|json|md|log)$/i;
+// Where the page reads a text attachment : a relative file beside the questions, or a workspace file inside the plan
+// (`ws:plans/<plan>/…`, served by the hub's `_plan/` route) ; null for anything else (an address, a file elsewhere).
+export function textHref(x, editor = null, planWs = null) {
+  const [file] = String(x.src ?? '').split('#');
+  if (!TEXT_FILE.test(file.replace(/:\d+$/, ''))) return null;
+  const named = x.kind === 'file' || x.kind === 'link' || /^(ws:|\/workspace\/|vscode:\/\/file\/workspace\/)/.test(file);
+  const ws = named ? editorLink(x.src, editor || { form: 'file', root: '/workspace' }) : null;
+  if (ws) {
+    const rel = ws.path.slice((editor?.root || '/workspace').length + 1);
+    return planWs && rel.startsWith(planWs + '/') ? '_plan/' + rel.slice(planWs.length + 1).split('/').map(encodeURIComponent).join('/') : null;
+  }
+  return /^[a-z][a-z0-9+.-]*:|^\//i.test(file) ? null : file;
+}
+// The kind on a tile's badge, as a word.
+const KIND = { image: 'Image', page: 'Page', diff: 'Diff', text: 'Texte', report: 'Rapport', link: 'Lien' };
+export function tileKind(x, text) {
+  const [file] = String(x.src ?? '').split('#');
+  if (/\.html?$/i.test(file)) return 'page';
+  if (/\.(png|jpe?g|svg|gif|webp)$/i.test(file)) return 'image';
+  if (!text) return 'link';
+  return /\.(diff|patch)$/i.test(text) ? 'diff' : /\.md$/i.test(text) ? 'report' : 'text';
+}
+// A text's lines as HTML, escaped, the first n of them (all : n = Infinity) ; a diff's added, removed and hunk lines coloured.
+export const lineClass = (l) => (l.startsWith('@@') ? 'hunk' : l.startsWith('+') && !l.startsWith('+++') ? 'add' : l.startsWith('-') && !l.startsWith('---') ? 'del' : '');
+export function textLines(text, n) {
+  return String(text).replace(/\n$/, '').split('\n').slice(0, n).map((l) => `<span class="${lineClass(l)}">${esc(l) || ' '}</span>`).join('\n');
+}
+
+// attachments : [{ src, caption, crop? }] — one small tile per file in a grid, its kind on a badge : an image shown, a
+// text (`.diff` coloured, `.txt`, `.json`, `.md`, `.log`, a workspace file inside the plan) its first lines read by the
+// page (wireTexts), a press opening the whole of it under the grid ; an .html (an optional #anchor) in a sandboxed frame
+// across the grid (crop { y, h } : the band h px high from y px down) ; anything else linked. planWs : the plan's folder
+// from the workspace root, for its ws: files.
+export function attachments(list, editor = null, planWs = null) {
   if (!list || !list.length) return '';
+  const tile = (kind, inner, caption, wide = false) => `<figure class="tile k-${kind}${wide ? ' wide' : ''}">${inner}`
+    + `<figcaption><b class="kind">${KIND[kind]}</b> ${caption}</figcaption></figure>`;
   const out = list.map((x) => {
     const src = esc(x.src);
+    const text = textHref(x, editor, planWs);
+    const thumb = text ? `<button type="button" class="thumb" data-text="${esc(text)}" aria-expanded="false"><pre>…</pre></button>` : '';
     const file = editor && (x.kind === 'file' || x.kind === 'link' || /^vscode:\/\/file\/workspace\//.test(x.src)) ? editorLink(x.src, editor) : null;
-    if (file) return fileLink(file, esc(x.caption || file.path.slice(editor.root?.length + 1 || 0)), editor);
+    if (file) return tile(tileKind(x, text), thumb, fileLink(file, esc(x.caption || file.path.slice(editor.root?.length + 1 || 0)), editor));
     const caption = esc(x.caption || x.src);
     if (/\.html?(#.*)?$/i.test(x.src)) {
       const y = Number(x.crop?.y) || 0;
       const h = Number(x.crop?.h) || 520;
-      return `<figure class="frame-box"><div class="from">${caption} · <a href="${src}" target="_blank" rel="noopener">ouvrir dans un onglet</a></div>`
+      return `<figure class="tile k-page wide frame-box"><div class="from"><b class="kind">Page</b> ${caption} · <a href="${src}" target="_blank" rel="noopener">ouvrir dans un onglet</a></div>`
         + `<div class="frame" style="height:${h}px;overflow:hidden"><iframe sandbox="allow-scripts" loading="lazy" src="${src}" title="${caption}" `
         + `style="width:100%;border:0;height:${y + h}px;margin-top:-${y}px"></iframe></div></figure>`;
     }
-    if (/\.(png|jpe?g|svg|gif|webp)(#.*)?$/i.test(x.src)) return `<div>${imgBox(x.src, '')}<span class="from">${caption}</span></div>`;
-    return `<a href="${src}" target="_blank" rel="noopener">${caption}</a>`;
+    if (/\.(png|jpe?g|svg|gif|webp)(#.*)?$/i.test(x.src)) return tile('image', imgBox(x.src, ''), caption);
+    return tile(tileKind(x, text), thumb, `<a href="${src}" target="_blank" rel="noopener">${caption}</a>`);
   });
-  return `<div class="att">${out.join('')}</div>`;
+  return `<div class="att tiles">${out.join('')}</div>`;
+}
+
+// The text tiles of `root` : each one's file read (fetcher : the page's fetch), its first lines in the tile ; a press
+// opens the whole of it in a panel under its grid (40 lines, then « tout voir »), a second press or « fermer » puts it
+// away. A file that cannot be read says so in its tile.
+export function wireTexts(root, fetcher, doc = root.ownerDocument) {
+  for (const btn of root.querySelectorAll('button.thumb[data-text]')) {
+    const pre = btn.querySelector('pre');
+    let text = null;
+    fetcher(btn.getAttribute('data-text')).then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
+      .then((t) => { text = t; pre.innerHTML = textLines(t, 9); })
+      .catch(() => { pre.textContent = 'illisible'; btn.disabled = true; });
+    btn.onclick = () => {
+      const grid = btn.closest('.tiles');
+      const was = grid.nextElementSibling?.classList.contains('opened') ? grid.nextElementSibling : null;
+      const same = was && was.dataset.of === btn.getAttribute('data-text');
+      was?.remove();
+      for (const b of grid.querySelectorAll('button.thumb')) b.setAttribute('aria-expanded', 'false');
+      if (same || text === null) return;
+      btn.setAttribute('aria-expanded', 'true');
+      const all = text.replace(/\n$/, '').split('\n').length;
+      const panel = doc.createElement('section');
+      panel.className = 'opened';
+      panel.dataset.of = btn.getAttribute('data-text');
+      const caption = btn.closest('figure').querySelector('figcaption').innerHTML;
+      panel.innerHTML = `<div class="opened-h"><span>${caption}</span>${all > 40 ? `<button type="button" class="link all">tout voir (${all} lignes)</button>` : ''}`
+        + `<button type="button" class="link shut">fermer</button></div><pre>${textLines(text, 40)}</pre>`;
+      panel.querySelector('.all')?.addEventListener('click', (e) => { panel.querySelector('pre').innerHTML = textLines(text, Infinity); e.currentTarget.remove(); });
+      panel.querySelector('.shut').addEventListener('click', () => { panel.remove(); btn.setAttribute('aria-expanded', 'false'); btn.focus?.(); });
+      grid.after(panel);
+    };
+  }
 }
 
 // Wires a card's inputs. A tap on an option only marks it and shows the send button ; `save(true)` (the choice goes

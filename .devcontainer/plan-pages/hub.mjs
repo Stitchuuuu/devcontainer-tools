@@ -26,7 +26,10 @@ const PORT_SH = path.resolve(HERE, '../scripts/port.sh');
 const PROXY_SLOTS = ['plans-proxy-1', 'plans-proxy-2', 'plans-proxy-3', 'plans-proxy-4'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif',
-  '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json', '.md': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
+  '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json', '.md': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8',
+  '.diff': 'text/plain; charset=utf-8', '.patch': 'text/plain; charset=utf-8', '.log': 'text/plain; charset=utf-8' };
+// The plan's own files a card may show in place (its ws: attachments inside the plan) : text only.
+const PLAN_TEXT = /\.(diff|patch|txt|json|md|log)$/i;
 const ID = CARD_ID;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -86,7 +89,14 @@ function questions(req, res, plan, page, rest) {
   if (rest === '' || rest === 'index.html') {
     const title = `${plan.path} — ${page.title}`;
     return send(res, 200, fs.readFileSync(path.join(HERE, 'cards.html'), 'utf8').replaceAll('{{TITLE}}', esc(title))
-      .replaceAll('{{TEXT}}', page.text === 'markdown' ? 'markdown' : 'html').replaceAll('{{EDITOR}}', encodeURIComponent(JSON.stringify(EDITOR))), TYPES['.html']);
+      .replaceAll('{{TEXT}}', page.text === 'markdown' ? 'markdown' : 'html').replaceAll('{{EDITOR}}', encodeURIComponent(JSON.stringify(EDITOR)))
+      .replaceAll('{{PLANWS}}', encodeURIComponent(path.relative(EDITOR.root || '/workspace', plan.dir))), TYPES['.html']);
+  }
+  // A text file of the plan's folder (a report, a diff…), never one outside it : a card's ws: attachment read in place.
+  if (rest.startsWith('_plan/')) {
+    const rel = rest.slice('_plan/'.length);
+    if (!PLAN_TEXT.test(rel)) return send(res, 404, 'not a text file', 'text/plain');
+    return sendFile(res, path.resolve(plan.dir), rel);
   }
   if (rest === '_render.js') return send(res, 200, fs.readFileSync(path.join(HERE, 'render.mjs')), TYPES['.js']);
   sendFile(res, page.abs, rest);

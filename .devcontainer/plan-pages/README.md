@@ -61,7 +61,7 @@ HTML fields are rendered as is (Markdown on a page with `"text": "markdown"`) ; 
 | `options` | `[{ id, label, why, rec?, mock?: { caption, html \| image } }]` — `rec` : the recommended one |
 | `recall` | `{ short, long, image?, link? }` — one line « Si tu te souviens : … » that unfolds into « Rappel » |
 | `today` | `{ caption, image?, html? }` — what exists now : a capture or a schema |
-| `attachments` | `[{ src, caption, crop? }]` — an image is shown, an `.html` (an `#anchor` allowed) is framed (`sandbox="allow-scripts"`, `crop: { y, h }` shows the band `h` px high from `y` px down, default 520) with « ouvrir dans un onglet », anything else linked |
+| `attachments` | `[{ src, caption, crop? }]` — one small tile per file in a grid, its kind on a badge (Image, Page, Diff, Texte, Rapport, Lien) : an image is shown ; a text (`.diff` coloured + / −, `.txt`, `.json`, `.md`, `.log` beside the questions, or a `ws:` file inside the plan, read through `<page>/_plan/<path>` — text files of the plan's folder only) shows its first lines, a press opens the whole of it under the grid (40 lines, then « tout voir ») ; an `.html` (an `#anchor` allowed) is framed across the grid (`sandbox="allow-scripts"`, `crop: { y, h }` shows the band `h` px high from `y` px down, default 520) with « ouvrir dans un onglet » ; anything else linked |
 | `now: true` | in « À trancher maintenant », on top |
 | `section` / `salvo` | the heading (`section`, else « Salve N ») ; `order` sorts inside |
 | `default` | `rec` (unanswered = the recommendation, said by `applied`) or `wait` (nothing applied without an answer) |

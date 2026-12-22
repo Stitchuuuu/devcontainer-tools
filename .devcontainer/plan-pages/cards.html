@@ -57,6 +57,23 @@
   .cp:hover { color: var(--accent); border-color: var(--accent); }
   .cpfield { font: inherit; font-size: 12px; background: var(--bg); color: var(--text); border: 1px solid var(--accent); border-radius: 6px; padding: 1px 6px; width: min(100%, 520px); }
   .frame-box { margin: 8px 0; }
+  /* attachments : one small tile per file, its kind on a badge ; a page across the grid ; a text's first lines, the whole under the grid */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)); gap: 10px; margin-top: 10px; }
+  .tile { margin: 0; min-width: 0; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); display: flex; flex-direction: column; gap: 6px; }
+  .tile.wide { grid-column: 1 / -1; }
+  .tile figcaption { font-size: 13px; overflow-wrap: anywhere; }
+  .tile .imgbox img { width: 100%; height: 120px; object-fit: cover; object-position: top left; margin: 0; }
+  .kind { display: inline-block; font-size: 11px; padding: 0 7px; border-radius: 9px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); margin-right: 4px; }
+  .k-diff .kind { color: var(--ok); } .k-report .kind { color: var(--accent); } .k-image .kind { color: var(--warn); }
+  .thumb { display: block; height: 120px; overflow: hidden; padding: 0; text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; color: var(--muted); cursor: pointer; }
+  .thumb[aria-expanded="true"] { border-color: var(--accent); }
+  .thumb pre, .opened pre { margin: 0; padding: 6px 8px; font: 11px/1.35 ui-monospace, monospace; white-space: pre; }
+  .opened { margin-top: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); overflow: hidden; }
+  .opened-h { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .opened-h span { flex: 1; min-width: 0; }
+  .opened pre { max-height: 420px; overflow: auto; font-size: 12px; }
+  .opened .link { background: none; border: 0; color: var(--accent); font: inherit; cursor: pointer; padding: 0; }
+  .add { color: var(--ok); } .del { color: var(--bad); } .hunk { color: var(--accent); }
   .frame { border: 1px solid var(--line); border-radius: 6px; background: #fff; }
   .applied, .blocks { font-size: 14px; color: var(--muted); margin: 10px 0 0; }
   .applied b, .blocks b { color: var(--text); }
@@ -106,11 +123,13 @@
   <a class="tab" href="#" target="_blank" rel="noopener">ouvrir dans un onglet</a>
 </div>
 <script type="module">
-import { esc, inline, attachments, wireCard, imgBox, isOpen, answered, visibleCards, undoBody, wireLightbox, imageClick, OTHER, copyClick, drafts } from './_render.js';
+import { esc, inline, attachments, wireCard, wireTexts, imgBox, isOpen, answered, visibleCards, undoBody, wireLightbox, imageClick, OTHER, copyClick, drafts } from './_render.js';
 const draft = drafts(window.localStorage, location.pathname);
 const TEXT = '{{TEXT}}';
 // The link base of file links ({{EDITOR}} : the hub's, URL-encoded JSON). A hub that predates it leaves the marker : the plain form.
 const EDITOR = (() => { try { return JSON.parse(decodeURIComponent('{{EDITOR}}')); } catch { return { form: 'file', root: '/workspace' }; } })();
+// The plan's folder from the workspace root ({{PLANWS}}, URL-encoded), for its ws: text files read in place.
+const PLANWS = (() => { try { return decodeURIComponent('{{PLANWS}}'); } catch { return null; } })();
 const tx = (s) => (TEXT === 'markdown' ? inline(s ?? '', EDITOR) : (s ?? ''));
 // A card : cards/<id>.json (format : .devcontainer/plan-pages/README.md). HTML fields are rendered as is.
 let cards = [];
@@ -204,7 +223,7 @@ function cardEl(c) {
     ${(c.options || []).map((o) => `<div class="option"><label><input type="radio" name="${esc(c.id)}" value="${esc(o.id)}" ${a.choice === o.id ? 'checked' : ''}>
       <span>${tx(o.label)}${o.rec ? '<span class="rec">recommandé</span>' : ''}<span class="why">${tx(o.why)}</span></span></label>${shot(o.mock)}</div>`).join('')}
     ${(c.options || []).length ? `<div class="option other"><label><input type="radio" name="${esc(c.id)}" value="${OTHER}" ${a.choice === OTHER ? 'checked' : ''}><span>Autre…<span class="why">Aucune option ne convient : dis-le dans la zone de texte.</span></span></label></div>` : ''}
-    ${attachments(c.attachments, EDITOR)}
+    ${attachments(c.attachments, EDITOR, PLANWS)}
     ${c.blocks ? `<p class="blocks"><b>Débloque</b> : ${tx(c.blocks)}</p>` : ''}
     <p class="applied">${c.default === 'wait' ? '<b>Attend ta réponse</b> : rien n\'est appliqué sans elle.' : `<b>Sans réponse</b> : ${tx(c.applied) || 'l\'option recommandée.'}`}</p>
     ${c.detailed ? `<p class="done"><b>Détails ajoutés</b>${c.detailedNote ? ' : ' + tx(c.detailedNote) : ''}</p>` : ''}
@@ -213,6 +232,7 @@ function cardEl(c) {
   const ta = el.querySelector('textarea');
   ta.value = a.note || '';
   wireCard(el, (withChoice) => save(c, el, withChoice));
+  wireTexts(el, (u) => fetch(u, { cache: 'no-store' }));
   if (kept) {
     const st = el.querySelector('.st'); st.className = 'st err'; st.textContent = 'pas encore envoyé : ta réponse est gardée dans ce navigateur, Envoyer pour l’enregistrer';
     el.querySelector('button.send').hidden = false;

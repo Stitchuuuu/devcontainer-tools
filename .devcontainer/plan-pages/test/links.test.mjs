@@ -68,7 +68,7 @@ test('attachments : a file / link attachment is linked through editorLink with t
   assert.match(html, /<a href="vscode:\/\/vscode-remote\/dev-container\+ab12\/workspace\/plans\/a\/STATUS\.md:3" target="_blank"[^>]*>Statut<\/a>/);
   assert.match(html, /data-copy="\/workspace\/plans\/a\/STATUS\.md:3">chemin/);
   assert.match(html, /workspace\/plans\/a\/old\.md:1"[^>]*>Old<\/a>/);
-  assert.match(html, /<a href="https:\/\/e\.org\/x"[^>]*>Web<\/a><div>/);
+  assert.match(html, /<a href="https:\/\/e\.org\/x"[^>]*>Web<\/a><\/figcaption><\/figure><figure class="tile k-image">/);
   assert.equal((html.match(/class="cp"/g) || []).length, 4);
   assert.doesNotMatch(html, /vscode:\/\/file\/workspace/);
 });
