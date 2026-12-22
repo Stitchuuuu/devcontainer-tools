@@ -1011,7 +1011,9 @@
     Dans le dossier d'un plan : joint un document à une phase dans son
     phases.json (une maquette, une capture, une page de règles, une adresse)
     — la carte de la phase le montre au prochain chargement. Le même --src
-    deux fois reste un seul document. À la main : ajoute-le dans phases.json.
+    deux fois reste un seul document. --holds (lignes retenues) et --step
+    (étape du plan) écrivent l'entrée seule, sans --src. À la main :
+    ajoute-le dans phases.json.
       wtf plan attach --phase mockups --kind mockup --src plans/x/design/mockups/home.html --label "L'accueil"
   flags:
     - name: phase
@@ -1029,10 +1031,16 @@
     - name: label
       desc: Le nom du document, tel que tu le lis.
       default: ""
+    - name: holds
+      desc: Les lignes que cette maquette ou ce flux retient (mockups et flow seulement), séparées par des virgules ; sans --src, écrit l'entrée seule.
+      default: ""
+    - name: step
+      desc: L'étape du plan que l'entrée nomme (un id d'étape) ; sans --src, écrit l'entrée seule.
+      default: ""
   cmd: >-
     node {{ esc configdir }}/.devcontainer/skills/plan-design/plan-design.mjs attach .
-    --phase {{ esc .phase }}{{ if .row }} --row {{ esc .row }}{{ end }} --kind {{ esc .kind }}
-    --src {{ esc .src }} --label {{ esc .label }}
+    --phase {{ esc .phase }}{{ if .row }} --row {{ esc .row }}{{ end }}{{ if .step }} --step {{ esc .step }}{{ end }}{{ if .holds }} --holds {{ esc .holds }}{{ end }}{{ if .src }} --kind {{ esc .kind }}
+    --src {{ esc .src }} --label {{ esc .label }}{{ end }}
 
 # ---- browser — the agent browser's pool of ports ----------------------------
 # The agent browser may open 25002 (plans' pages) and the pool 25003-25006

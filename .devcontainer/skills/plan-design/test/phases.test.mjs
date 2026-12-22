@@ -256,6 +256,43 @@ test('attach adds a document, keeps one per src, refuses a path that does not ex
 	assert.equal(run(['attach', dir, '--phase', 'mockups', '--kind', 'poster', '--src', src, '--label', 'x']).status, 2)
 })
 
+test('attach --holds and --step : rows merged without a duplicate, an entry-only call needs no --src', () => {
+	const dir = example('holds')
+	const merged = run(['attach', dir, '--phase', 'mockups', '--holds', '3,4'])
+	assert.equal(merged.status, 0, merged.stderr)
+	assert.deepEqual(JSON.parse(merged.stdout).holds, ['3', '4'])
+	run(['attach', dir, '--phase', 'mockups', '--holds', '4,5'])
+	/** The phases file, read again */
+	const file = () => JSON.parse(fs.readFileSync(path.join(dir, 'phases.json'), 'utf8'))
+	/** Its mockups entry */
+	const mockups = () => file().entries.find((e) => e.phase === 'mockups')
+	assert.deepEqual(mockups().holds, ['3', '4', '5'])
+	assert.equal(mockups().documents.length, 1, 'no document added')
+	assert.equal(run(['attach', dir, '--phase', 'mockups', '--step', 'mockups']).status, 0)
+	assert.equal(mockups().step, 'mockups')
+	const row4 = run(['phases', dir, '--for', 'row:4'])
+	assert.equal(row4.status, 1, 'the mockups card holds row 4')
+	assert.match(row4.stdout, /piece-12/)
+	for (const bad of [
+		['--phase', 'final', '--row', '3', '--holds', '4'],
+		['--phase', 'test', '--row', '3', '--holds', '4'],
+		['--phase', 'mockups', '--holds', '3,,4'],
+		['--phase', 'mockups', '--step', 'No Slug'],
+		['--phase', 'mockups'],
+	])
+		assert.equal(run(['attach', dir, ...bad]).status, 2, bad.join(' '))
+	assert.match(run(['attach', dir, '--phase', 'final', '--row', '3', '--holds', '4']).stderr, /holds no row/)
+})
+
+test('attach --step names a step of the plan when the file lists its own', () => {
+	const dir = withSteps('step')
+	const ok = run(['attach', dir, '--phase', 'mockups', '--step', 'ask'])
+	assert.equal(ok.status, 0, ok.stderr)
+	const refused = run(['attach', dir, '--phase', 'mockups', '--step', 'nowhere'])
+	assert.equal(refused.status, 2)
+	assert.match(refused.stderr, /--step nowhere : this plan's steps are /)
+})
+
 test('page twice keeps an attached document and an entry of row 3 : merge, never clobber', () => {
 	const dir = example('merge')
 	fs.mkdirSync(path.join(dir, 'design', 'mockups'), { recursive: true })

@@ -193,7 +193,7 @@ export function readPhases(planDir) {
 }
 
 // The fields of an entry plan-design knows, in the file's order ; any other one is kept after them.
-const ENTRY_KEYS = ['phase', 'row', 'cards', 'documents', 'skip', 'holds', 'target', 'addedAt', 'by']
+const ENTRY_KEYS = ['phase', 'row', 'cards', 'documents', 'skip', 'holds', 'step', 'target', 'addedAt', 'by']
 
 /**
  * An entry with its fields in the file's order, the empty ones left out, the fields
@@ -369,23 +369,28 @@ export function mergePlanEntries(data, fresh, now) {
 }
 
 /**
- * Add one document to the entry (phase, row), made if absent ; one per `src`, the label updated
+ * Add one document to the entry (phase, row), made if absent ; one per `src`, the label updated.
+ * Without a `src`, only the entry's `holds` (rows merged, no duplicate) and `step` are written.
  * @param {{v: 1, entries: Entry[]}|null} data
- * @param {{phase: string, row: string|null, kind: string, src: string, label: string}} doc
+ * @param {{phase: string, row: string|null, kind?: string, src?: string, label?: string, holds?: string[], step?: string}} doc
  * @param {string} now
  * @returns {{data: {v: 1, entries: Entry[]}, entry: Entry}}
  */
 export function attachDocument(data, doc, now) {
 	const out = data ? { ...data, entries: [...data.entries] } : { v: 1, entries: [] }
-	const { phase, row, kind, src, label } = doc
+	const { phase, row, kind, src, label, holds, step } = doc
 	let at = out.entries.findIndex((e) => e.phase === phase && e.row === row)
 	if (at < 0) at = out.entries.push({ phase, row, addedAt: now, by: 'plan-design attach' }) - 1
 	const entry = { ...out.entries[at] }
-	const documents = (entry.documents || []).filter((d) => d.src !== src)
-	const same = (entry.documents || []).findIndex((d) => d.src === src)
-	if (same < 0) documents.push({ kind, src, label })
-	else documents.splice(same, 0, { kind, src, label })
-	entry.documents = documents
+	if (src !== undefined) {
+		const documents = (entry.documents || []).filter((d) => d.src !== src)
+		const same = (entry.documents || []).findIndex((d) => d.src === src)
+		if (same < 0) documents.push({ kind, src, label })
+		else documents.splice(same, 0, { kind, src, label })
+		entry.documents = documents
+	}
+	if (holds?.length) entry.holds = [...new Set([...(entry.holds || []), ...holds])]
+	if (step !== undefined) entry.step = step
 	out.entries[at] = entry
 	return { data: out, entry: tidy(entry) }
 }

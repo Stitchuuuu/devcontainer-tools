@@ -99,7 +99,7 @@ node $PD page <plan-dir>                      # writes design/validation/, print
 node $PD approved <plan-dir>                  # exit 0 only when Kev approved
 node $PD done <plan-dir> <card-id> "<what>"   # after a change : the card shows « Fait »
 node $PD phases <plan-dir> [--for start|close|row:<id>] [--json]   # each phase and its state
-node $PD attach <plan-dir> --phase <p> [--row <id>] --kind <k> --src <path|url> --label "<text>"
+node $PD attach <plan-dir> --phase <p> [--row <id>] [--step <id>] [--holds <row,row>] [--kind <k> --src <path|url> --label "<text>"]
 ```
 
 `page` refuses a plan the check refuses. It writes the cards **by phase**, under a strip of the
@@ -154,8 +154,12 @@ An entry is keyed by `(phase, row)` (`row` null : the whole plan). A document's 
 `plan rules design stack mockup flow capture changes target`, its `src` a path from the repository
 root or an `http(s)://` address — the plan's attachments, which grow as it goes ; the card of
 that phase shows them at its next load. `page` rewrites only its own cards and adds its documents ;
-`attach` adds one document (the same `src` twice is one) ; both write in one step. `holds` is
-written by hand or by the session that plans the rows. **Every gesture has its command and its
+`attach` adds one document (the same `src` twice is one) ; both write in one step. `attach --holds
+3,4` (mockups and flow only, rows merged, no duplicate) and `--step <id>` (a step of the plan's own
+list when it has one) write the entry alone : no `--src` then. **Who writes what** : `holds` is
+written by the scoping session, when it cuts the rows — never a row's session ; `attach` is called by
+the scoping session for the phase 1–3 documents `page` does not find, by a row's session only for
+what the guess cannot find, never by the orchestrator. **Every gesture has its command and its
 manual way** : `wtf plan phases`, `wtf plan attach …` from the plan folder, or edit `phases.json`
 by hand following the example — a hand edit in the same second as a `page` or an `attach` can be
 lost.

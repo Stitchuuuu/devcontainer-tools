@@ -298,6 +298,6 @@ test('a bad call prints the usage, which lists phases and attach', () => {
 	assert.match(stderr, /plan-design\.mjs phases <plan-dir> \[--for start\|close\|row:<id>\] \[--json\]/)
 	assert.match(
 		stderr,
-		/plan-design\.mjs attach <plan-dir> --phase <phase> \[--row <id>\] --kind <kind> --src <path\|url> --label "<text>"/,
+		/plan-design\.mjs attach <plan-dir> --phase <phase> \[--row <id>\] \[--step <id>\] \[--holds <row,row>\] \[--kind <kind> --src <path\|url> --label "<text>"\]/,
 	)
 })

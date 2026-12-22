@@ -12,8 +12,11 @@
 //   done  <plan-dir> <card-id> "<what changed>"    the card's « Fait », for Kev to re-validate
 //   phases <plan-dir> [--for start|close|row:<id>] [--json]
 //                                                  each phase of <plan-dir>/phases.json and its state
-//   attach <plan-dir> --phase p [--row id] --kind k --src <path|url> --label "<text>"
-//                                                  adds a document to a phase
+//   attach <plan-dir> --phase p [--row id] [--step id] [--holds r,r]
+//          [--kind k --src <path|url> --label "<text>"]
+//                                                  adds a document to a phase, and/or writes
+//                                                  its `step` and the rows its mockup or flow
+//                                                  `holds` (a call with no --src is entry-only)
 //
 // Exit 0 done, 1 the check found breaches or the plan is not approved, 2 a bad
 // call or a bad facts file.
@@ -59,7 +62,7 @@ const USAGE = `usage :
   plan-design.mjs approved <plan-dir>
   plan-design.mjs done <plan-dir> <card-id> "<what changed>"
   plan-design.mjs phases <plan-dir> [--for start|close|row:<id>] [--json]
-  plan-design.mjs attach <plan-dir> --phase <phase> [--row <id>] --kind <kind> --src <path|url> --label "<text>"`
+  plan-design.mjs attach <plan-dir> --phase <phase> [--row <id>] [--step <id>] [--holds <row,row>] [--kind <kind> --src <path|url> --label "<text>"]`
 const NOT_DECLARED = 'ce plan n’a pas déclaré ses phases'
 
 /**
@@ -268,19 +271,34 @@ function phasesOf(planDir, options) {
 }
 
 /**
- * The `attach` verb : one document into the entry (phase, row)
+ * The `attach` verb : one document into the entry (phase, row), and/or its `step` and `holds`
  * @param {string} planDir
- * @param {{phase?: string, row?: string, kind?: string, src?: string, label?: string}} options
+ * @param {{phase?: string, row?: string, kind?: string, src?: string, label?: string, holds?: string, step?: string}} options
  * @returns {number}  The exit code
  */
 function attach(planDir, options) {
-	const { phase, row, kind, src, label } = options
+	const { phase, row, kind, src, label, step } = options
 	if (!PHASE_IDS.includes(phase)) throw new Error(`--phase is one of ${PHASE_IDS.join(', ')}`)
-	if (!KINDS.includes(kind)) throw new Error(`--kind is one of ${KINDS.join(', ')}`)
-	if (!src || label === undefined) throw new Error('attach needs --src and --label')
+	const holds = options.holds === undefined ? [] : options.holds.split(',').map((one) => one.trim())
+	if (options.holds !== undefined && (!holds.length || holds.includes('')))
+		throw new Error('--holds is a list of row ids, comma separated')
+	if (holds.length && !['mockups', 'flow'].includes(phase))
+		throw new Error(`--holds is for the mockups and flow phases : ${phase} holds no row`)
+	if (step !== undefined && !/^[a-z0-9][a-z0-9-]*$/.test(step)) throw new Error('--step is a slug')
+	const entryOnly = src === undefined && label === undefined && kind === undefined
+	if (entryOnly && !holds.length && step === undefined)
+		throw new Error('attach needs --kind, --src and --label, or --holds / --step')
+	if (!entryOnly) {
+		if (!KINDS.includes(kind)) throw new Error(`--kind is one of ${KINDS.join(', ')}`)
+		if (!src || label === undefined) throw new Error('attach needs --src and --label')
+	}
+	const phases = readPhases(planDir)
+	const listed = (phases.data?.steps ?? []).map(({ id }) => id)
+	if (step !== undefined && listed.length && !listed.includes(step))
+		throw new Error(`--step ${step} : this plan's steps are ${listed.join(', ')}`)
 	const root = rootOf(planDir)
 	let where = src
-	if (!/^https?:\/\//.test(src)) {
+	if (src !== undefined && !/^https?:\/\//.test(src)) {
 		const tries = path.isAbsolute(src) ? [src] : [path.resolve(root, src), path.resolve(src)]
 		const found = tries.find((f) => fs.existsSync(f) && !path.relative(root, f).startsWith('..'))
 		if (!found) {
@@ -289,8 +307,7 @@ function attach(planDir, options) {
 		}
 		where = path.relative(root, found).split(path.sep).join('/')
 	}
-	const phases = readPhases(planDir)
-	const doc = { phase, row: row ?? null, kind, src: where, label }
+	const doc = { phase, row: row ?? null, kind, src: where, label, holds, step }
 	const { data, entry } = attachDocument(phases.data, doc, new Date().toISOString())
 	writePhases(phases.file, data)
 	console.log(JSON.stringify(entry, null, '\t'))
@@ -320,6 +337,8 @@ export function main(argv) {
 			kind: { type: 'string' },
 			src: { type: 'string' },
 			label: { type: 'string' },
+			holds: { type: 'string' },
+			step: { type: 'string' },
 		},
 	})
 	const [command, target] = positionals
