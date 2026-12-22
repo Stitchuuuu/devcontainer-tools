@@ -17,7 +17,7 @@ import path from 'node:path';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { editorBase } from './editor.mjs';
-import { PORT, PLANS_ROOT, findPlans, readJsonDir, cardsDir, answersDir, questionState, checkPlan, statusOf, answersMarkdown } from './plans.mjs';
+import { PORT, PLANS_ROOT, findPlans, readJsonDir, cardsDir, answersDir, questionState, checkPlan, statusOf, answersMarkdown, CARD_ID } from './plans.mjs';
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 // The base of a file link on the cards page (which window opens, see editor.mjs), read once at start.
@@ -27,7 +27,7 @@ const PROXY_SLOTS = ['plans-proxy-1', 'plans-proxy-2', 'plans-proxy-3', 'plans-p
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif',
   '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json', '.md': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
-const ID = /^[A-Za-z0-9][A-Za-z0-9-]{0,80}$/;
+const ID = CARD_ID;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 let cache = { at: 0, plans: [] };

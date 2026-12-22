@@ -100,9 +100,13 @@ const ID_REF = /\b(lane|carte|card|ligne|row)s?[  ]+(?:n°[  ]*)?(\d[\w.-]*\w|
 // On the title (the question asked) : a word of a context names a skill (« artifact-design ») too often.
 const DESIGN = /(?<![\w-])(écran|maquette|mockup|mise en page|interface|bouton|design|visuel|affichage|disposition|couleur|icône|screen|layout)s?(?![\w-])/i;
 
+// A card id the hub accepts in its answer address (`api/answers/<id>`) : no dot, no slash.
+export const CARD_ID = /^[A-Za-z0-9][A-Za-z0-9-]{0,80}$/;
+
 // `render` : the page's text mode (inline Markdown), so that what a reader sees is what is checked.
 export function checkCard(c, render = (s) => s) {
   const issues = [];
+  if (typeof c.id !== 'string' || !CARD_ID.test(c.id)) issues.push(`id « ${c.id} » refusé par la page à l’enregistrement (400) : lettres, chiffres et tirets seulement, pas de point`);
   const options = c.options || [];
   const attachments = c.attachments || [];
   const html = [c.title, c.context, ...options.flatMap((o) => [o.label, o.why])].map(render).join(' ');

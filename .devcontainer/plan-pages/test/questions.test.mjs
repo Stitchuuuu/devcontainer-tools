@@ -87,6 +87,11 @@ test('answersMarkdown : an « Autre » answer reads plainly, with its text', () 
   assert.doesNotMatch(md, /_other/);
 });
 
+test('checkCard : an id the hub would refuse (a dot) is flagged', () => {
+  assert.equal(checkCard({ id: '3.1-1', title: 'Une question' }).length, 1);
+  assert.deepEqual(checkCard({ id: 'iso-1', title: 'Une question' }), []);
+});
+
 test('checkCard : on a Markdown page a Markdown link counts as a link', () => {
   const c = { id: 'x', title: 'Voir la release 0.1', context: 'La [release 0.1](pictures/a.html) de vigIA' };
   assert.equal(checkCard(c).length, 1);
