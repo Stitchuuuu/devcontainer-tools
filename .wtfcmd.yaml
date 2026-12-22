@@ -958,6 +958,23 @@
       desc: The path of a workspace file, then --line N or --form remote|host|file.
       is_array: true
 
+- group: vigia
+  name: config
+  desc: |
+    Les réglages du cœur, chacun avec le fichier d'où il vient (show), ou
+    une clé du config.json du cœur écrite (set) — refusée si la valeur ne
+    va pas. Par exemple Sobre par défaut sur tous les appareils :
+      wtf vigia config -- show
+      wtf vigia config -- set look.festive false
+    Le choix d'un appareil (« Apparence ») l'emporte. Sans wtf : node
+    packages/vigia/src/cli/vigia.mjs config … ; à la main : "look": {
+    "festive": false } dans le config.json que nomme config show.
+  cmd: node {{ esc configdir }}/packages/vigia/src/cli/vigia.mjs config {{ range .args }}{{ esc . }} {{ end }}
+  args:
+    - name: args
+      desc: show, or set <key> <value> (a value read as JSON when it is, true / false / a number).
+      is_array: true
+
 # ---- plans — plans « à trier », for Kev (nothing goes into a Claude session) ---
 # Replaces the rollout-debt SessionStart signal (gone from the image since
 # 1.18.0). The zsh login prints
