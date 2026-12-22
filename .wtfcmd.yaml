@@ -959,6 +959,25 @@
       is_array: true
 
 - group: vigia
+  name: details
+  desc: |
+    Demander plus de détail sur une carte de question : la session qui l'a
+    écrite la complète, la carte reste ouverte. Par exemple :
+      wtf vigia details -- <plan> <qid> --text "Je ne vois pas ce que B change"
+    Une question d'une session en cours (AskUserQuestion) la reçoit en
+    réponse « Autre » dont la note commence par « Plus de détail avant de
+    répondre : » :
+      node packages/vigia/src/cli/vigia.mjs answer --session <sid> <id> --choice _other --note "Plus de détail avant de répondre : …"
+    Sans wtf : node packages/vigia/src/cli/vigia.mjs details … ; à la main :
+    écrire "details": { "at": "<heure UTC>", "text": "…" } dans le fichier de
+    réponse de la carte.
+  cmd: node {{ esc configdir }}/packages/vigia/src/cli/vigia.mjs details {{ range .args }}{{ esc . }} {{ end }}
+  args:
+    - name: args
+      desc: <plan> <qid> --text <ce que tu veux savoir>, then --root <dir> or --json.
+      is_array: true
+
+- group: vigia
   name: config
   desc: |
     Les réglages du cœur, chacun avec le fichier d'où il vient (show), ou
