@@ -106,7 +106,8 @@
   <a class="tab" href="#" target="_blank" rel="noopener">ouvrir dans un onglet</a>
 </div>
 <script type="module">
-import { esc, inline, attachments, wireCard, imgBox, isOpen, answered, visibleCards, undoBody, wireLightbox, imageClick, OTHER, copyClick } from './_render.js';
+import { esc, inline, attachments, wireCard, imgBox, isOpen, answered, visibleCards, undoBody, wireLightbox, imageClick, OTHER, copyClick, drafts } from './_render.js';
+const draft = drafts(window.localStorage, location.pathname);
 const TEXT = '{{TEXT}}';
 // The link base of file links ({{EDITOR}} : the hub's, URL-encoded JSON). A hub that predates it leaves the marker : the plain form.
 const EDITOR = (() => { try { return JSON.parse(decodeURIComponent('{{EDITOR}}')); } catch { return { form: 'file', root: '/workspace' }; } })();
@@ -150,15 +151,18 @@ async function save(c, el, withChoice) {
   const choice = withChoice ? (checked ? checked.value : null) : (answers[c.id]?.choice ?? null);
   const body = { choice, note: el.querySelector('textarea').value.trim(), label: labelOf(c) };
   const prev = answers[c.id];
+  draft.put(c.id, body);
   st.className = 'st'; st.textContent = 'enregistrement…';
   let ok = false;
   try {
     await post(c, body);
+    draft.drop(c.id);
     st.textContent = withChoice ? 'Envoyé' : 'enregistré';
     if (withChoice) el.querySelector('button.send').hidden = true;
     ok = true;
   } catch (e) {
-    st.className = 'st err'; st.textContent = 'pas enregistré (' + e.message + ') : le serveur répond-il ? wtf plan pages';
+    st.className = 'st err'; st.textContent = 'pas enregistré (' + e.message + ') : gardé dans ce navigateur, Envoyer pour réessayer — le serveur répond-il ? wtf plan pages';
+    if (withChoice) el.querySelector('button.send').hidden = false;
   }
   const [cls, label] = status(c);
   const s = el.querySelector('.status'); s.className = 'status ' + cls; s.textContent = label;
@@ -189,7 +193,8 @@ function leave(c, el, prev) {
 }
 
 function cardEl(c) {
-  const a = answers[c.id] || {};
+  const kept = draft.get(c.id);
+  const a = kept || answers[c.id] || {};
   const [cls, label] = status(c);
   const el = document.createElement('section');
   el.className = 'card' + (c.now ? ' now' : '');
@@ -208,6 +213,10 @@ function cardEl(c) {
   const ta = el.querySelector('textarea');
   ta.value = a.note || '';
   wireCard(el, (withChoice) => save(c, el, withChoice));
+  if (kept) {
+    const st = el.querySelector('.st'); st.className = 'st err'; st.textContent = 'pas encore envoyé : ta réponse est gardée dans ce navigateur, Envoyer pour l’enregistrer';
+    el.querySelector('button.send').hidden = false;
+  }
   return el;
 }
 

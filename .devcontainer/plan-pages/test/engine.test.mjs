@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { answered, isOpen, visibleCards, undoBody, wireLightbox, imageClick, imgBox, attachments, wireCard, OTHER, sendHint } from '../render.mjs';
+import { answered, isOpen, visibleCards, undoBody, wireLightbox, imageClick, imgBox, attachments, wireCard, OTHER, sendHint, drafts } from '../render.mjs';
 
 const opt = [{ id: 'a' }];
 const cards = [
@@ -126,4 +126,18 @@ test('Envoyer on « Autre » with an empty text does not save and says why ; wit
   ta.value = 'idée';
   btn.onclick();
   assert.deepEqual(calls, [true]);
+});
+
+test('drafts : an answer is kept per page and card until dropped, and storage errors are silent', () => {
+  const m = new Map();
+  const storage = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
+  const d = drafts(storage, '/p/questions/'), other = drafts(storage, '/q/questions/');
+  d.put('c1', { choice: 'a', note: 'x', label: 'L' });
+  assert.deepEqual(d.get('c1'), { choice: 'a', note: 'x' });
+  assert.equal(other.get('c1'), null);
+  d.drop('c1');
+  assert.equal(d.get('c1'), null);
+  const broken = drafts({ getItem() { throw new Error('off'); }, setItem() { throw new Error('full'); }, removeItem() { throw new Error('off'); } }, '/p/');
+  broken.put('c1', {}); broken.drop('c1');
+  assert.equal(broken.get('c1'), null);
 });

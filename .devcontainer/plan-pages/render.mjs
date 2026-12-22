@@ -154,6 +154,17 @@ export const visibleCards = (cards, answers, { showAnswered = false, keep = new 
   cards.filter((c) => showAnswered || keep.has(c.id) || isOpen(c, answers[c.id]));
 
 // What « Annuler » posts : the answer the card had before the send (nothing : an empty answer, which deletes it).
+// An answer not yet saved by the server stays in the browser (`storage` : localStorage) until a save succeeds :
+// a refused or failed save never loses what was picked or typed. One key per page and card.
+export function drafts(storage, scope) {
+  const key = (id) => 'plan-pages:' + scope + ':' + id;
+  return {
+    get(id) { try { return JSON.parse(storage.getItem(key(id)) || 'null'); } catch { return null; } },
+    put(id, body) { try { storage.setItem(key(id), JSON.stringify({ choice: body.choice ?? null, note: body.note ?? '' })); } catch { /* storage full or off */ } },
+    drop(id) { try { storage.removeItem(key(id)); } catch { /* storage off */ } },
+  };
+}
+
 export const undoBody = (prev, label) => ({ choice: prev?.choice ?? null, note: prev?.note ?? '', label });
 
 // The image modal. ui : { backdrop, img, closeBtn, openLink } ; doc gets the Escape key. Returns { open, close }.
