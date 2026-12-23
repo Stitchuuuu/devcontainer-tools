@@ -994,6 +994,29 @@
       desc: show, or set <key> <value> (a value read as JSON when it is, true / false / a number).
       is_array: true
 
+- group: vigia
+  name: recap
+  desc: |
+    Les deux pages de la release 0.1 de vigIA remises en route, de n'importe
+    quel dossier, dans une nouvelle session : refait les chiffres du « Récap
+    temps » (tools/recap-time.mjs --features, ≈ 25 s : recap/data.json et les
+    estimations « réel » des priorités), lance le hub des pages s'il dort, la
+    page des priorités (son serveur relancé par le hub s'il date d'avant
+    server.mjs), puis affiche les chiffres clés et les deux adresses :
+      http://localhost:25002/vigia/release-0-1/recap/
+      http://localhost:25002/vigia/release-0-1/priorites/
+    C'est aussi la commande que la page des priorités montre quand elle est
+    hors ligne. --no-recap : sans refaire les chiffres. Sans wtf :
+      node plans/vigia/release-0-1/tools/pages-up.mjs
+    À la main : cd plans/vigia/release-0-1 && node tools/recap-time.mjs
+    --features && wtf plan pages, puis ouvre la page des priorités une fois.
+  cmd: cd {{ esc configdir }}/plans/vigia/release-0-1 && node tools/pages-up.mjs{{ if .no_recap }} --no-recap{{ end }}
+  flags:
+    - name: no-recap
+      desc: Ne refait pas les chiffres du récap (≈ 25 s de gagnées).
+      default: ""
+      test: "$bool"
+
 # ---- plans — plans « à trier », for Kev (nothing goes into a Claude session) ---
 # Replaces the rollout-debt SessionStart signal (gone from the image since
 # 1.18.0). The zsh login prints
